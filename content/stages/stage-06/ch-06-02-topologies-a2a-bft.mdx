@@ -37,15 +37,51 @@ references:
 lastReviewedAt: '2026-12-06'
 ---
 
-## 1. 三大协作拓扑与防级联错误放大
+## 1. 三大生产协作拓扑：各管什么战场？
 
-1. **管理者 Plan-and-Act**：中枢拆解 DAG 子任务分派给隔离 Worker，最适合确定性要求高的业务流水线；
-2. **去中心化 Handoff**：专家之间按意图直接移交控制权，必须硬编码 **`max_hops` 最大跳数上限**防互相踢皮球引发活锁；
-3. **Git Worktree 并行编码**：多个 Coding Agent 各自在独立 Git Worktree 写时复制修改分支，合入前经**不看前序 CoT 的独立 Reviewer + 确定性单测**把关，彻底阻断“自洽的错误级联放大”。
+拆出多个独立 Agent 进程后，接下来最核心的设计决策是 **协作拓扑（Coordination Topology）**。生产级系统几乎全部收敛到以下三种经典拓扑：
 
-## 2. A2A 跨语言协作：.NET 9 Minimal API ↔ Python Agent
+| 协作拓扑 | 控制流特征 | 典型业务场景 | 最致命的故障模式与硬防御 |
+| --- | --- | --- | --- |
+| **1. 管理者 Plan-and-Act** | 中枢把任务拆成 DAG 子任务并分派给隔离 Worker，最后汇总验收 | 电商售后全链路（查单 + 物流 + 政策核验） | 中枢单点瓶颈与子任务依赖死锁 → 为每个 DAG 节点设超时与降级兜底 |
+| **2. 去中心化 Handoff** | 当前专家按意图把会话控制权直接移交给下一位专家（售前 → 退款 → 风控） | 多部门客服路由、多阶段工单流转 | 两个专家互相踢皮球陷入 **无限移交活锁（Livelock）** → 硬编码 `max_hops` 最大跳数上限与人工升级出口 |
+| **3. Git Worktree 并发编码** | 多个 Coding Agent 在各自独立 Git Worktree 写时复制修改分支，合入前跑评审与单测 | 并行修复多模块 Bug、大规模代码重构 | 合并冲突与“自洽的错误级联放大” → 剥离前序 CoT 的独立 Reviewer + 确定性单测门禁 |
 
-打开仓库中的 `labs/dotnet_bridge_samples/ShopPilotA2ABridge/Program.cs`，你会看到标准 C# .NET 9 服务如何通过 `/.well-known/agent.json` 暴露 `AgentCard`，并在 `/a2a/tasks` 端硬性校验 `X-Tenant-Id` 与 `Idempotency-Key`！
+## 2. 拜占庭容错视角：为什么多 Agent 也会出现“级联错误放大”？
 
-## 3. 动手实践（Lab 6.2 [T3]）
-阅读 `labs/stage_06_multi_agent_frontier/a2a_interop.py` 与 `labs/dotnet_bridge_samples/ShopPilotA2ABridge/Program.cs`，运行右侧 CLI 命令验收离线契约并导入收据！
+如果 Agent A 在第 1 步基于幻觉写了一段看似头头是道的推理过程（`reasoning_content` / CoT），再把整段推理原封不动塞给 Agent B 做复核，Agent B 极容易被极具说服力的错误逻辑带偏，甚至帮它圆谎！
+
+消除级联错误放大的 **三道拜占庭容错（BFT）纪律**：
+1. **递归剥离前序 CoT**：传递给独立校验者时，递归剔除所有 `reasoning_content`、`thought`、`<think>` 块，只保留原始事实证据与结构化待验结论；
+2. **异源交叉验证 + 确定性仲裁优先**：凡是能通过数据库校验、SQL 断言、单元测试或静态类型检查验证的结论，永远以确定性代码结果为一票否决仲裁，不靠模型“少数服从多数”；
+3. **写操作双人复核与幂等键**：任何跨服务写操作必须携带全局 `Idempotency-Key` 与租户作用域，防止重放或脑裂导致重复扣款。
+
+## 3. MCP vs A2A：垂直调工具与水平跨组织协作的正交互补
+
+很多架构师会问：“有了 MCP，为什么还需要 **A2A（Agent2Agent Protocol）**？”一张图彻底看清两者的正交边界：
+
+```text
+  ┌──────────────────────────┐        A2A 协议（水平 · Agent ↔ Agent）       ┌──────────────────────────────┐
+  │ Python ShopPilot 集群    │ ◄──── /.well-known/agent.json (能力发现) ────► │ C# .NET 9 订单中台 Agent     │
+  │ (推理编排 / 多轮策略)     │ ◄──── POST /a2a/tasks (租户鉴权+幂等任务) ──► │ (ShopPilotA2ABridge)         │
+  └────────────┬─────────────┘                                               └──────────────┬───────────────┘
+               │ MCP 协议（垂直 · Agent → 工具/数据）                                       │ 直接强事务访问
+               ▼                                                                            ▼
+      [知识库 / 检索 / 沙盒]                                                     [SQL Server 订单与账务核心库]
+```
+
+* **MCP（垂直集成）**：把数据库查询、文件系统、外部 REST API 标准化成单个 Agent 可调用的 Tool / Resource；
+* **A2A（水平协作）**：当两个独立自治的 Agent 分属不同技术栈（如 Python 编排集群 vs C# `.NET 9` 订单中台）甚至不同组织，双方不暴露内部 Prompt 与私有工具，只通过 `/.well-known/agent.json` 发布的 **Agent Card** 声明能力，并通过标准 **Task 状态机**（`submitted → working → completed / failed`）安全交换任务！
+
+### 打开真实的 C# `.NET 9` A2A 服务端源码
+
+本仓库直接提供了一套可编译运行的 C# `.NET 9` Minimal API 完整样例 `labs/dotnet_bridge_samples/ShopPilotA2ABridge/Program.cs`，重点观察它的三大生产防线：
+* `GET /.well-known/agent.json`：对外声明 `ShopPilot .NET 9 Order Bridge` 能力卡片与白名单能力集合；
+* `POST /a2a/tasks`：强制校验 `X-Tenant-Id` 与 `Idempotency-Key`，并将幂等缓存严格按 `(tenantId, idempotencyKey)` 元组隔离，防止跨租户撞键泄密；
+* 能力白名单校验：任何未在 Agent Card 注册的越权 `capability` 直接返回 `403 Forbidden`。
+
+## 4. 动手实践与双栈源码研读（Lab 6.2 [T3]）
+
+1. 直接点击右侧 **「实验源码与单测预览」** 的文件标签页，同时浏览 Python 侧 `a2a_interop.py`、单元测试以及真实 C# `.NET 9` `Program.cs` 源码，体会双栈契约如何严格对齐；
+2. 运行右侧 CLI 命令 `uv --directory labs run agent-lab verify lab-06-02`，验收去中心化 `max_hops` 防活锁、递归 CoT 剥离与 A2A 任务状态机契约；
+3. 将验收收据 JSON 导入右侧面板，解锁跨语言 A2A 互操作能力！

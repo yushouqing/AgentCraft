@@ -9,3 +9,20 @@ questions:
       - 一旦注册了工具，大模型就永远不会再产生幻觉
     correctIndex: 1
     explanation: 模型只负责决策与生成调用参数；真正执行代码、控制权限和回传观察结果的是你写的确定性宿主程序。
+
+  - id: q-00-03-2
+    prompt: 在标准的 Function Calling / ReAct 工具循环中，究竟是谁真正执行了 get_order_status() 函数？
+    options:
+      - 大模型云端服务器直接连入你的内网数据库执行
+      - 模型只返回结构化 tool_calls JSON 意图，真正执行本地函数并将结果以 role="tool" 回传的是你的确定性宿主程序
+      - 用户的浏览器自动执行 SQL
+    correctIndex: 1
+    explanation: 模型只负责输出调用意图，所有外部副作用和查询都在宿主程序可控边界内执行。
+  - id: q-00-03-3
+    prompt: 向主流大模型 API 回传工具执行结果（role="tool"）时，最容易触发 400 Invalid Request 的协议错误是什么？
+    options:
+      - 忘了先把包含对应 tool_calls[].id 的上一条 assistant 消息追加进 messages，导致出现悬空孤立的 tool_call_id
+      - 工具返回结果是合法 JSON 字符串
+      - system 提示词使用了中文
+    correctIndex: 0
+    explanation: OpenAI / Anthropic / Gemini 均严格校验每条 tool 消息必须配对紧邻前序 assistant 的 tool_calls ID。

@@ -1,5 +1,7 @@
+import { cases, chapters, extensions, techRadar } from '#site/content';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { GlobalSearchModal, type SearchIndexItem } from '@/components/nav/GlobalSearchModal';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -7,13 +9,69 @@ export const metadata: Metadata = {
   description: '从 0 基础小白到 AI Agent 专家的渐进式交互学习、零 Key 网页 Python 沙箱与工程实战平台',
 };
 
+function buildSearchIndex(): SearchIndexItem[] {
+  const sortedChapters = [...chapters].sort((a, b) => a.stage - b.stage || a.order - b.order);
+  const items: SearchIndexItem[] = [];
+
+  for (const ch of sortedChapters) {
+    items.push({
+      id: ch.id,
+      kind: 'chapter',
+      title: `Ch ${ch.stage}.${ch.order} · ${ch.title}`,
+      subtitle: ch.subtitle,
+      href: `/learn/${ch.stageSlug}/${ch.id}`,
+      badge: `${ch.masteryLevel}${ch.shopPilotVersion ? ` · ${ch.shopPilotVersion}` : ''}`,
+    });
+  }
+
+  for (const cs of cases) {
+    items.push({
+      id: cs.id,
+      kind: 'case',
+      title: cs.title,
+      subtitle: cs.rootCause,
+      href: `/cases#${cs.id}`,
+      badge: cs.shopPilotVersion ? `ShopPilot ${cs.shopPilotVersion}` : `Stage ${cs.stage} 案例`,
+    });
+  }
+
+  for (const ext of extensions) {
+    const hostChapter = sortedChapters.find((c) => c.stage === ext.stage);
+    items.push({
+      id: ext.id,
+      kind: 'extension',
+      title: `[${ext.tier}] ${ext.title}`,
+      subtitle: ext.summary,
+      href: hostChapter ? `/learn/${hostChapter.stageSlug}/${hostChapter.id}` : '/learn/stage-00/ch-00-01',
+      badge: `Stage ${ext.stage} ${ext.tier}`,
+    });
+  }
+
+  for (const bundle of techRadar) {
+    for (const r of bundle.items) {
+      items.push({
+        id: r.id,
+        kind: 'radar',
+        title: r.title,
+        subtitle: r.summary,
+        href: '/tech-radar',
+        badge: r.ring.toUpperCase(),
+      });
+    }
+  }
+
+  return items;
+}
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const searchItems = buildSearchIndex();
+
   return (
     <html lang="zh-CN" className="dark">
       <body className="min-h-screen antialiased">
         <header className="sticky top-0 z-40 border-b border-slate-800/90 bg-slate-950/90 backdrop-blur">
-          <div className="mx-auto flex h-14 max-w-[1680px] items-center justify-between px-4 lg:px-6">
-            <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight text-slate-100">
+          <div className="mx-auto flex h-14 max-w-[1720px] items-center justify-between gap-3 px-4 lg:px-6">
+            <Link href="/" className="flex shrink-0 items-center gap-2 font-semibold tracking-tight text-slate-100">
               <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-sky-500/20 font-mono text-xs font-bold text-sky-300 ring-1 ring-sky-500/40">
                 AC
               </span>
@@ -23,17 +81,23 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </span>
             </Link>
 
-            <nav className="flex items-center gap-4 text-xs font-medium text-slate-300">
-              <Link href="/learn/stage-00/ch-00-01" className="hover:text-sky-300">
-                交互工作台
-              </Link>
-              <Link href="/tech-radar" className="hover:text-sky-300">
-                2026+ 技术雷达
-              </Link>
-              <Link href="/progress" className="hover:text-sky-300">
-                能力雷达与备份
-              </Link>
-            </nav>
+            <div className="flex items-center gap-3 md:gap-5">
+              <GlobalSearchModal items={searchItems} />
+              <nav className="flex items-center gap-3 text-xs font-medium text-slate-300 md:gap-4">
+                <Link href="/learn/stage-00/ch-00-01" className="hover:text-sky-300">
+                  交互工作台
+                </Link>
+                <Link href="/cases" className="hover:text-sky-300">
+                  案例与 ShopPilot
+                </Link>
+                <Link href="/tech-radar" className="hover:text-sky-300">
+                  技术雷达
+                </Link>
+                <Link href="/progress" className="hover:text-sky-300">
+                  能力雷达
+                </Link>
+              </nav>
+            </div>
           </div>
         </header>
         {children}

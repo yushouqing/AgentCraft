@@ -45,14 +45,36 @@ references:
 lastReviewedAt: '2026-12-06'
 ---
 
-## 1. 代码作为元能力的六大生产玩法
+## 1. 代码作为元能力的六大生产高阶玩法
 
-1. **精确符号与数值求解**（Python / SymPy 替代 LLM 猜测复杂排班与运筹约束）；
-2. **服务端真值校验**：模型只提交 `order_id`，退款金额与 7 天退货窗口一律由服务端直查权威数据库与服务端时钟核算；
-3. **多媒体与视觉闭环**：写脚本渲染图表后让多模态模型自检排版与数据异常；
-4. **临时系统适配器**：无需提前开发 ETL 连接器，现场编写清洗脚本对接异构数据；
-5. **生成式 UI 与 SQL Artifact 旁路**：面对 10 万行售后报表，绝不把 10 万行 JSON 塞进 LLM 上下文！让只读 SQL Artifact 把全量结果直推前端渲染，仅给 LLM 返回 5 行摘要句柄；前端通过 **A2UI 声明式组件白名单**渲染交互卡片，严禁执行 AI 生成的任意 `<script>`；
-6. **数据层信任下沉**：即便 AI 动态生成的业务查询代码存在逻辑 Bug，底层 `TenantScopedDataAccess` 依然硬性锁死租户边界。
+掌握 7 工具内核与安全沙盒后，你会发现“让 Agent 写并运行受控代码”绝不仅仅用于软件研发——它是一切复杂业务场景的**元能力（Meta-Capability）**：
 
-## 2. 动手实践（Lab 4.4 + Capstone 4 [T3]）
-打开 `labs/stage_04_coding_harness/meta_code_artifacts.py`，运行右侧 CLI 命令跑通离线验收并导入收据，点亮 Stage 4 生产架构师徽章！
+1. **精确符号与运筹求解（Python / SymPy）**：面对 18 人 7 天三班倒复杂排班约束，纯 LLM 推理总会暗中违约，而让 Agent 自动建模写成 Python 约束求解脚本可做到 100% 硬约束满足；
+2. **服务端真值校验（Server-Side Truth）**：绝不信任模型参数里自报的退款金额 `llm_claimed_amount` 或自报天数——`ServerTruthRefundVerifier` 直查权威订单库与 UTC 服务端时钟，精确比较 `timedelta` 窗口（拦截超期 7 天 1 小时与未来时间戳），并强制按库内实付金额结算；
+3. **多媒体视觉闭环**：写脚本绘制统计图表并渲染成图片，交由多模态模型自检坐标重叠与异常值；
+4. **即时系统适配器**：无需排期写固定 ETL，现场编写受限清洗脚本桥接异构报表；
+5. **SQL Artifact 大表旁路 + A2UI 安全声明式组件**：彻底解决“运营要看 10 万行报表与动态看板”的成本与 XSS 安全难题；
+6. **数据层信任下沉（Data-Layer Trust Pushdown）**：即便 AI 现场生成的过滤谓词有逻辑漏洞，底层 `TenantScopedDataAccess` 依然硬锁死当前租户隔离边界。
+
+## 2. SQL Artifact 旁路通道 + A2UI 白名单渲染架构
+
+```text
+运营提问: "拉取近 90 天 10 万行退货明细并展示核心指标卡片与表格"
+  │
+  ▼  [只读 SELECT 校验：禁多语句/禁注释/禁写关键字/禁 INTO OUTFILE]
+[ 数据库执行返回 100,000 行 ]
+  │
+  ├──► (旁路大数据通道 uiPayload)  ──► 10 万行直推前端 DataTable 虚拟滚动渲染！
+  │
+  └──► (轻量摘要句柄 llmSummary)   ──► 仅把 artifactId + totalRows + 5 行预览给 LLM
+                                       └── LLM 输出 A2UI 声明式组件 JSON（MetricCard / DataTable）
+                                           └── 前端严格白名单校验（禁 <script>/javascript:/data:text/html/__proto__/onClick）
+```
+
+## 3. 动手实践（Lab 4.4 + Capstone 4 [T3]）：精读元能力安全源码 + 离线验收
+
+1. 在右侧 **「源码与单测精读」** 查看 `meta_code_artifacts.py` 与 3 组安全契约单测，重点核验：
+   * `ServerTruthRefundVerifier` 如何忽略模型自报 9999 元并精确拦截 `7 天 1 小时` 超期与未来时间戳；
+   * `build_sql_artifact` 如何放行多行 `SELECT\n...` 同时拦截注释、`INTO OUTFILE` 与 `load_extension`；
+   * `validate_a2ui_card` 如何封堵 `data:text/html`、制表符混淆 `java\tscript:`、`__proto__` 与 `dangerouslySetInnerHTML`，同时不误伤合法字段 `online` / `onlyActive`。
+2. 切到 **「CLI 离线验收与收据同步」**，复制并运行验收命令，导入收据点亮你的 Stage 4（`ShopPilot v0.5`）生产架构师徽章！

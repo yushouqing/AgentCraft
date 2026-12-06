@@ -9,3 +9,19 @@ questions:
       - 清空整条对话历史并要求用户重新登录
     correctIndex: 1
     explanation: 主流大模型 API 强制要求每条 assistant tool_call 必须紧跟配对的 role="tool" 结果；安全点补齐取消占位符既满足协议不变量又保留了上下文连续性。
+  - id: q-03-04-2
+    prompt: 在 ShopPilot v0.4 异步事件循环里，如果用户在工具执行中途发来补充说明，为什么不能在工具刚写了一半数据库事务时硬杀线程？
+    options:
+      - '应采用协作式安全点（Safe Point / CancellationToken）机制：先允许当前原子事务或读查询安全收口或回滚，再在回合边界插入用户新事件并统一修补协议历史'
+      - '因为 Python 和 C# 都不支持异步队列'
+      - '因为用户补充说明应该全部丢弃不处理'
+    correctIndex: 0
+    explanation: 协作式取消（Cooperative Cancellation）能同时守住数据库事务一致性与 LLM 消息历史协议不变量。
+  - id: q-03-04-3
+    prompt: 为什么事件驱动 Agent 的关键状态转换（入队、调用前、打断取消、工具完成）必须写入持久化 WAL（预写日志）或事件账本？
+    options:
+      - '进程崩溃或容器重启后可以精确恢复到最后一个检查点，避免对已执行的写操作重复调用或丢失用户请求'
+      - '只是为了占用更多磁盘空间'
+      - '因为大模型 API 要求每次请求必须上传整个日志文件'
+    correctIndex: 0
+    explanation: WAL 持久化是生产级长生命周期 Agent 实现崩溃可恢复（Crash Recovery）与审计可回放的基础设施。

@@ -9,3 +9,20 @@ questions:
       - 历史思考块完全不消耗任何上下文窗口
     correctIndex: 1
     explanation: 长程任务中保留前序思考轨迹能让模型维持决策连贯性，避免重复踩已排雷的坑。
+
+  - id: q-01-01-2
+    prompt: '为什么现代 Agent 工程严禁把多轮历史手工拼成单条纯文本 "USER: ... ASSISTANT: ..." 发给模型？'
+    options:
+      - 会破坏模型微调对齐时的 Chat Template 特殊控制符分布，并彻底瓦解 system/user/tool 的安全角色边界
+      - 纯文本字符串不能超过 100 个字节
+      - Python 不支持字符串拼接
+    correctIndex: 0
+    explanation: '手拼纯文本既会大幅降低多步工具调用准确率，也会让用户轻易通过输入 "SYSTEM: ..." 实施角色越权注入。'
+  - id: q-01-01-3
+    prompt: 在中文 Agent 工程讨论中，“思考（Reasoning）”与“推理（Inference）”的准确区别是什么？
+    options:
+      - 两者完全等价，可以随意混用
+      - 思考指模型生成内部思维链规划的过程；推理指底层引擎执行前向计算输出 Token 的系统运行过程
+      - 思考只在 CPU 上跑，推理只在浏览器里跑
+    correctIndex: 1
+    explanation: 清晰区分思考与推理，才能准确讨论思考预算控制与推理引擎延迟/显存优化。

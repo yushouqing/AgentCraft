@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle2, FileJson, Terminal, Upload, XCircle } from 'lucide-react';
+import { Check, CheckCircle2, Copy, FileJson, Terminal, Upload, XCircle } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { verifyCliReceiptJson, type VerifiedCliReceipt } from '@/lib/receipt/verify-receipt';
 
@@ -21,6 +21,7 @@ export function ReceiptImporterCard({
   const [rawJson, setRawJson] = useState('');
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [cmdCopied, setCmdCopied] = useState(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -100,8 +101,26 @@ export function ReceiptImporterCard({
 
       {cliCommand && (
         <div className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/70 p-3">
-          <div className="font-medium text-slate-200">
-            Step 1：在本地环境或 GitHub Codespaces（~30s 启动）运行离线确定性验收命令
+          <div className="flex items-center justify-between gap-2">
+            <div className="font-medium text-slate-200">
+              Step 1：在本地环境或 GitHub Codespaces（~30s 启动）运行离线确定性验收命令
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                  void navigator.clipboard.writeText(cliCommand);
+                  setCmdCopied(true);
+                  setTimeout(() => {
+                    if (mountedRef.current) setCmdCopied(false);
+                  }, 1500);
+                }
+              }}
+              className="inline-flex shrink-0 items-center gap-1 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] text-slate-300 hover:border-sky-500/50 hover:text-sky-200"
+            >
+              {cmdCopied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+              {cmdCopied ? '已复制' : '复制命令'}
+            </button>
           </div>
           <pre className="overflow-x-auto rounded bg-slate-900 px-3 py-2 font-mono text-[11px] text-emerald-300">
             {cliCommand}

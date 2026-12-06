@@ -9,3 +9,19 @@ questions:
       - 因为模型替换实验不需要任何统计检验
     correctIndex: 0
     explanation: 只有将模型变量与 Harness 变量正交解耦并辅以配对统计检验，才能做出既不盲目换贵模型、又不留冗余脚手架的科学决策。
+  - id: q-05-03-2
+    prompt: 在 OpenTelemetry GenAI 语义规范下，每次 LLM 推理 Span 重点采集 cache_read_tokens、input_tokens 与工具延迟属性的核心价值是什么？
+    options:
+      - '能在全链路瀑布图中精准定位是前缀缓存失效导致成本暴涨，还是某个下游工具拖垮了 P95 延迟'
+      - '只是为了在后台界面显示更长的 JSON 文本'
+      - '可以绕过模型厂商的速率限制'
+    correctIndex: 0
+    explanation: 将 Token、缓存命中、美元成本与工具耗时纳入统一 Trace Span，才能把玄学调优变成可量化的 APM 性能工程。
+  - id: q-05-03-3
+    prompt: 生产内部评估五件套中的“失败轨迹回流活评估集”应当如何正确落地？
+    options:
+      - '把线上原始用户手机号、银行卡号直接粘贴进 Git 公开仓库'
+      - '将线上真实 Bad Case 经严格 PII 脱敏后固化为确定性回归用例并纳入 CI 门禁，防止同类线上事故二次复发'
+      - '只在每年年底人工翻一次日志'
+    correctIndex: 1
+    explanation: 真实用户的长尾问法永远比开发拍脑袋写的测试集更有价值，脱敏沉淀为活回归集是构建业务护城河的关键。

@@ -43,22 +43,40 @@ references:
 lastReviewedAt: '2026-12-06'
 ---
 
-## 1. 根本矛盾：大模型是同步训练的，但真实业务世界是异步的
+## 1. 根本矛盾：大模型是同步回合训练的，但真实业务世界是异步的
 
-大模型 API 要求严格的同步回合协议：`user → assistant(tool_calls) → tool(tool_result) → assistant`。但在真实电商售后场景中：
-* 物流公司 Webhook 可能在 Agent 正等待外部接口时突然到达；
-* 客户可能在 Agent 查库到一半时发来一条“别查了，直接取消订单！”；
-* 人工风控审批可能在 2 分钟后异步回调结果。
+主流大模型 API 强制要求严格的同步回合协议：
 
-## 2. 事件驱动异步 Agent 四大关键机制
+`user -> assistant(tool_calls: [call_slow_1]) -> tool(tool_call_id: call_slow_1) -> assistant`
 
-1. **三策略事件路由器**：
-   * `cancel`（紧急中止/改意图）→ 在安全点中断当前未完成工具；
-   * `queue`（普通追加信息）→ 进入待处理队列，等当前原子步结束统一注入；
-   * `parallel`（无状态只读查询/状态心跳）→ 旁路并行处理，不打断主循环；
-2. **中断安全点与占位符 `tool_result` 修复**：如果 `assistant` 已经发出了 `tool_calls: [call_1]` 但执行被中途取消，**绝不能直接把新 `user` 消息接在后面**！运行时必须在安全点为每个悬空 `tool_call_id` 写入合成占位符 `role="tool"`（标明 `INTERRUPTED_BY_URGENT_EVENT`），确保严格满足 LLM 协议不变量；
-3. **状态栏队列显式编号**：当多条异步事件排队到达时，在状态栏中按 `[1] ... [2] ...` 编号展示，克服模型只响应最后一条消息的“末尾偏差（Recency Bias）”；
-4. **HITL 审批超时降级**：人工审批超时后自动降级为安全只读/挂单状态，绝不无限死等挂死协程。
+然而在真实电商售后生产环境中，事件随时可能并发到达：
+* Agent 正在耗时 15 秒等待物流商接口返回时，客户突然发来短信验证码或大喊“别查了，立刻取消订单！”；
+* 客户连续连发三条追问消息（改地址 + 开发票 + 催加急）；
+* 人工风控审批 Webhook 在 2 分钟后才异步回调到达，甚至彻底超时无响应。
 
-## 3. 动手实践（Lab 3.4 + Capstone 3 [T3]）
-阅读 `labs/stage_03_tools_mcp_async/async_event_agent.py`，运行右侧 CLI 命令执行离线确定性验收并导入 SHA-256 收据，解锁你的 Stage 3 能力徽章！
+## 2. 事件驱动异步 Agent 四大核心工程机制
+
+```text
+外部并发事件流（用户插话 / 短信 OTP / 物流 Webhook / 审批回调）
+                         │
+                         ▼
+         ┌───────────────────────────────┐
+         │   三策略事件路由器 EventRouter  │
+         └───────┬───────────────┬───────┘
+        urgent   │    normal     │   readonly_query
+                 ▼               ▼               ▼
+       [ cancel 紧急打断 ]  [ queue 排队 ]   [ parallel 旁路 ]
+       在安全点取消慢工具    等当前原子步完   不打断主循环直接响应
+       + 自动注入占位符      成后按 [1][2]
+         role="tool" 修复    编号批量注入
+```
+
+1. **三策略事件路由器（Cancel / Queue / Parallel）**：按紧急度与副作用分流，避免“任何小通知都粗暴打断主循环”或“紧急验证码被卡死在 20 秒慢工具后面”；
+2. **中断安全点与占位符 `tool_result` 修复（协议生命线）**：如果 `assistant` 已经发出了 `tool_calls: [call_slow_1]`，此时被紧急事件在安全点打断，**绝不能直接把新 `user` 消息追加在后面**（所有主流 LLM API 都会直接返回 400 崩溃）！运行时必须为每个悬空 `tool_call_id` 注入合成占位符 `role="tool"`（含 `INTERRUPTED_BY_URGENT_EVENT` 标记），既严格维护协议配对不变量，又清晰告知模型“旧工具未完成，请先响应新事件”；
+3. **排队事件显式编号防末尾偏差（Recency Bias）**：多条排队消息合并注入时，若直接连成一大段，模型往往只回复最后一条而漏掉前面几条！在 `<queued_events>` 中显式编号 `1. ... 2. ...` 可显著提升逐条响应完整度；
+4. **HITL 人工审批超时降级**：绝不让异步协程无限期死等人工审批，超时后自动降级为挂单只读状态并通知客户。
+
+## 3. 动手实践（Lab 3.4 + Capstone 3 [T3]）：在线精读异步运行时源码 + 离线验收
+
+1. 在右侧 **「源码与单测精读」** 仔细阅读 `async_event_agent.py` 与 4 项单测，对照 C# `Channel<T>` + `CancellationToken` 理解 `EventDrivenAgentRuntime`、`inject_placeholder_tool_result` 与 `TwoPhaseRefundGate`；
+2. 切到 **「CLI 离线验收与收据同步」**，复制并运行验收命令，导入 SHA-256 收据完成 Stage 3（`ShopPilot v0.4`）全部能力解锁！

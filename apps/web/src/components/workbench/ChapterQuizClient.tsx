@@ -1,6 +1,7 @@
 'use client';
 
 import { getAgentCraftDb } from '@/store/db';
+import { notifyProgressUpdated } from './InteractiveSidebar';
 import { QuizCard, type QuizQuestionView } from './QuizCard';
 
 export function ChapterQuizClient({
@@ -18,6 +19,7 @@ export function ChapterQuizClient({
       answers: res.answers,
       completedAt: new Date().toISOString(),
     });
+    notifyProgressUpdated();
   };
 
   return <QuizCard quizId={quizId} questions={questions} onComplete={(r) => void handleComplete(r)} />;

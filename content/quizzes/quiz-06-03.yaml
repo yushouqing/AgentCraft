@@ -9,3 +9,19 @@ questions:
       - 直接断开电话连接让用户重拨
     correctIndex: 1
     explanation: 前台毫秒级对话控制与后台秒级深度任务解耦，既保证人类级的 Barge-in 响应体验，又避免重复浪费后台高耗时查单工作。
+  - id: q-06-03-2
+    prompt: 当后台慢思考军师查单完成后，把结论包装成 <background_status> 标签注入前台语音上下文时，为什么必须对外部物流备注或用户文本做 XML/HTML 特殊字符转义？
+    options:
+      - '防止恶意外部文本包含 </background_status> 闭合标签从而逃逸结构化状态栏边界，向前台语音模型实施间接提示注入'
+      - '为了让语音合成读出更多标点符号'
+      - '因为音频编码器不支持中文字符'
+    correctIndex: 0
+    explanation: 结构化分隔标签如果没有对内部载荷做转义，极易被伪造闭合标签击穿，这与 Web 防御 XSS/XML 注入原理完全一致。
+  - id: q-06-03-3
+    prompt: 在 Computer Use（GUI Agent）操作真实软件界面时，为什么优先使用 AXTree / DOM 或叠加 Set-of-Mark（SoM）编号标注框，而非纯裸像素坐标盲点？
+    options:
+      - 'DOM/AXTree 提供确定性控件语义，SoM 编号框将模糊像素回归转化为离散 ID 选择，大幅降低分辨率变化引起的点击漂移与误操作风险'
+      - '因为大模型无法接收任何图片输入'
+      - '因为屏幕截图无法保存成 PNG'
+    correctIndex: 0
+    explanation: 把连续空间坐标问题降维为离散结构化目标选择，再对不可逆提交动作加人工审批，是 GUI Agent 工业落地的核心范式。

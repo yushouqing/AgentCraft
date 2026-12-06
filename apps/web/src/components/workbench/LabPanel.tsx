@@ -2,7 +2,7 @@
 
 import { python } from '@codemirror/lang-python';
 import CodeMirror from '@uiw/react-codemirror';
-import { CheckCircle2, KeyRound, Play, RotateCcw, Square, XCircle, Zap } from 'lucide-react';
+import { Check, CheckCircle2, Copy, KeyRound, Play, RotateCcw, Square, Undo2, XCircle, Zap } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PrefixCacheInspector } from '@/components/xray/PrefixCacheInspector';
 import { StateDiffViewer } from '@/components/xray/StateDiffViewer';
@@ -16,6 +16,8 @@ import { ByokSettingsDialog, type ByokSelection } from './ByokSettingsDialog';
 interface LabPanelProps {
   labId: string;
   starterCode: string;
+  initialDraftCode?: string;
+  onDraftChange?: (code: string) => void;
   pyodideRunner?: LabExecutionRunner;
   replayRunner?: LabExecutionRunner;
   onPass?: (summary: {
@@ -39,17 +41,21 @@ const HYDRATE_PROVIDERS: Array<{ id: ByokProvider; defaultModel: string }> = [
 export function LabPanel({
   labId,
   starterCode,
+  initialDraftCode,
+  onDraftChange,
   pyodideRunner,
   replayRunner,
   onPass,
 }: LabPanelProps) {
-  const [code, setCode] = useState(starterCode);
+  const [code, setCode] = useState(initialDraftCode ?? starterCode);
   const [events, setEvents] = useState<AgentTraceEvent[]>([]);
   const [running, setRunning] = useState(false);
   const [byokOpen, setByokOpen] = useState(false);
   const [byok, setByok] = useState<ByokSelection | null>(null);
   const [xrayTab, setXrayTab] = useState<XRayTab>('overview');
+  const [copied, setCopied] = useState(false);
   const mountedRef = useRef(true);
+  const dirtyRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -59,9 +65,16 @@ export function LabPanel({
   }, []);
 
   useEffect(() => {
-    setCode(starterCode);
+    dirtyRef.current = false;
+    setCode(initialDraftCode ?? starterCode);
     setEvents([]);
   }, [labId, starterCode]);
+
+  useEffect(() => {
+    if (initialDraftCode !== undefined && !dirtyRef.current) {
+      setCode(initialDraftCode);
+    }
+  }, [initialDraftCode]);
 
   useEffect(() => {
     for (const p of HYDRATE_PROVIDERS) {
@@ -98,6 +111,7 @@ export function LabPanel({
       return;
     }
 
+    dirtyRef.current = true;
     setEvents([]);
     setRunning(true);
     const collected: AgentTraceEvent[] = [];
@@ -115,7 +129,7 @@ export function LabPanel({
             kind === 'live' && byok
               ? { provider: byok.provider, model: byok.model, apiKey: byok.apiKey }
               : undefined,
-          timeoutMs: 15_000,
+          timeoutMs: 45_000,
         },
         (ev) => {
           collected.push(ev);
@@ -194,6 +208,36 @@ export function LabPanel({
           )}
           <button
             type="button"
+            disabled={running || code === starterCode}
+            onClick={() => {
+              dirtyRef.current = true;
+              setCode(starterCode);
+              onDraftChange?.(starterCode);
+            }}
+            className="inline-flex items-center gap-1 rounded-md border border-slate-700 px-2 py-1 text-xs text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+            title="重置为初始示例代码"
+          >
+            <Undo2 className="h-3.5 w-3.5" />
+            重置
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                void navigator.clipboard.writeText(code);
+                setCopied(true);
+                setTimeout(() => {
+                  if (mountedRef.current) setCopied(false);
+                }, 1500);
+              }
+            }}
+            className="inline-flex items-center gap-1 rounded-md border border-slate-700 px-2 py-1 text-xs text-slate-300 hover:bg-slate-800"
+            title="复制当前 Python 代码"
+          >
+            {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+          </button>
+          <button
+            type="button"
             onClick={() => setByokOpen(true)}
             className="inline-flex items-center gap-1 rounded-md border border-slate-700 px-2 py-1 text-xs text-slate-300 hover:bg-slate-800"
             title="配置 BYOK API Key"
@@ -209,7 +253,11 @@ export function LabPanel({
           height="320px"
           theme="dark"
           extensions={[python()]}
-          onChange={(val) => setCode(val)}
+          onChange={(val) => {
+            dirtyRef.current = true;
+            setCode(val);
+            onDraftChange?.(val);
+          }}
         />
       </div>
 
@@ -295,9 +343,15 @@ export function LabPanel({
               </pre>
             )}
 
-            {events.length === 0 && (
-              <p className="text-slate-500">
-                点击「零Key模拟」真实运行上方 Python 代码，并切换标签页用 X 光透视缓存命中、执行耗时与状态栏 Diff。
+            {running && events.length === 0 && (
+              <p className="rounded border border-sky-500/30 bg-sky-950/20 px-3 py-2 text-sky-200">
+                正在执行中（首次运行需从 CDN 拉取浏览器 Python 3.12 运行时约 3–8 秒，后续秒级复用；点击「只读回放」可零等待即时体验 X 光视图）...
+              </p>
+            )}
+
+            {!running && events.length === 0 && (
+              <p className="text-slate-400">
+                点击 <strong className="text-emerald-300">「零Key模拟」</strong> 在浏览器内真实运行上方 Python 代码（支持自由编辑、自动保存草稿）；或点击 <strong className="text-slate-200">「只读回放」</strong> 零等待查看 KV Cache X 光、执行瀑布树与状态 Diff。
               </p>
             )}
           </div>

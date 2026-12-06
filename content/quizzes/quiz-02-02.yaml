@@ -9,3 +9,20 @@ questions:
       - 因为 WAL 日志可以省去所有数据库磁盘空间
     correctIndex: 1
     explanation: 金融额度与硬性业务阈值属于确定性不变量，应交给代码投影与只增事件流保障，而不是交给概率模型心算或破坏性覆写。
+
+  - id: q-02-02-2
+    prompt: 现代开源记忆系统纷纷从“写入时让 LLM 决定 ADD/UPDATE/DELETE”转向 ADD-Only 仅追加事实流，核心原因是什么？
+    options:
+      - 避免概率模型因局部语义歧义执行不可逆的误删（DELETE）或摘要代际漂移，确保所有原始事实可审计、可重放重建
+      - 因为 SQLite 不支持 UPDATE 语句
+      - 因为追加写入不需要磁盘空间
+    correctIndex: 0
+    explanation: 原始证据只增不改（类似 Event Sourcing WAL），冲突消解与状态合并交由检索或确定性投影完成，架构健壮性远高于破坏性覆写。
+  - id: q-02-02-3
+    prompt: 在 ShopPilot v0.3b 的 User as Code 设计中，LLM 与确定性投影代码应当如何分工？
+    options:
+      - LLM 负责心算年度退款总额，代码负责写安抚话术
+      - 代码负责从 WAL 事件流精确投影出累计退款额与风控预警，LLM 负责基于该预警与客户共情沟通并引导转人工
+      - 全部交给 LLM 自由发挥
+    correctIndex: 1
+    explanation: 确定性不变量归代码、柔性语言交互归模型，是生产级 AI 工程的黄金分工。
