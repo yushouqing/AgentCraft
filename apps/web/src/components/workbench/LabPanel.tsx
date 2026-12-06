@@ -3,7 +3,7 @@
 import { python } from '@codemirror/lang-python';
 import CodeMirror from '@uiw/react-codemirror';
 import { CheckCircle2, KeyRound, Play, RotateCcw, Square, XCircle, Zap } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { PrefixCacheInspector } from '@/components/xray/PrefixCacheInspector';
 import { StateDiffViewer } from '@/components/xray/StateDiffViewer';
 import { TraceWaterfall } from '@/components/xray/TraceWaterfall';
@@ -49,6 +49,19 @@ export function LabPanel({
   const [byokOpen, setByokOpen] = useState(false);
   const [byok, setByok] = useState<ByokSelection | null>(null);
   const [xrayTab, setXrayTab] = useState<XRayTab>('overview');
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    setCode(starterCode);
+    setEvents([]);
+  }, [labId, starterCode]);
 
   useEffect(() => {
     for (const p of HYDRATE_PROVIDERS) {
@@ -68,6 +81,13 @@ export function LabPanel({
     [pyodideRunner, replayRunner]
   );
 
+  useEffect(() => {
+    return () => {
+      void runners.pyodide.abort(labId);
+      void runners.replay.abort(labId);
+    };
+  }, [runners, labId]);
+
   const assertions = events.filter((e) => e.kind === 'assertion_result');
   const stdoutLines = events.filter((e) => e.kind === 'stdout' || e.kind === 'stderr');
   const lastComplete = [...events].reverse().find((e) => e.kind === 'run_complete');
@@ -83,26 +103,39 @@ export function LabPanel({
     const collected: AgentTraceEvent[] = [];
 
     const runner = kind === 'replay' ? runners.replay : runners.pyodide;
-    await runner.run(
-      {
-        labId,
-        files: { 'main.py': code },
-        entryPoint: 'main.py',
-        mode: kind === 'replay' ? 'replay' : 'pyodide',
-        pyodideBackend: kind === 'live' ? 'live' : 'simulator',
-        llmConfig:
-          kind === 'live' && byok
-            ? { provider: byok.provider, model: byok.model, apiKey: byok.apiKey }
-            : undefined,
-        timeoutMs: 15_000,
-      },
-      (ev) => {
-        collected.push(ev);
-        setEvents([...collected]);
-      }
-    );
+    try {
+      await runner.run(
+        {
+          labId,
+          files: { 'main.py': code },
+          entryPoint: 'main.py',
+          mode: kind === 'replay' ? 'replay' : 'pyodide',
+          pyodideBackend: kind === 'live' ? 'live' : 'simulator',
+          llmConfig:
+            kind === 'live' && byok
+              ? { provider: byok.provider, model: byok.model, apiKey: byok.apiKey }
+              : undefined,
+          timeoutMs: 15_000,
+        },
+        (ev) => {
+          collected.push(ev);
+          if (mountedRef.current) setEvents([...collected]);
+        }
+      );
+    } catch (err) {
+      const errEv: AgentTraceEvent = {
+        eventId: `panel-err-${Date.now()}`,
+        timestampMs: Date.now(),
+        kind: 'run_complete',
+        payload: { ok: false, error: err instanceof Error ? err.message : 'Execution failed' },
+      };
+      collected.push(errEv);
+      if (mountedRef.current) setEvents([...collected]);
+    } finally {
+      if (mountedRef.current) setRunning(false);
+    }
 
-    setRunning(false);
+    if (!mountedRef.current) return;
     const assertionEvents = collected.filter((e) => e.kind === 'assertion_result');
     const passed = assertionEvents.filter((e) => Boolean(e.payload.passed)).length;
     const total = assertionEvents.length;

@@ -161,13 +161,14 @@ export default async function ChapterWorkbenchPage({
       )}
 
       <ExtensionHub
+        key={`ext-${chapter.id}`}
         l1={pickExt(chapter.extensionTiers.l1Ids)}
         l2={pickExt(chapter.extensionTiers.l2Ids)}
         l3={pickExt(chapter.extensionTiers.l3Ids)}
       />
 
       {chapterQuiz && (
-        <ChapterQuizClient quizId={chapterQuiz.id} questions={chapterQuiz.questions} />
+        <ChapterQuizClient key={chapterQuiz.id} quizId={chapterQuiz.id} questions={chapterQuiz.questions} />
       )}
 
       <div className="flex items-center justify-between pt-2 text-xs">
@@ -195,9 +196,10 @@ export default async function ChapterWorkbenchPage({
 
   const labPanel =
     chapter.labKind === 't1_token_sim' ? (
-      <TokenTemperatureSimulator />
+      <TokenTemperatureSimulator key={`sim-${chapter.id}`} />
     ) : (
       <ChapterLabClient
+        key={chapter.id}
         chapterId={chapter.id}
         labId={chapter.labIds[0] ?? 'lab-00-03'}
         starterCode={chapter.starterCode}

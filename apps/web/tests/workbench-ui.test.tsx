@@ -129,4 +129,32 @@ describe('Workbench components', () => {
     await waitFor(() => expect(screen.getByText('PASS')).toBeInTheDocument());
     expect(onPass).not.toHaveBeenCalled();
   });
+
+  it('aborts runners on unmount and resets running state if runner.run throws', async () => {
+    const abortPy = vi.fn(async () => {});
+    const abortRep = vi.fn(async () => {});
+    const throwingRunner: LabExecutionRunner = {
+      mode: 'pyodide',
+      isAvailable: async () => true,
+      abort: abortPy,
+      run: async () => {
+        throw new Error('boom');
+      },
+    };
+    const { unmount } = render(
+      <LabPanel
+        labId="lab-00-03"
+        starterCode="print('hi')"
+        pyodideRunner={throwingRunner}
+        replayRunner={{ ...throwingRunner, mode: 'replay', abort: abortRep }}
+      />
+    );
+
+    const runBtn = screen.getByRole('button', { name: /零Key模拟/ });
+    fireEvent.click(runBtn);
+    await waitFor(() => expect(runBtn).not.toBeDisabled());
+    unmount();
+    expect(abortPy).toHaveBeenCalledWith('lab-00-03');
+    expect(abortRep).toHaveBeenCalledWith('lab-00-03');
+  });
 });

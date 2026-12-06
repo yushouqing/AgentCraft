@@ -41,7 +41,7 @@ starterCode: |
   def run_lab(client: AgentLabClient, assertions: LabAssertions, emitter: TraceEmitter):
       # 用强类型列表组装多轮标准 messages 骨架
       history: list[ChatTurn] = [
-          ChatTurn("system", "你是 ShopPilot 技术支持助手，回答简洁准确。"),
+          ChatTurn("system", "你是 ShopPilot 技术支持助手。标准退货政策为签收起 7 天无理由退货（未拆封电子产品同样适用），回答简洁准确。"),
           ChatTurn("user", "你好，帮我确认一下退货时效是几天？"),
       ]
 

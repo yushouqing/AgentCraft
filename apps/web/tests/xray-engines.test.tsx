@@ -105,4 +105,46 @@ describe('X-Ray Derivation Engines & Visualizers', () => {
     expect(screen.getByText(/Turn 2 状态栏/)).toBeInTheDocument();
     expect(screen.getByText(/refund_policy/)).toBeInTheDocument();
   });
+
+  it('handles 0-token turns, orphan tool_end without stealing open tools, overlapping open LLM, and 3 vs "3" state diffs', () => {
+    // 1. PrefixCache 0-token turn & clamped overflow
+    const zeroEvents: AgentTraceEvent[] = [
+      {
+        eventId: 'z1',
+        timestampMs: 1,
+        kind: 'llm_request',
+        payload: {
+          turn: 1,
+          cache: {
+            totalTokens: 0,
+            cachedTokens: 0,
+            uncachedTokens: 0,
+            segmentBreakdown: [{ role: 'system', totalTokens: 0, cachedTokens: 0, uncachedTokens: 0 }],
+          },
+        },
+      },
+    ];
+    const { container } = render(<PrefixCacheInspector events={zeroEvents} />);
+    const uncachedBar = container.querySelector('[title="未命中 / 需重新 Prefill"]') as HTMLElement;
+    expect(uncachedBar.style.width).toBe('0%');
+
+    // 2. Waterfall: orphan tool_end must NOT steal open tool_a; second llm_request must flush first as interrupted
+    const wfEvents: AgentTraceEvent[] = [
+      { eventId: 'l1', timestampMs: 10, kind: 'llm_request', payload: { turn: 1 } },
+      { eventId: 'l2', timestampMs: 20, kind: 'llm_request', payload: { turn: 2 } },
+      { eventId: 'l2r', timestampMs: 50, kind: 'llm_response', payload: { turn: 2, latency_ms: 30 } },
+      { eventId: 'ta', timestampMs: 60, kind: 'tool_start', payload: { name: 'tool_a' } },
+      { eventId: 'tb_end', timestampMs: 70, kind: 'tool_end', payload: { name: 'orphan_tool_b' } },
+    ];
+    const spans = buildWaterfallSpans(wfEvents);
+    expect(spans.find((s) => s.label.includes('Turn 1'))?.status).toBe('interrupted');
+    expect(spans.find((s) => s.label.includes('tool_a'))?.status).toBe('interrupted');
+
+    // 3. StateDiff: 3 vs "3" is 'changed', not 'unchanged'
+    const typeDiffs = buildStateDiffs([
+      { eventId: 'd1', timestampMs: 1, kind: 'state_snapshot', payload: { label: 'S1', state: { attempts: 3 } } },
+      { eventId: 'd2', timestampMs: 2, kind: 'state_snapshot', payload: { label: 'S2', state: { attempts: '3' } } },
+    ]);
+    expect(typeDiffs[1].entries.find((e) => e.key === 'attempts')?.change).toBe('changed');
+  });
 });

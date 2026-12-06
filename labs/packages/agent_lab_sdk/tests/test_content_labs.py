@@ -43,3 +43,19 @@ def test_every_stage_0_and_1_lab_executes_and_passes_all_assertions(chapter: dic
         f"{chapter['id']} failed assertions: "
         f"{[e['payload'] for e in emitter.events if e['kind'] == 'assertion_result' and not e['payload']['passed']]}"
     )
+
+    # Live BYOK protocol invariant: every role="tool" message must have a matching prior assistant tool_calls id
+    for ev in emitter.events:
+        if ev["kind"] != "llm_request":
+            continue
+        seen_call_ids: set[str] = set()
+        for msg in ev["payload"].get("messages", []):
+            if msg.get("role") == "assistant":
+                for tc in msg.get("tool_calls") or []:
+                    if tc.get("id"):
+                        seen_call_ids.add(tc["id"])
+            elif msg.get("role") == "tool":
+                tid = msg.get("tool_call_id")
+                assert tid in seen_call_ids, (
+                    f"{chapter['id']} sent orphan role='tool' (tool_call_id={tid}) without prior assistant tool_calls"
+                )

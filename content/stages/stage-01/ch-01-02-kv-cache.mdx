@@ -57,8 +57,11 @@ starterCode: |
       r3 = client.chat_completions(messages=messages)
 
       u3 = r3.get("usage") or {}
-      cached3 = (u3.get("prompt_tokens_details") or {}).get("cached_tokens", 0)
-      total3 = max(1, u3.get("prompt_tokens", 1))
+      details3 = u3.get("prompt_tokens_details") or {}
+      cached3 = details3.get("cached_tokens")
+      if cached3 is None:
+          cached3 = u3.get("prompt_cache_hit_tokens") or 0
+      total3 = max(1, u3.get("prompt_tokens") or 1)
       hit_ratio_3 = cached3 / total3
 
       emitter.emit("state_snapshot", {

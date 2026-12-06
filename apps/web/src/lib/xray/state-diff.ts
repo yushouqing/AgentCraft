@@ -14,9 +14,14 @@ export interface StateSnapshotDiff {
 }
 
 function stringifyVal(val: unknown): string {
-  if (val === undefined) return '';
+  if (val === undefined) return 'undefined';
   if (typeof val === 'string') return val;
   return JSON.stringify(val);
+}
+
+function typedSignature(val: unknown): string {
+  if (val === undefined) return 'undefined';
+  return `${typeof val}:${JSON.stringify(val)}`;
 }
 
 export function buildStateDiffs(events: AgentTraceEvent[]): StateSnapshotDiff[] {
@@ -28,9 +33,11 @@ export function buildStateDiffs(events: AgentTraceEvent[]): StateSnapshotDiff[] 
     const label = String(snap.payload.label ?? `Snapshot #${diffs.length + 1}`);
     const rawState = snap.payload.state;
     const current: Record<string, unknown> =
-      rawState && typeof rawState === 'object' && !Array.isArray(rawState)
-        ? (rawState as Record<string, unknown>)
-        : { value: rawState };
+      rawState === undefined
+        ? {}
+        : rawState && typeof rawState === 'object' && !Array.isArray(rawState)
+          ? (rawState as Record<string, unknown>)
+          : { value: rawState };
 
     const allKeys = Array.from(new Set([...Object.keys(prevState), ...Object.keys(current)]));
     const entries: StateDiffEntry[] = allKeys.map((key) => {
@@ -41,7 +48,9 @@ export function buildStateDiffs(events: AgentTraceEvent[]): StateSnapshotDiff[] 
 
       if (!had && has) return { key, change: 'added', after };
       if (had && !has) return { key, change: 'removed', before };
-      if (before !== after) return { key, change: 'changed', before, after };
+      if (typedSignature(prevState[key]) !== typedSignature(current[key])) {
+        return { key, change: 'changed', before, after };
+      }
       return { key, change: 'unchanged', before, after };
     });
 

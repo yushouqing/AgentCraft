@@ -86,4 +86,30 @@ describe('validateContentIntegrity', () => {
     expect(quizRes.ok).toBe(false);
     expect(quizRes.errors.join(' ')).toContain('correctIndex');
   });
+
+  it('fails on duplicate quiz question IDs, duplicate (stage, order), empty pyodide labIds, and NaN correctIndex', () => {
+    const broken = {
+      ...structuredClone(validBundle),
+      chapters: [
+        { ...structuredClone(validBundle.chapters[0]), labKind: 'pyodide' as const, labIds: [] },
+        { ...structuredClone(validBundle.chapters[0]), id: 'ch-00-01-dup-order', labKind: 'pyodide' as const },
+      ],
+      quizzes: [
+        {
+          id: 'quiz-00-01',
+          questions: [
+            { id: 'q1', options: ['A', 'B'], correctIndex: Number.NaN },
+            { id: 'q1', options: ['C', 'D'], correctIndex: 0 },
+          ],
+        },
+      ],
+    };
+    const res = validateContentIntegrity(broken);
+    expect(res.ok).toBe(false);
+    const joined = res.errors.join(' ');
+    expect(joined).toContain('labIds');
+    expect(joined).toContain('stage 0 order 1');
+    expect(joined).toContain('Duplicate question');
+    expect(joined).toContain('correctIndex');
+  });
 });

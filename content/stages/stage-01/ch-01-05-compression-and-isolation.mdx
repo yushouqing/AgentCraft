@@ -71,6 +71,17 @@ starterCode: |
       raw_messages = [
           {"role": "system", "content": "你是 ShopPilot 排障专家。"},
           {"role": "user", "content": "[CONSTRAINT] 金额超过 500 元禁止自动退款。请排查 ORD-3009 超时原因。"},
+          {
+              "role": "assistant",
+              "content": None,
+              "tool_calls": [
+                  {
+                      "id": "log_1",
+                      "type": "function",
+                      "function": {"name": "fetch_gateway_logs", "arguments": '{"order_id": "ORD-3009"}'},
+                  }
+              ],
+          },
           {"role": "tool", "tool_call_id": "log_1", "content": noisy_log},
       ]
       raw_chars = sum(len(str(m.get("content", ""))) for m in raw_messages)

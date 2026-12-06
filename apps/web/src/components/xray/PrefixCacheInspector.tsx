@@ -38,10 +38,11 @@ export function PrefixCacheInspector({ events }: { events: AgentTraceEvent[] }) 
       </div>
 
       <div className="space-y-2">
-        {report.turns.map((turn) => {
+        {report.turns.map((turn, turnIdx) => {
           const hitPct = Math.round(turn.hitRatio * 100);
+          const uncachedPct = turn.totalTokens > 0 ? 100 - hitPct : 0;
           return (
-            <div key={turn.turn} className="rounded-lg border border-slate-800 bg-slate-950/60 p-2.5">
+            <div key={`${turn.turn}-${turnIdx}`} className="rounded-lg border border-slate-800 bg-slate-950/60 p-2.5">
               <div className="flex items-center justify-between font-mono text-[11px]">
                 <span className="font-semibold text-slate-200">Turn {turn.turn}</span>
                 <span className={hitPct >= 50 ? 'text-emerald-300' : 'text-amber-300'}>
@@ -56,7 +57,7 @@ export function PrefixCacheInspector({ events }: { events: AgentTraceEvent[] }) 
                 />
                 <div
                   className="h-full bg-amber-500/80 transition-all"
-                  style={{ width: `${100 - hitPct}%` }}
+                  style={{ width: `${uncachedPct}%` }}
                   title="未命中 / 需重新 Prefill"
                 />
               </div>
@@ -64,13 +65,14 @@ export function PrefixCacheInspector({ events }: { events: AgentTraceEvent[] }) 
               {turn.segments.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1">
                   {turn.segments.map((seg, idx) => {
-                    const fullyCached = seg.totalTokens > 0 && seg.cachedTokens === seg.totalTokens;
-                    const partiallyCached = seg.cachedTokens > 0 && !fullyCached;
-                    const cls = fullyCached
-                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
-                      : partiallyCached
-                        ? 'border-amber-500/40 bg-amber-500/15 text-amber-200'
-                        : 'border-rose-500/30 bg-rose-500/10 text-rose-200';
+                    const cls =
+                      seg.totalTokens === 0
+                        ? 'border-slate-700 bg-slate-800/50 text-slate-400'
+                        : seg.cachedTokens >= seg.totalTokens
+                          ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
+                          : seg.cachedTokens > 0
+                            ? 'border-amber-500/40 bg-amber-500/15 text-amber-200'
+                            : 'border-rose-500/30 bg-rose-500/10 text-rose-200';
                     return (
                       <span key={`${seg.role}-${idx}`} className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${cls}`}>
                         {seg.role}: {seg.cachedTokens}/{seg.totalTokens}

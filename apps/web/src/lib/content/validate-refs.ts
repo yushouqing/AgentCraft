@@ -6,6 +6,7 @@ export interface ChapterRefCheck {
   title: string;
   maturity: 'production' | 'frontier' | 'mixed';
   lastReviewedAt: string;
+  labKind?: 'pyodide' | 't1_token_sim';
   caseIds: string[];
   labIds: string[];
   extensionTiers: {
@@ -27,8 +28,8 @@ export interface QuizRefCheck {
 
 export interface ContentBundle {
   chapters: ChapterRefCheck[];
-  cases: Array<{ id: string }>;
-  extensions: Array<{ id: string; tier: 'L1' | 'L2' | 'L3' }>;
+  cases: Array<{ id: string; lastReviewedAt?: string }>;
+  extensions: Array<{ id: string; tier: 'L1' | 'L2' | 'L3'; lastReviewedAt?: string }>;
   quizzes: QuizRefCheck[];
   fixtures: string[];
 }
@@ -73,9 +74,25 @@ export function validateContentIntegrity(bundle: ContentBundle): ContentValidati
   checkDuplicates('extension', bundle.extensions, errors);
   checkDuplicates('quiz', bundle.quizzes, errors);
 
+  for (const cs of bundle.cases) {
+    if (cs.lastReviewedAt && !isValidIsoCalendarDate(cs.lastReviewedAt)) {
+      errors.push(`Case ${cs.id}: invalid lastReviewedAt "${cs.lastReviewedAt}".`);
+    }
+  }
+  for (const ext of bundle.extensions) {
+    if (ext.lastReviewedAt && !isValidIsoCalendarDate(ext.lastReviewedAt)) {
+      errors.push(`Extension ${ext.id}: invalid lastReviewedAt "${ext.lastReviewedAt}".`);
+    }
+  }
+
   for (const quiz of bundle.quizzes) {
+    const qIds = new Set<string>();
     for (const q of quiz.questions ?? []) {
-      if (q.correctIndex < 0 || q.correctIndex >= q.options.length) {
+      if (qIds.has(q.id)) {
+        errors.push(`Quiz ${quiz.id}: Duplicate question id "${q.id}".`);
+      }
+      qIds.add(q.id);
+      if (!Number.isInteger(q.correctIndex) || q.correctIndex < 0 || q.correctIndex >= q.options.length) {
         errors.push(
           `Quiz ${quiz.id} question ${q.id}: correctIndex (${q.correctIndex}) out of bounds for ${q.options.length} options.`
         );
@@ -87,8 +104,15 @@ export function validateContentIntegrity(bundle: ContentBundle): ContentValidati
   const extById = new Map(bundle.extensions.map((e) => [e.id, e]));
   const quizIds = new Set(bundle.quizzes.map((q) => q.id));
   const fixtureIds = new Set(bundle.fixtures);
+  const stageOrders = new Set<string>();
 
   for (const ch of bundle.chapters) {
+    const orderKey = `${ch.stage}:${ch.order}`;
+    if (stageOrders.has(orderKey)) {
+      errors.push(`Chapter ${ch.id}: duplicate stage ${ch.stage} order ${ch.order}.`);
+    }
+    stageOrders.add(orderKey);
+
     if (!isValidIsoCalendarDate(ch.lastReviewedAt)) {
       errors.push(`Chapter ${ch.id}: invalid lastReviewedAt "${ch.lastReviewedAt}" (expected valid YYYY-MM-DD).`);
     }
@@ -102,6 +126,9 @@ export function validateContentIntegrity(bundle: ContentBundle): ContentValidati
       }
     }
 
+    if ((ch.labKind ?? 'pyodide') === 'pyodide' && ch.labIds.length === 0) {
+      errors.push(`Chapter ${ch.id}: pyodide chapter must specify at least one labId in labIds.`);
+    }
     for (const lid of ch.labIds) {
       if (!fixtureIds.has(lid)) {
         errors.push(`Chapter ${ch.id}: missing referenced labId fixture "${lid}".`);

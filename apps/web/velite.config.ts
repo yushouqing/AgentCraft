@@ -1,9 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { defineCollection, defineConfig, s } from 'velite';
-import { validateContentIntegrity } from './src/lib/content/validate-refs';
+import { isValidIsoCalendarDate, validateContentIntegrity } from './src/lib/content/validate-refs';
 
-const isoDate = s.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD');
+const isoDate = s
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD')
+  .refine(isValidIsoCalendarDate, 'Invalid calendar date');
 
 const chapters = defineCollection({
   name: 'Chapter',
@@ -139,12 +142,15 @@ const techRadar = defineCollection({
 function discoverFixtureLabIds(contentRoot: string): string[] {
   const dir = path.join(contentRoot, 'fixtures');
   if (!fs.existsSync(dir)) return [];
-  const ids = new Set<string>();
+  const replays = new Set<string>();
+  const scenarios = new Set<string>();
   for (const file of fs.readdirSync(dir)) {
     const match = file.match(/^(.+?)-(replay|scenario)\.json$/);
-    if (match) ids.add(match[1]);
+    if (!match) continue;
+    if (match[2] === 'replay') replays.add(match[1]);
+    else scenarios.add(match[1]);
   }
-  return Array.from(ids);
+  return Array.from(replays).filter((id) => scenarios.has(id));
 }
 
 export default defineConfig({
