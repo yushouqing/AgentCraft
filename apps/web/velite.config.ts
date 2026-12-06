@@ -32,7 +32,10 @@ const chapters = defineCollection({
       .default([]),
     caseIds: s.array(s.string()).min(1),
     labIds: s.array(s.string()).default([]),
+    labKind: s.enum(['pyodide', 't1_token_sim']).default('pyodide'),
     starterCode: s.string().default(''),
+    capstoneTitle: s.string().optional(),
+    capstoneChecklist: s.array(s.string()).default([]),
     extensionTiers: s.object({
       l1Ids: s.array(s.string()).min(1),
       l2Ids: s.array(s.string()).min(1),

@@ -16,11 +16,20 @@ export interface ChapterRefCheck {
   quizId: string;
 }
 
+export interface QuizRefCheck {
+  id: string;
+  questions?: Array<{
+    id: string;
+    options: string[];
+    correctIndex: number;
+  }>;
+}
+
 export interface ContentBundle {
   chapters: ChapterRefCheck[];
   cases: Array<{ id: string }>;
   extensions: Array<{ id: string; tier: 'L1' | 'L2' | 'L3' }>;
-  quizzes: Array<{ id: string }>;
+  quizzes: QuizRefCheck[];
   fixtures: string[];
 }
 
@@ -29,18 +38,59 @@ export interface ContentValidationResult {
   errors: string[];
 }
 
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+export function isValidIsoCalendarDate(value: string): boolean {
+  const match = ISO_DATE_RE.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  return (
+    dt.getUTCFullYear() === year &&
+    dt.getUTCMonth() === month - 1 &&
+    dt.getUTCDate() === day
+  );
+}
+
+function checkDuplicates(label: string, items: Array<{ id: string }>, errors: string[]): void {
+  const seen = new Set<string>();
+  for (const item of items) {
+    if (seen.has(item.id)) {
+      errors.push(`Duplicate ${label} id "${item.id}".`);
+    }
+    seen.add(item.id);
+  }
+}
 
 export function validateContentIntegrity(bundle: ContentBundle): ContentValidationResult {
   const errors: string[] = [];
+
+  checkDuplicates('chapter', bundle.chapters, errors);
+  checkDuplicates('case', bundle.cases, errors);
+  checkDuplicates('extension', bundle.extensions, errors);
+  checkDuplicates('quiz', bundle.quizzes, errors);
+
+  for (const quiz of bundle.quizzes) {
+    for (const q of quiz.questions ?? []) {
+      if (q.correctIndex < 0 || q.correctIndex >= q.options.length) {
+        errors.push(
+          `Quiz ${quiz.id} question ${q.id}: correctIndex (${q.correctIndex}) out of bounds for ${q.options.length} options.`
+        );
+      }
+    }
+  }
+
   const caseIds = new Set(bundle.cases.map((c) => c.id));
   const extById = new Map(bundle.extensions.map((e) => [e.id, e]));
   const quizIds = new Set(bundle.quizzes.map((q) => q.id));
   const fixtureIds = new Set(bundle.fixtures);
 
   for (const ch of bundle.chapters) {
-    if (!ISO_DATE_RE.test(ch.lastReviewedAt)) {
-      errors.push(`Chapter ${ch.id}: invalid lastReviewedAt "${ch.lastReviewedAt}" (expected YYYY-MM-DD).`);
+    if (!isValidIsoCalendarDate(ch.lastReviewedAt)) {
+      errors.push(`Chapter ${ch.id}: invalid lastReviewedAt "${ch.lastReviewedAt}" (expected valid YYYY-MM-DD).`);
     }
 
     if (ch.caseIds.length === 0) {

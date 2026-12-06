@@ -54,11 +54,36 @@ describe('validateContentIntegrity', () => {
     expect(res.errors.length).toBeGreaterThanOrEqual(3);
   });
 
-  it('fails on invalid ISO date lastReviewedAt', () => {
-    const broken = structuredClone(validBundle);
-    broken.chapters[0].lastReviewedAt = '2026/12/06';
-    const res = validateContentIntegrity(broken);
+  it('fails on invalid ISO date or impossible calendar date lastReviewedAt', () => {
+    const brokenFormat = structuredClone(validBundle);
+    brokenFormat.chapters[0].lastReviewedAt = '2026/12/06';
+    expect(validateContentIntegrity(brokenFormat).ok).toBe(false);
+
+    const impossibleDate = structuredClone(validBundle);
+    impossibleDate.chapters[0].lastReviewedAt = '2026-02-30';
+    const res = validateContentIntegrity(impossibleDate);
     expect(res.ok).toBe(false);
-    expect(res.errors.join(' ')).toContain('lastReviewedAt');
+    expect(res.errors.join(' ')).toContain('2026-02-30');
+  });
+
+  it('fails on duplicate IDs and out-of-range quiz correctIndex', () => {
+    const dupBundle = structuredClone(validBundle);
+    dupBundle.cases.push({ id: 'case-00-01' });
+    const dupRes = validateContentIntegrity(dupBundle);
+    expect(dupRes.ok).toBe(false);
+    expect(dupRes.errors.join(' ')).toContain('Duplicate');
+
+    const badQuizBundle = {
+      ...validBundle,
+      quizzes: [
+        {
+          id: 'quiz-00-01',
+          questions: [{ id: 'q1', options: ['A', 'B'], correctIndex: 2 }],
+        },
+      ],
+    };
+    const quizRes = validateContentIntegrity(badQuizBundle);
+    expect(quizRes.ok).toBe(false);
+    expect(quizRes.errors.join(' ')).toContain('correctIndex');
   });
 });

@@ -1,0 +1,129 @@
+'use client';
+
+import { CheckCircle2, HelpCircle, XCircle } from 'lucide-react';
+import { useState } from 'react';
+
+export interface QuizQuestionView {
+  id: string;
+  prompt: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+export function QuizCard({
+  quizId,
+  questions,
+  onComplete,
+}: {
+  quizId: string;
+  questions: QuizQuestionView[];
+  onComplete?: (result: { quizId: string; score: number; answers: number[] }) => void;
+}) {
+  const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [submitted, setSubmitted] = useState(false);
+
+  const allAnswered = questions.every((q) => typeof answers[q.id] === 'number');
+  const correctCount = questions.filter((q) => answers[q.id] === q.correctIndex).length;
+  const score = questions.length > 0 ? Math.round((correctCount / questions.length) * 100) : 0;
+
+  const handleSubmit = () => {
+    setSubmitted(true);
+    onComplete?.({
+      quizId,
+      score,
+      answers: questions.map((q) => answers[q.id] ?? -1),
+    });
+  };
+
+  return (
+    <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+      <div className="flex items-center justify-between">
+        <h2 className="inline-flex items-center gap-2 text-sm font-semibold text-slate-100">
+          <HelpCircle className="h-4 w-4 text-sky-400" />
+          架构师权衡自测（{questions.length} 题）
+        </h2>
+        {submitted && (
+          <span
+            className={`rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold ${
+              score >= 80
+                ? 'bg-emerald-500/15 text-emerald-300'
+                : 'bg-amber-500/15 text-amber-300'
+            }`}
+          >
+            得分：{score} 分（{correctCount}/{questions.length}）
+          </span>
+        )}
+      </div>
+
+      <div className="mt-4 space-y-5">
+        {questions.map((q, qIdx) => {
+          const picked = answers[q.id];
+          const isCorrect = picked === q.correctIndex;
+          return (
+            <div key={q.id} className="space-y-2 text-xs">
+              <p className="font-medium leading-relaxed text-slate-100">
+                {qIdx + 1}. {q.prompt}
+              </p>
+              <div className="space-y-1.5">
+                {q.options.map((opt, idx) => {
+                  const chosen = picked === idx;
+                  return (
+                    <label
+                      key={opt}
+                      className={`flex cursor-pointer items-start gap-2 rounded-md border px-3 py-2 transition ${
+                        chosen
+                          ? 'border-sky-500/60 bg-sky-950/30 text-slate-100'
+                          : 'border-slate-800 bg-slate-950/50 text-slate-300 hover:border-slate-700'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name={q.id}
+                        checked={chosen}
+                        onChange={() => {
+                          setAnswers((prev) => ({ ...prev, [q.id]: idx }));
+                          if (submitted) setSubmitted(false);
+                        }}
+                        className="mt-0.5"
+                      />
+                      <span>{opt}</span>
+                    </label>
+                  );
+                })}
+              </div>
+
+              {submitted && (
+                <div
+                  className={`flex items-start gap-2 rounded-md border p-2.5 ${
+                    isCorrect
+                      ? 'border-emerald-500/30 bg-emerald-950/20 text-emerald-200'
+                      : 'border-rose-500/30 bg-rose-950/20 text-rose-200'
+                  }`}
+                >
+                  {isCorrect ? (
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                  ) : (
+                    <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" />
+                  )}
+                  <span>{q.explanation}</span>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="mt-4">
+        <button
+          type="button"
+          disabled={!allAnswered}
+          onClick={handleSubmit}
+          className="rounded-md bg-sky-500 px-4 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-40"
+        >
+          提交自测
+        </button>
+      </div>
+    </section>
+  );
+}
