@@ -1,0 +1,16 @@
+id: case-06-07
+stage: 6
+difficulty: '3'
+isShopPilot: true
+shopPilotVersion: v1.0
+title: ShopPilot v1.0 终局：C# .NET 9 订单中台与 Python Multi-Agent 集群企业级融合
+maturity: production
+context: >
+  某大型零售集团的核心订单、库存与财务结算全部运行在 C# .NET 9 + SQL Server 中台，集团决定全面上线 ShopPilot v1.0 生产级多 Agent 客服与运维体系。
+failurePattern: >
+  直接用 Python 直连核心财务库会绕过现有 .NET 领域审计与权限规则；而试图在 .NET 里从零重写整套前沿 Python 评测与多 Agent 编排生态又会拖慢迭代节奏。
+rootCause: >
+  未利用 MCP + A2A 双开放标准在系统边界实现清晰的职责解耦与企业级治理贯通。
+productionFix: >
+  采用双栈企业级融合架构：ASP.NET Core 9 Minimal API 通过 /.well-known/agent.json 与 /a2a/tasks（强制 X-Tenant-Id 与 Idempotency-Key）叠加官方 MCP C# SDK 暴露受控核心业务；Python 集群承接多 Agent 编排、OTel 追踪、FinOps 成本归属与多活容灾网关，顺利通过 12 项专家架构毕业验收。
+lastReviewedAt: '2026-12-06'

@@ -1,0 +1,19 @@
+---
+id: ext-06-l2
+stage: 6
+tier: L2
+title: 分布式容错、.NET Orleans Actor 模型与 A2A / MCP 正交分工全景
+summary: 深度对照拜占庭容错、乐观锁、.NET Orleans 虚拟 Actor 与多 Agent 编排，并给出企业级 FinOps 成本归属与多活容灾网关设计清单。
+maturity: production
+readingMinutes: 8
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. .NET Orleans Actor ↔ 有状态长程 Agent
+熟悉 C# `.NET Orleans` 的架构师会立刻产生共鸣：每个长程用户会话 Agent 就是一颗带单线程邮箱（Inbox）和持久化状态（WAL）的 Virtual Grain——天然串行处理同会话事件、跨节点水平扩展，并通过显式版本号做乐观并发控制。
+
+## 2. MCP 与 A2A 正交分工矩阵
+* **MCP（垂直工具面）**：面向无状态或短耗时资源与函数（查数据库、读文件、发邮件）；
+* **A2A（水平协作面）**：面向长耗时、多步、不透明内部实现的外部专家 Agent 委派（带 `AgentCard` 发现与 `Task` 状态机流转）。
+
+企业网关层需在这两条通道上统一叠加 **IAM 租户身份透传、Token 级 FinOps 成本中心归属、以及跨厂商多模型熔断降级**。

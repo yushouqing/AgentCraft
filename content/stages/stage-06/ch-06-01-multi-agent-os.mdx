@@ -1,0 +1,56 @@
+---
+id: ch-06-01
+stageSlug: stage-06
+masteryLevel: L4
+stage: 6
+order: 1
+title: 多 Agent 操作系统同构：线程 vs 进程、VFS 四区与级联取消
+subtitle: 'ShopPilot v1.0a：用操作系统经典原语彻底看穿多 Agent 架构——何时共享线程、何时隔离进程，如何靠首胜锁与 SIGTERM → SIGKILL 消灭孤儿任务'
+estimatedMinutes: 35
+maturity: production
+shopPilotVersion: v1.0a
+runtimeBadges:
+  - T1 拓扑与控制平面交互模拟器（零 Key）
+  - 可选 T3 离线验收（lab-06-01）
+prerequisites:
+  - ch-05-04
+csharpAnalogies:
+  - agentConcept: 共享线程 vs 隔离进程 + 数据平面 VFS 四区 + 首胜竞态锁与级联取消
+    csharpEquivalent: 同进程 Task 共享内存 vs 独立进程/容器 + 只读/写时复制目录 + CancellationTokenSource.Cancel() 级联终止
+    explanation: 别被各种多 Agent 框架的新造术语吓住——多 Agent 系统本质就是操作系统进程调度与 IPC 通信在概率计算上的同构映射。
+caseIds:
+  - case-06-01
+  - case-06-02
+labIds:
+  - lab-06-01
+labKind: t1_topology_viz
+extensionTiers:
+  l1Ids:
+    - ext-06-l1
+  l2Ids:
+    - ext-06-l2
+  l3Ids:
+    - ext-06-l3
+quizId: quiz-06-01
+references:
+  - title: Multi-Agent System Patterns & Context Isolation Principles
+    source: Production Multi-Agent Systems Architecture (2025–2026)
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. 何时才真的需要多 Agent？——信息增量黄金判据
+
+多 Agent 并非“越多越好”。如果你只是让两个同源模型在**没有任何新外部信息或新工具视角注入**的前提下纯文本互相“辩论审查”，结果往往是成本翻倍而准确率反降！
+
+拆分多 Agent 的**信息增量黄金判据**只有三条：
+1. **上下文容量或专注度隔离**（如子进程吸收 100K 日志，只通过 `/artifacts` 返回 300 Token 结论）；
+2. **并行探索与独立工具权限**（如 10 路并行比价/风控核查 + 竞态首胜锁）；
+3. **消除确认偏误的独立评审视角**（剥离前序 `reasoning_content` / CoT，让异源评审者只看事实证据与产物）。
+
+## 2. 操作系统同构：数据平面 VFS 四区 + 控制平面级联取消
+
+* **数据平面 VFS 四区**：`/readonly`（全局不可变基线）、`/scratch/<worker>`（进程私有写时复制工作区）、`/ipc`（结构化轻量信封，只传句柄不拷大文本）、`/artifacts`（WORM 写一次归档）；
+* **控制平面级联取消**：并行竞态一旦有 Worker 抢到原子锁获胜，必须立即向其余分支广播 `SIGTERM`，超时未退出者升级 `SIGKILL`，保证 **0 孤儿任务**。
+
+## 3. 动手实践（Lab 6.1）
+在右侧 **「多 Agent 操作系统同构与控制平面模拟器」** 切换三种拓扑模式，并触发 **「首胜锁 + 级联取消」** 观察控制平面 WAL 信号轨迹；你也可以在本地运行 `uv --directory labs run agent-lab verify lab-06-01` 验收离线 Python 引擎！

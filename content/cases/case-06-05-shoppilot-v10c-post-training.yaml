@@ -1,0 +1,16 @@
+id: case-06-05
+stage: 6
+difficulty: '3'
+isShopPilot: true
+shopPilotVersion: v1.0c
+title: ShopPilot v1.0c：从脱敏客服日志到 Fail-to-Pass、Loss Masking 与 RLVR 闭环
+maturity: mixed
+context: >
+  企业希望把 8B/32B 私有小模型专精微调为内部电商售后 Agent，在复杂跨仓拆单退款上追平甚至超越昂贵云端旗舰模型。
+failurePattern: >
+  初版微调直接拿全量聊天记录做 SFT 且未屏蔽 tool 返回 Token 的损失计算，结果模型开始“幻想背诵工具报错 JSON”，且因为混入了大量太简单和本身无解的合成题，RL 阶段奖励信号剧烈震荡。
+rootCause: >
+  违背了 Agent 后训练的两条黄金纪律：未做 Fail-to-Pass 可验证任务双筛，以及 SFT 未执行严格 Assistant-Only Loss Masking。
+productionFix: >
+  建立规范化后训练数据与环境管线：真实日志脱敏提炼蓝图 → Fail-to-Pass 严格过滤 → 校验 system/user/tool 全置 loss_mask=0 的冷启动 SFT → 切换 RLVR 二元可验证结果奖励叠加格式与冗长惩罚，小模型专精准确率大幅跃升。
+lastReviewedAt: '2026-12-06'

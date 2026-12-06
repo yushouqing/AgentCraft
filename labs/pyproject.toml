@@ -36,4 +36,5 @@ testpaths = [
     "stage_03_tools_mcp_async/tests",
     "stage_04_coding_harness/tests",
     "stage_05_eval_evolution/tests",
+    "stage_06_multi_agent_frontier/tests",
 ]

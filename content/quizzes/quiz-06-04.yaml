@@ -1,0 +1,11 @@
+id: quiz-06-04
+stage: 6
+questions:
+  - id: q-06-04-1
+    prompt: 在多轮工具调用 Agent 的冷启动 SFT 微调数据构造中，为什么必须严格执行 Assistant-Only Loss Masking？
+    options:
+      - 将 system / user / tool 观察 Token 的 loss_mask 全部置 0，仅对 assistant 决策与输出 Token 计算损失，防止模型去死背不可控的外部工具输出噪声
+      - 为了把训练集文件大小缩小一半
+      - 因为 GPU 无法读取 role 为 tool 的字符串
+    correctIndex: 0
+    explanation: 工具返回内容属于环境外部观察而非模型应当生成的动作；不屏蔽 tool token 损失会让模型学出伪造工具返回或背诵报错日志的畸形行为。

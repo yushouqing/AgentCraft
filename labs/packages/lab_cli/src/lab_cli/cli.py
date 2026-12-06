@@ -50,6 +50,26 @@ LAB_REGISTRY: dict[str, dict[str, str]] = {
         "title": "Stage 5 · 不可自改可信根（TCB）与受控双循环离线进化门控",
         "path": "stage_05_eval_evolution/tests/test_lab_05_04_evolution.py",
     },
+    "lab-06-01": {
+        "title": "Stage 6 · OS 同构多 Agent 协作引擎（VFS 四区、独立评审与级联取消）",
+        "path": "stage_06_multi_agent_frontier/tests/test_lab_06_01_os_multi_agent.py",
+    },
+    "lab-06-02": {
+        "title": "Stage 6 · A2A 协议互操作与 .NET 9 Minimal API 企业中台桥接",
+        "path": "stage_06_multi_agent_frontier/tests/test_lab_06_02_a2a_dotnet.py",
+    },
+    "lab-06-03": {
+        "title": "Stage 6 · 快交互 + 慢军师实时流式原型与 Barge-in 打断",
+        "path": "stage_06_multi_agent_frontier/tests/test_lab_06_03_fast_slow.py",
+    },
+    "lab-06-04": {
+        "title": "Stage 6 · Agent 后训练管线（Fail-to-Pass、Loss Masking 与 RLVR 惩罚）",
+        "path": "stage_06_multi_agent_frontier/tests/test_lab_06_04_post_training.py",
+    },
+    "lab-06-05": {
+        "title": "Stage 6 · Capstone 6（ShopPilot v1.0 专家毕业 12 项契约总验收）",
+        "path": "stage_06_multi_agent_frontier/tests/test_lab_06_05_capstone_v1.py",
+    },
 }
 
 PytestRunnerFn = Callable[[Path], tuple[bool, list[str]]]

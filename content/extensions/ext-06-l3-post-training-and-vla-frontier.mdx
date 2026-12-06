@@ -1,0 +1,18 @@
+---
+id: ext-06-l3
+stage: 6
+tier: L3
+title: 2026+ 前沿全景：DAPO、在轨蒸馏、全双工微轮次语音与 VLA 具身演进
+summary: 面向 L4 专家的前沿雷达深潜：解析 On-Policy Distillation 如何突破稀疏 RL 样本效率瓶颈，以及未来十年实时流式与持续学习演进路线。
+maturity: frontier
+readingMinutes: 8
+lastReviewedAt: '2026-12-06'
+---
+
+> ⚠️ 本篇属于 **L3 前沿研究追踪**，用于建立长期技术演进视野与架构前瞻性。
+
+## 1. 后训练前沿：从稀疏 RLVR 到在轨蒸馏（On-Policy Distillation）
+标准 RLVR（如 GRPO/DAPO）只在整条 20 步轨迹结束后给出一个 `0` 或 `1` 的稀疏奖励，信用分配极其低效。2026 前沿的 **On-Policy Distillation / Self-Distillation** 让弱策略在自己真实采样出的轨迹（On-Policy）上，向更强教师模型或特权信息提示版本学习逐 Token 稠密分布，把样本效率提升了一个数量级。
+
+## 2. 迈向物理世界：全双工微轮次与 VLA 双系统
+从文本对话框走向实时音视频全双工微轮次交互（边听边插话、边看屏幕边操作），再到机器人 **VLA（Vision-Language-Action）** 双频控制系统，底层工程哲学一脉相承：**把概率推理留给高层意图与规划，把毫秒级稳定控制与硬安全底线牢牢锁在确定性系统层**。

@@ -10,6 +10,7 @@ import { ExtensionHub } from '@/components/workbench/ExtensionHub';
 import { MaturityBadge } from '@/components/workbench/MaturityBadge';
 import { WorkbenchShell } from '@/components/workbench/WorkbenchShell';
 import { EvalStatsSandbox } from '@/components/xray/EvalStatsSandbox';
+import { MultiAgentTopologyVisualizer } from '@/components/xray/MultiAgentTopologyVisualizer';
 import { TokenTemperatureSimulator } from '@/components/xray/TokenTemperatureSimulator';
 
 const STAGE_TITLES: Record<number, string> = {
@@ -201,6 +202,8 @@ export default async function ChapterWorkbenchPage({
       <TokenTemperatureSimulator key={`sim-${chapter.id}`} />
     ) : chapter.labKind === 't1_eval_sandbox' ? (
       <EvalStatsSandbox key={`eval-${chapter.id}`} />
+    ) : chapter.labKind === 't1_topology_viz' ? (
+      <MultiAgentTopologyVisualizer key={`topo-${chapter.id}`} />
     ) : chapter.labKind === 't3_cli' ? (
       <ChapterT3LabClient
         key={`t3-${chapter.id}`}

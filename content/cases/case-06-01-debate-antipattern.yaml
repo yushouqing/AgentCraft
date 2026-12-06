@@ -1,0 +1,15 @@
+id: case-06-01
+stage: 6
+difficulty: '1'
+isShopPilot: false
+title: 反模式排雷：无新信息注入的两个同源 Agent 纯文本辩论反降准确率
+maturity: production
+context: >
+  某团队迷信“多 Agent 总是更聪明”，把单次订单审核拆成“初审 Agent + 复审 Agent”，但两者使用完全相同的模型且共享同一份对话文本，没有引入任何外部工具校验或新数据源。
+failurePattern: >
+  Token 成本翻了 2.5 倍、延迟翻倍，整体准确率却比单 Agent 下降了 3 个百分点——复审 Agent 经常把原本正确的结论在客套的互相说服中改错。
+rootCause: >
+  违背了多 Agent 拆分的“信息增量黄金判据”：在零新增外部观察、零确定性验证器、零异源视角的情况下，纯文本辩论只会放大共模偏误与阿谀奉承。
+productionFix: >
+  果断合并无信息增量的纯文本辩论环节，仅在需要上下文隔离、并行探索、或引入确定性验证器/异源独立视角时才拆分多 Agent。
+lastReviewedAt: '2026-12-06'

@@ -1,0 +1,11 @@
+id: quiz-06-02
+stage: 6
+questions:
+  - id: q-06-02-1
+    prompt: 在跨服务或跨语言（如 C# .NET 9 中台对接 Python 集群）的多 Agent 架构中，MCP 与 A2A 协议的正交分工是什么？
+    options:
+      - MCP 面向垂直的工具/资源接入，A2A 面向水平的不透明跨 Agent 异步任务发现（Agent Card）与状态机协作（含 max_hops 防活锁）
+      - A2A 用来取代 SQL 数据库，MCP 用来取代 HTTP 协议
+      - 两者功能完全重复，只能二选一
+    correctIndex: 0
+    explanation: MCP 标准化 Agent 与工具/数据的连接，A2A 标准化跨边界 Agent 与 Agent 之间的异步任务委派，两者正交互补。
