@@ -24,17 +24,38 @@ export interface ByokKeyStore {
   clearAll(): void;
 }
 
+function asValidStorage(candidate: unknown): StorageLike | null {
+  if (
+    candidate &&
+    typeof candidate === 'object' &&
+    typeof (candidate as StorageLike).getItem === 'function' &&
+    typeof (candidate as StorageLike).setItem === 'function' &&
+    typeof (candidate as StorageLike).removeItem === 'function'
+  ) {
+    return candidate as StorageLike;
+  }
+  return null;
+}
+
 export function createByokKeyStore(
   sessionStore?: StorageLike,
   localStore?: StorageLike
 ): ByokKeyStore {
   const getSession = (): StorageLike | null => {
-    if (sessionStore) return sessionStore;
-    return typeof window !== 'undefined' ? window.sessionStorage : null;
+    if (sessionStore) return asValidStorage(sessionStore);
+    try {
+      return typeof window !== 'undefined' ? asValidStorage(window.sessionStorage) : null;
+    } catch {
+      return null;
+    }
   };
   const getLocal = (): StorageLike | null => {
-    if (localStore) return localStore;
-    return typeof window !== 'undefined' ? window.localStorage : null;
+    if (localStore) return asValidStorage(localStore);
+    try {
+      return typeof window !== 'undefined' ? asValidStorage(window.localStorage) : null;
+    } catch {
+      return null;
+    }
   };
 
   return {
