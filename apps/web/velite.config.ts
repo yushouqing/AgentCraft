@@ -160,7 +160,7 @@ function discoverRegisteredT3LabIds(repoRoot: string): string[] {
   const src = fs.readFileSync(cliFile, 'utf-8');
   const registryMatch = src.match(/LAB_REGISTRY[\s\S]*?=\s*\{([\s\S]*?)\n\}/);
   if (!registryMatch) return [];
-  return Array.from(registryMatch[1].matchAll(/"(lab-\d{2}-\d{2})"\s*:/g), (m) => m[1]);
+  return Array.from(registryMatch[1].matchAll(/['"](lab-\d{2}-\d{2})['"]\s*:/g), (m) => m[1]);
 }
 
 export default defineConfig({

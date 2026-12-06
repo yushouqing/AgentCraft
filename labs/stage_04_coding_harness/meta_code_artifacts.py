@@ -2,14 +2,35 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
 _SQL_FORBIDDEN_RE = re.compile(
-    r"\b(insert|update|delete|drop|alter|truncate|create|attach|pragma|exec|execute)\b",
+    r"\b(insert|update|delete|drop|alter|truncate|create|attach|pragma|exec|execute|copy|replace|merge|call|load_extension)\b"
+    r"|\binto\s+(outfile|dumpfile)\b",
     re.IGNORECASE,
 )
+_SQL_SELECT_START_RE = re.compile(r"^select\s+", re.IGNORECASE)
 _A2UI_ALLOWED_COMPONENTS = frozenset({"MetricCard", "DataTable", "AlertBanner"})
+_A2UI_FORBIDDEN_KEYS = frozenset({
+    "__proto__",
+    "constructor",
+    "prototype",
+    "dangerouslysetinnerhtml",
+    "innerhtml",
+    "outerhtml",
+    "srcdoc",
+})
+_A2UI_EVENT_PROP_RE = re.compile(
+    r"^(?:on[A-Z][A-Za-z0-9]*|on(?:click|load|error|focus|blur|input|change|submit|mouseover|mouseenter|keydown|keyup))$",
+)
+_A2UI_UNSAFE_HTML_RE = re.compile(r"<\s*(?:script|iframe|object|embed|svg)\b|\bon[a-z]+\s*=", re.IGNORECASE)
+
+
+def _ensure_utc(dt: datetime) -> datetime:
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
 
 @dataclass(frozen=True)
@@ -29,6 +50,8 @@ class ServerTruthRefundVerifier:
         clock_fn: Callable[[], datetime] | None = None,
         return_window_days: int = 7,
     ) -> None:
+        if return_window_days < 0:
+            raise ValueError("return_window_days must be >= 0")
         self._orders = orders
         self._clock = clock_fn or (lambda: datetime.now(timezone.utc))
         self._return_window_days = return_window_days
@@ -37,12 +60,16 @@ class ServerTruthRefundVerifier:
         truth = self._orders.get(order_id)
         if truth is None or truth.tenant_id != tenant_id:
             return {"approved": False, "reason": "ORDER_NOT_FOUND_FOR_TENANT"}
-        elapsed_days = (self._clock() - truth.purchased_at).days
-        if elapsed_days > self._return_window_days:
+        now_utc = _ensure_utc(self._clock())
+        purchased_utc = _ensure_utc(truth.purchased_at)
+        elapsed = now_utc - purchased_utc
+        if elapsed < timedelta(0):
+            return {"approved": False, "reason": "INVALID_FUTURE_TIMESTAMP"}
+        if elapsed > timedelta(days=self._return_window_days):
             return {
                 "approved": False,
                 "reason": "RETURN_WINDOW_EXPIRED",
-                "server_elapsed_days": elapsed_days,
+                "server_elapsed_days": elapsed.days,
             }
         # Always settle strictly from server-side DB paid_amount, never llm_claimed_amount
         return {
@@ -62,12 +89,14 @@ def build_sql_artifact(
 ) -> dict[str, Any]:
     """Validate read-only SQL and route large result sets out-of-band to UI while giving LLM a tiny summary."""
     stripped = sql.strip()
+    if "--" in stripped or "/*" in stripped or "*/" in stripped:
+        raise ValueError("SQL comments are blocked in read-only SQL Artifacts.")
     if ";" in stripped.rstrip(";"):
         raise ValueError("Multi-statement SQL blocked.")
-    if not stripped.lower().startswith("select "):
+    if not _SQL_SELECT_START_RE.match(stripped):
         raise ValueError("Only read-only SELECT queries are allowed for SQL Artifacts.")
     if _SQL_FORBIDDEN_RE.search(stripped):
-        raise ValueError("Mutating SQL keyword detected.")
+        raise ValueError("Mutating or exfiltrating SQL keyword detected.")
 
     return {
         "llmSummary": {
@@ -84,7 +113,7 @@ def build_sql_artifact(
 
 
 def validate_a2ui_card(spec: dict[str, Any]) -> tuple[bool, str]:
-    """Validate declarative A2UI component payload against strict component allowlist and XSS patterns."""
+    """Validate declarative A2UI component payload against strict component allowlist, prototype keys, and XSS patterns."""
     comp = spec.get("component")
     if comp not in _A2UI_ALLOWED_COMPONENTS:
         return False, f"Disallowed A2UI component: {comp!r}"
@@ -94,13 +123,23 @@ def validate_a2ui_card(spec: dict[str, Any]) -> tuple[bool, str]:
 
     def _scan(value: Any) -> str | None:
         if isinstance(value, str):
-            low = value.lower()
-            if "<script" in low or "javascript:" in low or "onerror=" in low or "onload=" in low:
+            collapsed = re.sub(r"[\x00-\x20]+", "", value).lower()
+            if (
+                "javascript:" in collapsed
+                or "vbscript:" in collapsed
+                or "data:text/html" in collapsed
+                or "data:image/svg+xml" in collapsed
+            ):
+                return f"Unsafe URI scheme blocked: {value!r}"
+            if _A2UI_UNSAFE_HTML_RE.search(value):
                 return f"Unsafe HTML/script payload blocked: {value!r}"
         elif isinstance(value, dict):
             for k, v in value.items():
-                if str(k).lower().startswith("on"):
-                    return f"Event handler prop blocked: {k!r}"
+                key_str = str(k)
+                if key_str.lower() in _A2UI_FORBIDDEN_KEYS:
+                    return f"Forbidden prototype/HTML key blocked: {key_str!r}"
+                if _A2UI_EVENT_PROP_RE.match(key_str):
+                    return f"Event handler prop blocked: {key_str!r}"
                 err = _scan(v)
                 if err:
                     return err

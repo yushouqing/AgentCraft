@@ -102,9 +102,17 @@ def run_dual_eval_matrix(
     ablation_delta = round(base_rate - ablated_rate, 4)
     swap_delta = round(swap_rate - base_rate, 4)
 
-    if swap_stats["significant"] and swap_delta > 0:
+    ablation_gain = ablation_stats["significant"] and ablation_delta > 0
+    swap_gain = swap_stats["significant"] and swap_delta > 0
+    swap_regressed = swap_stats["significant"] and swap_delta < 0
+
+    if swap_regressed:
+        rec = "REJECT_REGRESSING_CANDIDATE_MODEL"
+    elif ablation_gain and swap_gain:
+        rec = "KEEP_HARNESS_AND_PROMOTE_CANDIDATE_MODEL"
+    elif swap_gain:
         rec = "PROMOTE_CANDIDATE_MODEL"
-    elif ablation_stats["significant"] and ablation_delta > 0:
+    elif ablation_gain:
         rec = "KEEP_HARNESS_COMPONENT_REJECT_NOISY_MODEL_SWAP"
     else:
         rec = "HOLD_NO_SIGNIFICANT_GAIN"

@@ -63,11 +63,19 @@ describe('EvalStatsSandbox UI', () => {
     expect(screen.getByText(/Pass@k = 1 - \(1 - p\)\^k/)).toBeInTheDocument();
     expect(screen.getByText(/Pass\^k = p\^k/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /McNemar & 假阳性/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /McNemar & 假阳性/ }));
     expect(screen.getByText(/配对 McNemar 检验/)).toBeInTheDocument();
     expect(screen.getAllByText(/26\.5%/).length).toBeGreaterThanOrEqual(1);
 
-    fireEvent.click(screen.getByRole('button', { name: /预算—能力曲线/ }));
+    // Regression case (b=2 < c=14) must render rose warning banner, NOT emerald green
+    const sliders = screen.getAllByRole('slider');
+    fireEvent.change(sliders[0], { target: { value: '2' } });
+    fireEvent.change(sliders[1], { target: { value: '14' } });
+    const verdictBanner = screen.getByText(/统计显著退化/).closest('div')?.parentElement;
+    expect(verdictBanner?.className).toContain('rose');
+    expect(verdictBanner?.className).not.toContain('emerald');
+
+    fireEvent.click(screen.getByRole('tab', { name: /预算—能力曲线/ }));
     expect(screen.getByText(/预算—能力曲线反转/)).toBeInTheDocument();
   });
 });

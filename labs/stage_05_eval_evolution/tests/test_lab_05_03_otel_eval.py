@@ -44,3 +44,15 @@ def test_dual_eval_matrix_keeps_significant_harness_and_rejects_noisy_model_swap
     assert report.model_swap_p_value > 0.05
     assert report.recommendation == "KEEP_HARNESS_COMPONENT_REJECT_NOISY_MODEL_SWAP"
     assert report.spans_recorded == 1
+
+    # Both significant -> combined recommendation
+    base_mid = [True] * 10 + [False] * 10
+    ablated_low = [False] * 20
+    swapped_high = [True] * 20
+    both = run_dual_eval_matrix(base_mid, ablated_low, swapped_high, tracer)
+    assert both.recommendation == "KEEP_HARNESS_AND_PROMOTE_CANDIDATE_MODEL"
+
+    # Significant model regression -> explicit rejection
+    swapped_bad = [False] * 20
+    reg = run_dual_eval_matrix(base_mid, base_mid, swapped_bad, tracer)
+    assert reg.recommendation == "REJECT_REGRESSING_CANDIDATE_MODEL"

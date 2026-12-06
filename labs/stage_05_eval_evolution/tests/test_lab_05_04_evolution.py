@@ -1,3 +1,4 @@
+import pytest
 from stage_05_eval_evolution.dual_loop_evolution import (
     EvolutionPatch,
     diagnose_trajectory,
@@ -16,6 +17,12 @@ def test_immutable_tcb_guard_blocks_direct_and_traversal_self_modifications():
         "verifiers\\refund_verifier.py",
         "/etc/passwd",
         "tests/tcb_security.py",
+        "C:verifiers/refund.py",
+        "C:/verifiers/refund.py",
+        "sub/verifiers/refund.py",
+        "prompts/verifier.py",
+        "verifiers",
+        "prompts/ok.md\x00",
     ]
     for path in forbidden:
         ok, _ = normalize_and_check_tcb(path)
@@ -53,3 +60,6 @@ def test_three_layer_diagnosis_and_controlled_dual_loop_gate():
         holdout_after=[True, True],
     )
     assert res_good["action"] == "PROMOTED_CANARY" and res_good["promoted"] is True
+
+    with pytest.raises(ValueError):
+        evaluate_evolution_candidate(good_patch, [False], [True], [], [])

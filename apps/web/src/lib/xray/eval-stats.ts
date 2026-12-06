@@ -51,19 +51,38 @@ export function computePassMetrics(singleTrialPassRate: number, k: number): Pass
   };
 }
 
+// Lanczos approximation for ln(Gamma(z)) — O(1) memory, accurate to ~15 digits for z > 0
+const LANCZOS_COEFFS = [
+  0.99999999999980993,
+  676.5203681218851,
+  -1259.1392167224028,
+  771.32342877765313,
+  -176.61502916214059,
+  12.507343278686905,
+  -0.13857109526572012,
+  9.9843695780195716e-6,
+  1.5056327351493116e-7,
+];
+
+function logGamma(z: number): number {
+  const x = z - 1;
+  let sum = LANCZOS_COEFFS[0];
+  for (let i = 1; i < LANCZOS_COEFFS.length; i += 1) {
+    sum += LANCZOS_COEFFS[i] / (x + i);
+  }
+  const t = x + 7.5;
+  return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(sum);
+}
+
 function exactTwoSidedBinomialP(n: number, kMin: number): number {
   if (n <= 0) return 1;
   if (kMin * 2 >= n) return 1;
 
-  // Build log-factorials up to n so large n never overflows IEEE 754 float
-  const logFact = new Float64Array(n + 1);
-  for (let i = 1; i <= n; i += 1) {
-    logFact[i] = logFact[i - 1] + Math.log(i);
-  }
+  const logNFact = logGamma(n + 1);
   const nLog2 = n * Math.LN2;
   let tailSum = 0;
   for (let i = 0; i <= kMin; i += 1) {
-    const logProb = logFact[n] - logFact[i] - logFact[n - i] - nLog2;
+    const logProb = logNFact - logGamma(i + 1) - logGamma(n - i + 1) - nLog2;
     tailSum += Math.exp(logProb);
   }
   return Math.min(1, 2 * tailSum);

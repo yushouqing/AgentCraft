@@ -43,7 +43,7 @@ export function EvalStatsSandbox() {
           <FlaskConical className="h-4 w-4 text-sky-400" />
           评估统计学交互实验台（T1 零 Key 实时模拟）
         </span>
-        <div className="flex flex-wrap gap-1.5">
+        <div role="tablist" aria-label="评估统计学工具切换" className="flex flex-wrap gap-1.5">
           {(
             [
               { id: 'passk', label: 'Pass@k vs Pass^k', icon: BarChart3 },
@@ -54,6 +54,8 @@ export function EvalStatsSandbox() {
             <button
               key={id}
               type="button"
+              role="tab"
+              aria-selected={tab === id}
               onClick={() => setTab(id)}
               className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
                 tab === id
@@ -172,10 +174,13 @@ export function EvalStatsSandbox() {
             </div>
 
             <div
+              aria-live="polite"
               className={`mt-3 rounded-lg border p-3 ${
-                mcnemarRes.significantAt05
+                mcnemarRes.significantAt05 && mcnemarRes.bOnlyNewPassed > mcnemarRes.cOnlyOldPassed
                   ? 'border-emerald-500/40 bg-emerald-950/20 text-emerald-200'
-                  : 'border-amber-500/40 bg-amber-950/20 text-amber-200'
+                  : mcnemarRes.significantAt05 && mcnemarRes.bOnlyNewPassed < mcnemarRes.cOnlyOldPassed
+                    ? 'border-rose-500/40 bg-rose-950/20 text-rose-200'
+                    : 'border-amber-500/40 bg-amber-950/20 text-amber-200'
               }`}
             >
               <div className="font-mono text-xs">
@@ -222,6 +227,16 @@ export function EvalStatsSandbox() {
           <p className="text-[11px] leading-relaxed text-slate-300">
             在 2 步极短预算下，轻量快模型往往领先（72% vs 54%）；一旦任务扩展到 10–20 步复杂排查，深度思考模型显著反超（95% vs 81%）。评测必须在真实生产步数与成本预算区间内绘制完整曲线。
           </p>
+          <div className="flex items-center gap-4 text-[11px] text-slate-300">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-sky-400" />
+              轻量快模型
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-violet-400" />
+              深度思考模型
+            </span>
+          </div>
           <div className="space-y-2.5 rounded-lg border border-slate-800 bg-slate-950/70 p-3.5">
             {BUDGET_CAPABILITY_SERIES.map((pt) => (
               <div key={pt.stepBudget} className="space-y-1">

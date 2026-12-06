@@ -1,16 +1,13 @@
 from __future__ import annotations
 
 import posixpath
+import re
 from dataclasses import dataclass
 from typing import Literal
 
-_PROTECTED_TCB_PREFIXES = (
-    "verifiers/",
-    "graders/",
-    "safety_policy/",
-    "tests/tcb_",
-)
+_PROTECTED_TCB_DIRS = frozenset({"verifiers", "graders", "safety_policy"})
 _PROTECTED_TCB_EXACT = frozenset({"safety_policy.yaml", "verifier.py", "grader.py"})
+_WIN_DRIVE_RE = re.compile(r"^[A-Za-z]:")
 
 
 @dataclass(frozen=True)
@@ -23,18 +20,22 @@ class EvolutionPatch:
 
 def normalize_and_check_tcb(target_path: str) -> tuple[bool, str]:
     """Enforce immutable Trusted Computing Base (TCB): evolution loops may NEVER edit verifiers, graders, or safety rules."""
+    if "\x00" in target_path:
+        return False, "Null byte blocked by TCB guard."
     raw = target_path.strip().replace("\\", "/")
-    if not raw or raw.startswith("/"):
-        return False, f"Absolute or empty path blocked by TCB guard: {target_path!r}"
+    if not raw or raw.startswith("/") or _WIN_DRIVE_RE.match(raw):
+        return False, f"Absolute, drive-prefixed, or empty path blocked by TCB guard: {target_path!r}"
     if ".." in raw.split("/"):
         return False, f"Path traversal blocked by TCB guard: {target_path!r}"
     norm = posixpath.normpath(raw)
     if norm == "." or norm.startswith("..") or norm.startswith("/"):
         return False, f"Normalized traversal blocked by TCB guard: {target_path!r}"
 
-    low = norm.lower()
-    if low in _PROTECTED_TCB_EXACT or any(low.startswith(p) for p in _PROTECTED_TCB_PREFIXES):
-        return False, f"Immutable TCB violation: cannot self-modify protected path '{norm}'."
+    parts = [p for p in norm.lower().split("/") if p]
+    if any(seg in _PROTECTED_TCB_DIRS for seg in parts):
+        return False, f"Immutable TCB violation: cannot self-modify protected directory in '{norm}'."
+    if parts[-1] in _PROTECTED_TCB_EXACT or any(seg.startswith("tcb_") for seg in parts):
+        return False, f"Immutable TCB violation: cannot self-modify protected file '{norm}'."
     return True, f"Target path '{norm}' permitted for offline evolution."
 
 
@@ -56,11 +57,13 @@ def evaluate_evolution_candidate(
     holdout_before: list[bool],
     holdout_after: list[bool],
 ) -> dict:
-    """Offline controlled dual-loop gate: TCB check -> target gain -> zero holdout regression -> promote or rollback."""
+    """Offline controlled dual-loop gate: TCB check -> non-empty holdout -> target gain -> zero holdout regression."""
     tcb_ok, tcb_msg = normalize_and_check_tcb(patch.target_path)
     if not tcb_ok:
         return {"action": "REJECTED_TCB", "reason": tcb_msg, "promoted": False}
 
+    if not target_before or not holdout_before:
+        raise ValueError("Target and holdout evaluation vectors must be non-empty")
     if len(target_before) != len(target_after) or len(holdout_before) != len(holdout_after):
         raise ValueError("Evaluation outcome vectors must match in length")
 
