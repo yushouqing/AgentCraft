@@ -6,7 +6,7 @@ export interface ChapterRefCheck {
   title: string;
   maturity: 'production' | 'frontier' | 'mixed';
   lastReviewedAt: string;
-  labKind?: 'pyodide' | 't1_token_sim' | 't3_cli';
+  labKind?: 'pyodide' | 't1_token_sim' | 't1_eval_sandbox' | 't3_cli';
   cliCommand?: string;
   caseIds: string[];
   labIds: string[];
