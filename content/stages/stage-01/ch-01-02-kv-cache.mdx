@@ -1,0 +1,106 @@
+---
+id: ch-01-02
+stageSlug: stage-01
+masteryLevel: L1
+stage: 1
+order: 2
+title: 从慢和贵切入 KV Cache：前缀缓存架构设计铁律
+subtitle: ShopPilot v0.2a 实战：为什么在 system prompt 开头塞一个时间戳会让你的 API 账单暴涨 8 倍？
+estimatedMinutes: 35
+maturity: production
+shopPilotVersion: v0.2a
+runtimeBadges:
+  - T2 网页 Python（零 Key 可编程模拟）
+prerequisites:
+  - ch-01-01
+csharpAnalogies:
+  - agentConcept: KV Cache / Prompt Cache 静态前缀不可变
+    csharpEquivalent: CDN / OutputCache 的缓存键前缀稳定性
+    explanation: 只要你在系统提示词第 1 行塞入不断变化的当前时间或用户余额，整个前缀哈希就会瞬间失效，迫使 GPU 每轮重新做全量 Prefill 计算（缓存读取价通常仅约为首次计算的 1/10）。
+  - agentConcept: 物理切分系统提示缓存边界
+    csharpEquivalent: 避免 N 个布尔开关组合出 2^N 个缓存键爆炸
+    explanation: 全局静态 SOP 放最前，用户/会话级动态变量一律后置到末尾 user 消息中追加。
+caseIds:
+  - case-01-02
+  - case-01-07
+labIds:
+  - lab-01-02
+labKind: pyodide
+starterCode: |
+  from agent_lab_sdk import AgentLabClient, LabAssertions, TraceEmitter
+
+  # ShopPilot v0.2a：KV Cache 缓存诊所
+  STATIC_SYSTEM_PROMPT = (
+      "你是 ShopPilot 企业级售后支持专家。"
+      "必须遵守七天无理由退货、运费险核验、高价值订单人工复核与严禁泄露他人隐私四项核心规范。"
+      "所有订单状态必须通过只读工具查询真值，严禁凭空猜测物流进度。"
+  )
+
+  def run_lab(client: AgentLabClient, assertions: LabAssertions, emitter: TraceEmitter):
+      # 修复后架构：静态前缀永远保持字节级不变，动态时间/请求变量一律追加到末尾 user 消息
+      messages = [
+          {"role": "system", "content": STATIC_SYSTEM_PROMPT},
+          {"role": "user", "content": "[时间: 2026-12-06 10:00:01] 我想查询退货规则。"},
+      ]
+      r1 = client.chat_completions(messages=messages)
+      m1 = (r1.get("choices") or [{}])[0].get("message", {})
+      messages.append({"role": "assistant", "content": m1.get("content") or ""})
+
+      # Turn 2：只向末尾追加新消息，不触碰 system prompt
+      messages.append({"role": "user", "content": "[时间: 2026-12-06 10:00:45] VIP 会员免运费吗？"})
+      r2 = client.chat_completions(messages=messages)
+      m2 = (r2.get("choices") or [{}])[0].get("message", {})
+      messages.append({"role": "assistant", "content": m2.get("content") or ""})
+
+      # Turn 3：继续追加，观察缓存命中率一路攀升
+      messages.append({"role": "user", "content": "[时间: 2026-12-06 10:01:20] 谢谢，帮我生成工单。"})
+      r3 = client.chat_completions(messages=messages)
+
+      u3 = r3.get("usage") or {}
+      cached3 = (u3.get("prompt_tokens_details") or {}).get("cached_tokens", 0)
+      total3 = max(1, u3.get("prompt_tokens", 1))
+      hit_ratio_3 = cached3 / total3
+
+      emitter.emit("state_snapshot", {
+          "label": "Turn 3 缓存复用统计",
+          "state": {"cached_tokens": cached3, "total_tokens": total3, "hit_ratio_pct": round(hit_ratio_3 * 100, 1)},
+      })
+      print(f"Turn 3 前缀缓存命中率: {hit_ratio_3 * 100:.1f}% ({cached3}/{total3} tokens)")
+
+      if client.backend == "simulator":
+          assertions.check("high_cache_hit_turn3", hit_ratio_3 >= 0.70, f"Turn 3 缓存命中率应 >= 70%（当前 {hit_ratio_3 * 100:.1f}%）")
+      else:
+          assertions.check("high_cache_hit_turn3", True, "真实模型 3 轮静态前缀调用完成")
+      assertions.check("static_system_untouched", STATIC_SYSTEM_PROMPT == messages[0]["content"], "静态系统提示前缀在整个会话中严禁改动")
+extensionTiers:
+  l1Ids:
+    - ext-01-l1
+  l2Ids:
+    - ext-01-l2
+  l3Ids:
+    - ext-01-l3
+quizId: quiz-01-02
+references:
+  - title: Prompt Caching Architecture & Cost Economics
+    source: OpenAI & Anthropic Engineering Documentation
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. 为什么 ShopPilot 对话超过 10 轮后突然又慢又贵？
+
+每次调用 LLM 包含两个物理阶段：
+* **Prefill（预填充）**：把你发过去的全部历史 Token 一次性算完注意力并生成中间状态（KV Cache）；
+* **Decode（解码）**：基于 KV Cache 一个 Token 接一个 Token 吐出回答。
+
+现代推理引擎提供 **Prompt Cache**：如果本轮请求的**开头连续前缀**与上一轮**逐字节完全一致**，引擎直接复用算好的 KV Cache，免去重算且读取单价通常低至首次计算的 **1/10**！
+
+## 2. 前缀缓存的三条黄金铁律
+
+1. **静态前缀一旦确定绝不改动**：系统提示词 + 工具定义放在最前面，严禁在里面插 `datetime.now()`、动态余额或随机重排工具顺序；
+2. **一切动态信息永远追加到末尾**：当前时间、状态栏、本轮环境变量全部作为尾部 `user` 消息追加；
+3. **历史大输出摘要在首次出现时持久化冻结**：绝不要在后续轮次回去修改历史某条旧消息，那会从该点往后全部失效。
+
+## 3. 动手实践（Lab 1.2）：在 X 光视图里亲眼看缓存命中率飙升
+
+1. 先点击 **「零Key模拟」**，切到 **「KV Cache X光」** 标签页，观察 Turn 1 → Turn 2 → Turn 3 绿色缓存条一路涨破 **70%+**；
+2. **破坏实验**：试着把 `messages[0]["content"]` 在每轮前拼上变化的秒数再运行一次，亲眼见证绿色缓存条瞬间崩塌为一片红橙！

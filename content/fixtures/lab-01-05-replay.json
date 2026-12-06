@@ -1,0 +1,10 @@
+[
+  { "eventId": "l15-1", "timestampMs": 80, "kind": "state_snapshot", "payload": { "label": "压缩前上下文", "state": { "total_chars": 1768, "noisy_tool_chars": 1689 } } },
+  { "eventId": "l15-2", "timestampMs": 120, "kind": "state_snapshot", "payload": { "label": "压缩后上下文", "state": { "total_chars": 128, "reduction_pct": 92.8 } } },
+  { "eventId": "l15-3", "timestampMs": 160, "kind": "llm_request", "payload": { "turn": 1, "cache": { "totalTokens": 62, "cachedTokens": 0, "uncachedTokens": 62, "cacheHitRatio": 0 } } },
+  { "eventId": "l15-4", "timestampMs": 240, "kind": "llm_response", "payload": { "turn": 1, "prompt_tokens": 62, "completion_tokens": 38, "cached_tokens": 0, "latency_ms": 80 } },
+  { "eventId": "l15-5", "timestampMs": 250, "kind": "assertion_result", "payload": { "name": "significant_compression", "passed": true, "message": "上下文体积降幅 92.8% >= 70%" } },
+  { "eventId": "l15-6", "timestampMs": 255, "kind": "assertion_result", "payload": { "name": "constraint_preserved", "passed": true, "message": "硬约束零丢失" } },
+  { "eventId": "l15-7", "timestampMs": 260, "kind": "assertion_result", "payload": { "name": "breaker_tripped_at_3", "passed": true, "message": "连续失败 3 次触发熔断" } },
+  { "eventId": "l15-8", "timestampMs": 270, "kind": "run_complete", "payload": { "ok": true } }
+]

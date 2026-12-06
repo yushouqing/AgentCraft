@@ -1,0 +1,16 @@
+id: case-01-05
+stage: 1
+difficulty: '2'
+isShopPilot: true
+shopPilotVersion: v0.2c
+title: 'ShopPilot v0.2c：30 套售后 SOP 撑爆提示词 → 三层渐进式 Agent Skills 按需披露'
+maturity: production
+context: >
+  随着业务扩展，ShopPilot 需要覆盖退货、发票、延保、大宗采购、跨境清关等 30 套精细 SOP，全量塞进 system prompt 达 28K Token。
+failurePattern: >
+  不仅每次简单问候都要烧掉 28K 输入 Token，且不同 SOP 里的相似条款互相干扰导致频繁串台。
+rootCause: >
+  将低频、场景化的操作规程静态常驻在全局前缀，造成严重的注意力稀释与成本浪费。
+productionFix: >
+  改造成三层渐进式 Skills：静态前缀仅留 400 Token 路由清单（含何时用与反例），命中后再按需注入对应 SKILL.md 核心流程，平均输入 Token 降幅超 65%。
+lastReviewedAt: '2026-12-06'

@@ -1,0 +1,15 @@
+{
+  "labId": "lab-01-05",
+  "rules": [
+    {
+      "when_tool_result_contains": "ERR_GATEWAY_TIMEOUT",
+      "response": {
+        "reasoning_content": "工具日志已由上下文感知压缩保留关键错误码 ERR_GATEWAY_TIMEOUT，同时遵守 [CONSTRAINT] >500元禁自动退款。",
+        "content": "诊断结论：订单 ORD-3009 因 ERR_GATEWAY_TIMEOUT 导致超时，按硬约束规范已转交人工核销，未执行自动退款。"
+      }
+    }
+  ],
+  "fallback": {
+    "content": "日志过长未能定位原因。"
+  }
+}

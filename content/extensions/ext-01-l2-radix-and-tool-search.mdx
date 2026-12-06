@@ -1,0 +1,14 @@
+---
+id: ext-01-l2
+stage: 1
+tier: L2
+title: 推理引擎底层：PagedAttention、RadixAttention 与原生 Tool Search 演进
+summary: 拆解 vLLM 与 SGLang 如何用前缀树实现跨请求缓存共享，以及 2026 主流原生工具按需披露机制。
+maturity: production
+readingMinutes: 9
+lastReviewedAt: '2026-12-06'
+---
+
+在推理引擎层，**vLLM 的 PagedAttention** 借鉴操作系统虚拟内存分页思想，把连续 KV Cache 切成固定大小的物理块以消除显存碎片；**SGLang 的 RadixAttention** 更进一步，用基数树（Radix Tree）管理跨请求共享的公共前缀，让多轮 Agent 对话与多用户共享同一系统提示词时自动命中缓存。
+
+在工具侧，2026 年主流厂商已推进**原生渐进式工具披露**（如 `defer_loading` + `tool_search` / `tool_reference`）：首次发现工具后把其 Schema 追加固定在轨迹原位，既避免启动时塞入 50K 工具定义，又绝不破坏静态前缀缓存。

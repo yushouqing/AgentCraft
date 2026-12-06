@@ -1,0 +1,16 @@
+id: case-01-06
+stage: 1
+difficulty: '3'
+isShopPilot: true
+shopPilotVersion: v0.2
+title: 'ShopPilot v0.2：140K 字符长日志上下文腐化与五层压缩 + 子 Agent 隔离改造'
+maturity: production
+context: >
+  ShopPilot 接入技术排障工具后，单次拉取网关日志即可吐出数万字符 DEBUG 噪声，很快触发上下文腐化（Context Rot）。
+failurePattern: >
+  模型虽然没报“超长错误”，却直接遗忘了开头“[CONSTRAINT] >500元禁止自动退款”的硬约束；且一次压缩接口报错触发了无上限重试风暴。
+rootCause: >
+  无差别把高噪声工具输出塞入主上下文，压缩时未区分硬约束优先级，且缺少压缩失败熔断机制。
+productionFix: >
+  落地五层压缩与“隔离优于压缩”架构：海量日志交由独立上下文子 Agent 提炼 300 Token 结论回传；主压缩严格锁定硬约束不摘要，并配置连续 3 次失败熔断器。
+lastReviewedAt: '2026-12-06'

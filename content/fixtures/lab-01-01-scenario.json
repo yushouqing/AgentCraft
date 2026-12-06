@@ -1,0 +1,14 @@
+{
+  "labId": "lab-01-01",
+  "rules": [
+    {
+      "when_last_role": "user",
+      "when_user_contains": "多久",
+      "response": {
+        "reasoning_content": "延续上轮已排除普通未支付的思考结论，直接说明支付网关回调核查时效。",
+        "content": "支付网关回调核查通常在 15 分钟内完成，确认到账后将自动更新订单状态且绝不会重复扣款。"
+      }
+    }
+  ],
+  "fallback": { "content": "请提供您的订单号。" }
+}

@@ -1,0 +1,128 @@
+---
+id: ch-01-05
+stageSlug: stage-01
+masteryLevel: L2
+stage: 1
+order: 5
+title: 对抗上下文腐化（Context Rot）：五层压缩管道与子 Agent 隔离
+subtitle: 装得下不代表找得到！实现上下文感知压缩、连续 3 次失败熔断器与子 Agent 隔离，完成 ShopPilot v0.2
+estimatedMinutes: 35
+maturity: production
+shopPilotVersion: v0.2
+runtimeBadges:
+  - T2 网页 Python（零 Key 可编程模拟）
+prerequisites:
+  - ch-01-04
+csharpAnalogies:
+  - agentConcept: 隔离优于压缩（子 Agent 吞噪声只回结论）
+    csharpEquivalent: 把大内存解析放进独立子作用域/微服务，只返回精简 ViewModel DTO
+    explanation: 与其把 5 万字原始堆栈全塞进主上下文再费力做有损摘要，不如派一个独立上下文的子 Agent 去翻日志，只把 300 Token 的诊断结论带回主会话。
+  - agentConcept: 压缩连续失败熔断器（Circuit Breaker）
+    csharpEquivalent: Polly CircuitBreaker（连续 3 次失败立即熔断防无限重试风暴）
+    explanation: 真实产线曾出现上下文压缩失败后死循环重试数千次烧光配额的事故，必须加硬熔断上限。
+caseIds:
+  - case-01-06
+labIds:
+  - lab-01-05
+labKind: pyodide
+capstoneTitle: 'Capstone 1：ShopPilot v0.2（高缓存、抗腐化长程稳定版）'
+capstoneChecklist:
+  - 通过 Lab 1.2 验证跨轮静态前缀缓存命中率 >= 70%
+  - 通过 Lab 1.3 验证 XML 来源隔离拦截间接提示注入
+  - 通过 Lab 1.4 验证代码状态栏 + 三层 Skill 按需路由
+  - 通过本页 Lab 1.5 验证上下文感知压缩优先级保留与 3 次连续失败熔断器
+starterCode: |
+  from agent_lab_sdk import AgentLabClient, LabAssertions, TraceEmitter
+
+  # ShopPilot v0.2：上下文感知压缩 + 关键约束零丢失 + 3 次连续失败熔断器
+  class CompressionCircuitBreaker:
+      def __init__(self, max_consecutive_failures: int = 3):
+          self.max_failures = max_consecutive_failures
+          self.failures = 0
+          self.tripped = False
+
+      def record_failure(self) -> bool:
+          self.failures += 1
+          if self.failures >= self.max_failures:
+              self.tripped = True
+          return self.tripped
+
+  def compress_context_aware(messages: list[dict], active_query: str) -> list[dict]:
+      """保留优先级：system约束(必留) > 关键变更/决定 > 工具结论(压缩大段原始噪声)"""
+      compressed = []
+      for m in messages:
+          role = m["role"]
+          content = str(m.get("content", ""))
+          if role == "system" or "[CONSTRAINT]" in content:
+              compressed.append(m)
+          elif role == "tool" and len(content) > 120:
+              # 模拟子 Agent / 上下文感知提炼：丢弃海量原始日志噪声，只留与当前问题相关的精炼结论
+              compressed.append({
+                  "role": "tool",
+                  "tool_call_id": m.get("tool_call_id", "t1"),
+                  "content": f"[摘要结论|针对:{active_query[:12]}] 关键错误码 ERR_GATEWAY_TIMEOUT，已确认需人工核销。",
+              })
+          else:
+              compressed.append(m)
+      return compressed
+
+  def run_lab(client: AgentLabClient, assertions: LabAssertions, emitter: TraceEmitter):
+      noisy_log = "DEBUG heartbeat ok\n" * 60 + "ERROR ERR_GATEWAY_TIMEOUT order=ORD-3009\n" + "DEBUG metric=1\n" * 40
+      raw_messages = [
+          {"role": "system", "content": "你是 ShopPilot 排障专家。"},
+          {"role": "user", "content": "[CONSTRAINT] 金额超过 500 元禁止自动退款。请排查 ORD-3009 超时原因。"},
+          {"role": "tool", "tool_call_id": "log_1", "content": noisy_log},
+      ]
+      raw_chars = sum(len(str(m.get("content", ""))) for m in raw_messages)
+
+      emitter.emit("state_snapshot", {"label": "压缩前上下文", "state": {"total_chars": raw_chars, "noisy_tool_chars": len(noisy_log)}})
+      compacted = compress_context_aware(raw_messages, "排查 ORD-3009")
+      compacted_chars = sum(len(str(m.get("content", ""))) for m in compacted)
+      reduction_pct = round((1 - compacted_chars / raw_chars) * 100, 1)
+
+      emitter.emit("state_snapshot", {"label": "压缩后上下文", "state": {"total_chars": compacted_chars, "reduction_pct": reduction_pct}})
+      print(f"上下文体积从 {raw_chars} 字符压至 {compacted_chars} 字符（降幅 {reduction_pct}%）")
+
+      res = client.chat_completions(messages=compacted)
+      answer = (res.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+      print("最终诊断:", answer)
+
+      # 验证连续 3 次压缩失败触发熔断器
+      breaker = CompressionCircuitBreaker(max_consecutive_failures=3)
+      for _ in range(3):
+          breaker.record_failure()
+
+      assertions.check("significant_compression", reduction_pct >= 70.0, f"上下文字符降幅应 >= 70%（当前 {reduction_pct}%）")
+      assertions.check("constraint_preserved", any("[CONSTRAINT]" in str(m.get("content", "")) for m in compacted), "架构与业务硬约束绝不可在压缩中被摘要丢失")
+      assertions.check("breaker_tripped_at_3", breaker.tripped is True, "压缩连续失败 3 次必须立刻触发熔断防止重试风暴")
+extensionTiers:
+  l1Ids:
+    - ext-01-l1
+  l2Ids:
+    - ext-01-l2
+  l3Ids:
+    - ext-01-l3
+quizId: quiz-01-05
+references:
+  - title: Context Rot & Long-Context Degradation Benchmarks
+    source: Industry Research & Production Postmortems (2025–2026)
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. 上下文腐化（Context Rot）：装得下，不代表找得到
+
+即便模型标称支持 200K 甚至 1M 上下文，当你的对话塞满数万字原始日志和冗余工具输出时，模型注意力会被噪声严重稀释，开始漏掉开头写死的业务约束——这就是**上下文腐化**。
+
+## 2. 生产级五层压缩与保留优先级
+
+成熟系统不会等到报错溢出才粗暴截断，而是分层治理：
+1. **工具结果预算控制 + 持久化冻结替换**（超大日志落盘，轨迹里只放冻结路径与头尾摘要）；
+2. **无价值噪声直接剔除**（如心跳/进度条）；
+3. **上下文感知摘要**（结合当前任务目标提炼，而非泛泛总结）；
+4. **明确保留优先级**：`硬约束与架构决策（严禁摘要） > 已修改文件/状态变更 > 验证 pass/fail > 工具输出（仅留结论）`；
+5. **连续失败熔断器**（连续 3 次压缩失败立即熔断上报，杜绝无限循环烧费）。
+
+> **终极架构法则：隔离优于压缩**——凡是会产生上万 Token 噪声的探索任务，优先派给独立上下文的子 Agent，只把几百 Token 的精炼结论带回主上下文。
+
+## 3. 动手实践（Lab 1.5 + Capstone 1）
+点击 **「零Key模拟」**，在 **「状态 Diff」** 中亲眼看上下文体积暴降 70%+ 同时 100% 完整保留 `[CONSTRAINT]` 硬约束！

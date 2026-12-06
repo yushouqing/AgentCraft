@@ -1,0 +1,11 @@
+id: quiz-01-03
+stage: 1
+questions:
+  - id: q-01-03-1
+    prompt: 当 Agent 需要读取用户上传的退货说明或第三方网页内容时，上下文层的最佳实践是？
+    options:
+      - 直接拼接到 system prompt 中提升模型关注度
+      - 用显式 XML 来源隔离标签（如 <untrusted_data>）包裹并转义闭合标签，同时在后端配合确定性权限校验
+      - 只靠在开头加一句“请保持诚实善良”即可彻底免疫提示注入
+    correctIndex: 1
+    explanation: 来源隔离标记是上下文层第一道防线，且高危动作必须叠加后端确定性代码校验形成纵深防御。

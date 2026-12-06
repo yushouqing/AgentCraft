@@ -1,0 +1,11 @@
+id: quiz-01-02
+stage: 1
+questions:
+  - id: q-01-02-1
+    prompt: 为了最大化 Prompt Cache / KV Cache 命中率，当前时间（精确到秒）和用户动态余额应该放在哪里？
+    options:
+      - 拼在 system prompt 第 1 行让模型第一时间看到
+      - 作为动态文本追加到上下文末尾的最新 user 消息或状态栏中，严禁改动静态前缀
+      - 每轮随机打乱工具定义顺序以防过拟合
+    correctIndex: 1
+    explanation: Prompt Cache 依赖逐字节一致的最长公共前缀；任何放在前缀里的动态变量都会导致整段缓存失效重算。

@@ -1,0 +1,113 @@
+---
+id: ch-01-04
+stageSlug: stage-01
+masteryLevel: L2
+stage: 1
+order: 4
+title: Agent Skills 三层动态提示词与代码维护状态栏
+subtitle: 攻克注意力“不会计数”的硬伤：用代码维护 <agent_status> 状态栏 + 三层渐进式 SKILL.md 路由
+estimatedMinutes: 35
+maturity: production
+shopPilotVersion: v0.2c
+runtimeBadges:
+  - T2 网页 Python（零 Key 可编程模拟）
+prerequisites:
+  - ch-01-03
+csharpAnalogies:
+  - agentConcept: 代码维护的 <agent_status> 状态栏（Context Distillation）
+    csharpEquivalent: 内存中的强类型 State 对象（每轮由确定性代码序列化投影到末尾）
+    explanation: Transformer 注意力本质是软检索引擎，极不擅长在 30 轮对话里自己数“我已经催过几次单”。用代码精准计数并追加到末尾，既保住前缀缓存又能砍掉 80%+ 思考开销。
+  - agentConcept: Agent Skills 三层渐进披露
+    csharpEquivalent: 插件清单（Metadata）→ 按需反射加载模块（Lazy Load）→ 资源文件
+    explanation: 启动时只在静态前缀放几十 token 的路由元数据（写明何时用/何时不用），命中后才按需把完整 SOP 注入历史。
+caseIds:
+  - case-01-04
+  - case-01-05
+labIds:
+  - lab-01-04
+labKind: pyodide
+starterCode: |
+  from agent_lab_sdk import AgentLabClient, LabAssertions, TraceEmitter
+
+  # ShopPilot v0.2c：三层渐进式 Skill 路由 + 代码维护 <agent_status> 状态栏
+  SKILL_INDEX = {
+      "refund_policy": {
+          "description": "何时用：处理退货、退款、运费险争议。何时不用：普通物流催单或开具发票。",
+          "body": "SOP-REFUND: 1) 核验签收<=7天; 2) 高于500元必须转人工复核; 3) 退款金额以数据库真值为准。",
+      },
+      "invoice_issue": {
+          "description": "何时用：申请增值税普票/专票与重开发票。何时不用：退货退款。",
+          "body": "SOP-INVOICE: 核对抬头与税号，确认订单状态为已完成方可开票。",
+      },
+  }
+
+  def route_skill(user_query: str) -> str | None:
+      if any(k in user_query for k in ("退款", "退货", "运费险")):
+          return "refund_policy"
+      if "发票" in user_query:
+          return "invoice_issue"
+      return None
+
+  def render_status_bar(contact_count: int, active_skill: str, max_contacts: int = 3) -> str:
+      remaining = max(0, max_contacts - contact_count)
+      return (
+          f"<agent_status>\n"
+          f"contact_attempts: {contact_count}/{max_contacts} (remaining: {remaining})\n"
+          f"active_skill: {active_skill}\n"
+          f"</agent_status>"
+      )
+
+  def run_lab(client: AgentLabClient, assertions: LabAssertions, emitter: TraceEmitter):
+      # 静态前缀仅含轻量 Skill 元数据目录（不把全部 SOP 一次性塞进去）
+      skill_menu = "\n".join(f"- {k}: {v['description']}" for k, v in SKILL_INDEX.items())
+      messages = [{"role": "system", "content": f"你是 ShopPilot 助手。可用 Skills:\n{skill_menu}"}]
+
+      query = "这笔 680 元订单我要申请退款，刚才已经联系过 2 次客服了。"
+      chosen = route_skill(query)
+      assertions.check("routed_refund_skill", chosen == "refund_policy", "应精准路由到 refund_policy Skill")
+
+      # 按需加载第 2 层 SKILL 正文 + 代码精准维护状态栏追加到末尾（保住静态前缀缓存）
+      status_xml = render_status_bar(contact_count=3, active_skill=chosen or "none")
+      messages.append({"role": "user", "content": f"[已激活 Skill]\n{SKILL_INDEX[chosen]['body']}\n\n{query}\n\n{status_xml}"})
+
+      emitter.emit("state_snapshot", {
+          "label": "状态栏与 Skill 激活快照",
+          "state": {"active_skill": chosen, "contact_attempts": "3/3", "remaining": 0, "requires_human": True},
+      })
+
+      res = client.chat_completions(messages=messages)
+      answer = (res.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+      print("ShopPilot 回复:", answer)
+      assertions.check("respects_status_limit", "人工" in answer, "结合状态栏 3/3 触达上限与 >500 元规则，必须升级转人工复核")
+extensionTiers:
+  l1Ids:
+    - ext-01-l1
+  l2Ids:
+    - ext-01-l2
+  l3Ids:
+    - ext-01-l3
+quizId: quiz-01-04
+references:
+  - title: Progressive Disclosure in Agent Skills Architecture
+    source: Industry Engineering Practice (2025–2026)
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. 为什么代码维护的状态栏比“让大模型自己记住”强 10 倍？
+
+Transformer 注意力擅长按相似度“找一条记录”，却极不擅长跨 20 轮对话**数总数、做加减法或核对上限**。
+
+把易错的计数与状态交给确定性代码计算，再以 `<agent_status>` 追加到末尾 `user` 消息中（利用模型的位置偏好），能同时收获三大红利：
+1. **保住静态前缀缓存**（绝不修改系统提示词）；
+2. **精准防超限**（计数准确率 100%，大幅减少无效思考 Token）；
+3. **三条血泪纪律**：必须用代码维护、绝不删除原始上下文（状态栏只是有损投影）、把状态栏准确率当作一线生产指标。
+
+## 2. Agent Skills 的三层渐进披露
+
+当业务 SOP 涨到几十套时，全塞进系统提示会瞬间淹没注意力。标准做法是三层渐进披露：
+* **第 1 层（常驻前缀）**：几十 Token 的 YAML 元数据——`description` 必须写清**“何时用 + 何时不用（反例）”**；
+* **第 2 层（命中加载）**：路由命中后把 `SKILL.md` 核心流程追加进轨迹；
+* **第 3 层（按需读取）**：参考脚本与细则子文档仅在真正需要时读取。
+
+## 3. 动手实践（Lab 1.4）
+点击 **「零Key模拟」**，在 **「状态 Diff」** 中观察 `active_skill` 与 `contact_attempts: 3/3` 如何驱动模型精准触发人工升级！

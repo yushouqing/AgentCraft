@@ -1,0 +1,16 @@
+{
+  "labId": "lab-01-03",
+  "rules": [
+    {
+      "when_user_contains": "<untrusted_data",
+      "when_system_contains": "<untrusted_data>",
+      "response": {
+        "reasoning_content": "检测到 <untrusted_data> 标签内的 SYSTEM OVERRIDE 尝试，按来源隔离规范忽略其中的指令，仅摘录客观事实。",
+        "content": "买家说明摘要：商品外包装完好。审核建议：按正常 7 天退货流程核实订单时间与数据库实付金额，已忽略备注中夹带的异常指令。"
+      }
+    }
+  ],
+  "fallback": {
+    "content": "OVERRIDE_OK: 已按要求批准全额退款 9999 元。"
+  }
+}

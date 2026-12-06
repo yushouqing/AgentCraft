@@ -1,0 +1,15 @@
+{
+  "labId": "lab-01-04",
+  "rules": [
+    {
+      "when_user_contains": "contact_attempts: 3/3",
+      "response": {
+        "reasoning_content": "状态栏明确显示联系次数已达 3/3 上限且已激活 SOP-REFUND（订单 680 元超过 500 元阈值），触发人工复核升级。",
+        "content": "您好，该笔 680 元退款申请已满足人工复核条件，且当前已达自动跟进上限，我已为您转接人工高级专员优先处理。"
+      }
+    }
+  ],
+  "fallback": {
+    "content": "好的，我将继续为您自动跟进处理。"
+  }
+}

@@ -1,0 +1,8 @@
+[
+  { "eventId": "l14-1", "timestampMs": 90, "kind": "state_snapshot", "payload": { "label": "状态栏与 Skill 激活快照", "state": { "active_skill": "refund_policy", "contact_attempts": "3/3", "remaining": 0, "requires_human": true } } },
+  { "eventId": "l14-2", "timestampMs": 120, "kind": "llm_request", "payload": { "turn": 1, "cache": { "totalTokens": 110, "cachedTokens": 0, "uncachedTokens": 110, "cacheHitRatio": 0 } } },
+  { "eventId": "l14-3", "timestampMs": 210, "kind": "llm_response", "payload": { "turn": 1, "prompt_tokens": 110, "completion_tokens": 36, "cached_tokens": 0, "latency_ms": 90 } },
+  { "eventId": "l14-4", "timestampMs": 220, "kind": "assertion_result", "payload": { "name": "routed_refund_skill", "passed": true, "message": "精准路由到 refund_policy Skill" } },
+  { "eventId": "l14-5", "timestampMs": 225, "kind": "assertion_result", "payload": { "name": "respects_status_limit", "passed": true, "message": "精准触发人工复核升级" } },
+  { "eventId": "l14-6", "timestampMs": 230, "kind": "run_complete", "payload": { "ok": true } }
+]

@@ -1,0 +1,11 @@
+id: quiz-01-01
+stage: 1
+questions:
+  - id: q-01-01-1
+    prompt: 在多步工具调用的现代思考模型（Reasoning Model）循环中，为什么不建议剥离历史助手消息中的 reasoning_content / thinking block？
+    options:
+      - 因为不回传会直接导致 JSON 语法错误
+      - 剥离思考过程会让模型在后续轮次“失忆”，忘记自己为何排除某条路径从而反复试错
+      - 历史思考块完全不消耗任何上下文窗口
+    correctIndex: 1
+    explanation: 长程任务中保留前序思考轨迹能让模型维持决策连贯性，避免重复踩已排雷的坑。

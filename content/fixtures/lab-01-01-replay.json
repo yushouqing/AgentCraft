@@ -1,0 +1,8 @@
+[
+  { "eventId": "l11-1", "timestampMs": 80, "kind": "state_snapshot", "payload": { "label": "结构化消息骨架校验", "state": { "roles": ["system", "user", "assistant", "user"], "preserves_reasoning": true } } },
+  { "eventId": "l11-2", "timestampMs": 120, "kind": "llm_request", "payload": { "turn": 1, "cache": { "totalTokens": 78, "cachedTokens": 0, "uncachedTokens": 78, "cacheHitRatio": 0 } } },
+  { "eventId": "l11-3", "timestampMs": 220, "kind": "llm_response", "payload": { "turn": 1, "prompt_tokens": 78, "completion_tokens": 35, "cached_tokens": 0, "latency_ms": 100 } },
+  { "eventId": "l11-4", "timestampMs": 230, "kind": "assertion_result", "payload": { "name": "uses_standard_roles", "passed": true, "message": "使用标准 role 数组" } },
+  { "eventId": "l11-5", "timestampMs": 235, "kind": "assertion_result", "payload": { "name": "preserves_reasoning", "passed": true, "message": "保留历史 reasoning_content" } },
+  { "eventId": "l11-6", "timestampMs": 240, "kind": "run_complete", "payload": { "ok": true } }
+]

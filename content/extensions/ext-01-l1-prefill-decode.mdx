@@ -1,0 +1,16 @@
+---
+id: ext-01-l1
+stage: 1
+tier: L1
+title: 5 分钟图解：Prefill（读考卷）与 Decode（写答案）为何耗时和算费截然不同
+summary: 用考试作答类比秒懂 GPU 并行计算、KV Cache 缓存与为什么“静态前缀不能动”。
+maturity: production
+readingMinutes: 4
+lastReviewedAt: '2026-12-06'
+---
+
+把一次大模型调用想象成一场闭卷考试：
+- **Prefill（预填充）** = 一眼扫完 10 页考卷材料（GPU 可以把所有输入 Token **并行**一次性算完，但材料越长算力越高，算完后记在草稿纸上的中间注意力矩阵就是 **KV Cache**）；
+- **Decode（解码）** = 拿起笔一个字一个字写答案（必须**串行**逐 Token 生成，受显存带宽限制）。
+
+如果你下一轮提问时**考卷前 9 页一字未改**，推理引擎就能直接把草稿纸（KV Cache）拿来复用，免去重读前 9 页——这就是 Prompt Cache 让你省下高达 90% 输入费用的全部秘密。

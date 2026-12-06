@@ -1,0 +1,15 @@
+id: case-01-07
+stage: 1
+difficulty: '3'
+isShopPilot: false
+title: '生产级 Coding Agent 物理切分系统提示缓存边界，避免 2^N 缓存键爆炸'
+maturity: production
+context: >
+  某多租户 Coding Agent 在系统提示中根据 8 个功能开关（是否开启代码搜索、是否只读、不同语言规范等）动态拼装段落。
+failurePattern: >
+  8 个布尔条件组合出 256 种前缀排列，跨用户共享前缀缓存命中率不足 15%，推理集群 GPU Prefill 负载居高不下。
+rootCause: >
+  将全局不变核心指令与高频变化的开关条件交错混排，破坏了所有用户共享的公共静态前缀。
+productionFix: >
+  以物理缓存边界切分系统提示：前半段严格锁定全平台唯一全局前缀，后半段放置按需开关与运行时变量，跨会话全局前缀缓存命中率拉升至 85%+。
+lastReviewedAt: '2026-12-06'

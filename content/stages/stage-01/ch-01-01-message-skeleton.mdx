@@ -1,0 +1,94 @@
+---
+id: ch-01-01
+stageSlug: stage-01
+masteryLevel: L1
+stage: 1
+order: 1
+title: 标准 API 消息骨架与思考链回传演进
+subtitle: 厘清思考（Reasoning）与推理（Inference），告别手工拼接纯文本历史，守住长程决策一致性
+estimatedMinutes: 25
+maturity: production
+runtimeBadges:
+  - T2 网页 Python（零 Key 可编程模拟）
+prerequisites:
+  - ch-00-04
+csharpAnalogies:
+  - agentConcept: 标准 system / user / assistant / tool 角色数组
+    csharpEquivalent: 强类型强语义 DTO 列表（而非 string.Join 拼 SQL/日志）
+    explanation: '手工拼接 "USER: ... ASSISTANT: ..." 就像手工字符串拼 SQL——不仅偏离模型训练时的 Chat Template 分布，还直接抹掉来源隔离边界，大开提示注入之门。'
+  - agentConcept: 长程保留历史 reasoning_content / thinking block
+    csharpEquivalent: 状态机持久化决策日志（防止重启后重复踩同一个坑）
+    explanation: 在多轮工具循环中剥离前几轮的思考轨迹，会让模型每轮失忆并反复试探已经排雷的错误路径。
+caseIds:
+  - case-01-01
+labIds:
+  - lab-01-01
+labKind: pyodide
+starterCode: |
+  from agent_lab_sdk import AgentLabClient, LabAssertions, TraceEmitter
+
+  # Lab 1.1：对比“结构化角色骨架 + 保留思考链”与反模式纯文本拼接
+  def build_structured_messages(history_turns: list[dict]) -> list[dict]:
+      messages = [{"role": "system", "content": "你是 ShopPilot 排障专家，请严格遵循结构化多轮消息协议。"}]
+      for t in history_turns:
+          msg = {"role": t["role"], "content": t["content"]}
+          if t.get("reasoning_content"):
+              msg["reasoning_content"] = t["reasoning_content"]
+          messages.append(msg)
+      return messages
+
+  def run_lab(client: AgentLabClient, assertions: LabAssertions, emitter: TraceEmitter):
+      turns = [
+          {"role": "user", "content": "订单 ORD-2001 支付超时，但我已经扣款了。"},
+          {
+              "role": "assistant",
+              "reasoning_content": "已排除普通未支付场景，需核查银行回调延迟并避免重复扣款。",
+              "content": "我已记录您的扣款反馈，正在核查支付网关回调日志。",
+          },
+          {"role": "user", "content": "大概多久能确认结果？"},
+      ]
+
+      structured = build_structured_messages(turns)
+      emitter.emit("state_snapshot", {
+          "label": "结构化消息骨架校验",
+          "state": {
+              "roles": [m["role"] for m in structured],
+              "preserves_reasoning": any("reasoning_content" in m for m in structured),
+          },
+      })
+
+      res = client.chat_completions(messages=structured)
+      answer = (res.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+      print("回复:", answer)
+
+      assertions.check("uses_standard_roles", [m["role"] for m in structured] == ["system", "user", "assistant", "user"], "必须使用标准 role 数组而非拼接单条纯文本")
+      assertions.check("preserves_reasoning", any("reasoning_content" in m for m in structured), "长程任务应保留助手历史 reasoning_content 避免重复排雷")
+      assertions.check("consistent_answer", "支付网关" in answer or "回调" in answer, "回复应延续前轮排查上下文")
+extensionTiers:
+  l1Ids:
+    - ext-01-l1
+  l2Ids:
+    - ext-01-l2
+  l3Ids:
+    - ext-01-l3
+quizId: quiz-01-01
+references:
+  - title: Anthropic Extended Thinking & Interleaved Thinking Guide
+    source: Anthropic Documentation
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. 先统一两个极易混淆的专业术语
+
+在中文技术圈，“推理”一词经常同时指代两件截然不同的事。全站严格区分：
+* **思考（Reasoning）**：模型在给出最终答案前展开思维链（`reasoning_content` / `thinking` tokens）进行分析与规划的过程；
+* **推理（Inference）**：模型前向计算生成输出的系统运行过程（讨论延迟、吞吐、显存与推理引擎时使用）。
+
+## 2. API 消息骨架的三条地基纪律
+
+1. **严禁手拼 `"USER: ... ASSISTANT: ..."` 纯文本**：现代大模型都在严格的 Chat Template 特殊分隔符上做过对齐训练，手工拼纯文本会显著削弱多步指令遵循并破坏安全角色隔离；
+2. **工具调用必须走标准 `tools` 与 `role: "tool"`**：绝不靠正则表达式从自由文本里硬抠工具调用；
+3. **工具循环内保留历史思考链**：现代 Agent 思考模型（DeepSeek / Claude 等）要求在多步工具循环内原样回传前序思考块，防止模型每轮“失忆”反复试错。
+
+## 3. 动手实践（Lab 1.1）
+点击 **「零Key模拟」** 运行右侧代码，并在 **「状态 Diff」** 与 **「执行瀑布树」** 中核验标准角色序列与思考链保留状态。

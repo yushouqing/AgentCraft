@@ -1,0 +1,21 @@
+{
+  "labId": "lab-01-02",
+  "rules": [
+    {
+      "when_last_role": "user",
+      "when_user_contains": "生成工单",
+      "response": { "content": "好的，已为您创建优先售后工单 TK-8801。" }
+    },
+    {
+      "when_last_role": "user",
+      "when_user_contains": "VIP",
+      "response": { "content": "VIP 会员每年享有 12 次免费退货运费险。" }
+    },
+    {
+      "when_last_role": "user",
+      "when_user_contains": "退货规则",
+      "response": { "content": "ShopPilot 支持签收 7 天内无理由退货，高价值订单需人工复核。" }
+    }
+  ],
+  "fallback": { "content": "已收到您的咨询。" }
+}
