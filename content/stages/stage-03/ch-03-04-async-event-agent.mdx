@@ -1,0 +1,64 @@
+---
+id: ch-03-04
+stageSlug: stage-03
+masteryLevel: L2
+stage: 3
+order: 4
+title: 事件驱动的异步 Agent 架构与中断修复（Capstone 3）
+subtitle: 'ShopPilot v0.4 终局：破解“同步训练模型 vs 异步现实世界”的矛盾，掌握三策略路由、队列编号与占位符 tool_result 修复'
+estimatedMinutes: 40
+maturity: production
+shopPilotVersion: v0.4
+runtimeBadges:
+  - T3 本地 / Codespaces 离线验收
+prerequisites:
+  - ch-03-03
+csharpAnalogies:
+  - agentConcept: 事件驱动三策略路由（cancel / queue / parallel）+ 安全点占位符 tool_result 修复
+    csharpEquivalent: Channel<T> 异步消息泵 + CancellationToken 协作取消 + 协议状态机一致性补偿
+    explanation: 就像 ASP.NET Core 用 Channel<T> 和 CancellationToken 优雅响应中途取消与并发回调，异步 Agent 必须在打断正在执行的工具时补齐占位符 tool_result，否则下一轮发给 LLM 的消息数组会直接触发 400 协议报错。
+caseIds:
+  - case-03-05
+labIds:
+  - lab-03-04
+labKind: t3_cli
+cliCommand: 'uv --directory labs run agent-lab verify lab-03-04'
+capstoneTitle: 'Capstone 3：ShopPilot v0.4（安全接入真实业务与异步回调的生产级 Agent）'
+capstoneChecklist:
+  - 通过 Lab 3.1 完成 ACI 参数保真、显式截断与可行动报错重构
+  - 通过 Lab 3.2 跑通 MCP 反遮蔽网关、游标分页与按需 tool_search 并导入收据
+  - 通过 Lab 3.3 验证 Sidecar 独立输入隔离 100% 拦下红队注入与两段式幂等退款
+  - 通过本页 Lab 3.4 跑通三策略事件路由、队列编号状态栏与中断占位符 tool_result 修复并导入收据
+extensionTiers:
+  l1Ids:
+    - ext-03-l1
+  l2Ids:
+    - ext-03-l2
+  l3Ids:
+    - ext-03-l3
+quizId: quiz-03-04
+references:
+  - title: Interruptible Tool Loops & Event-Driven Agent Runtimes
+    source: Production Agent Systems Architecture Practice (2025–2026)
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. 根本矛盾：大模型是同步训练的，但真实业务世界是异步的
+
+大模型 API 要求严格的同步回合协议：`user → assistant(tool_calls) → tool(tool_result) → assistant`。但在真实电商售后场景中：
+* 物流公司 Webhook 可能在 Agent 正等待外部接口时突然到达；
+* 客户可能在 Agent 查库到一半时发来一条“别查了，直接取消订单！”；
+* 人工风控审批可能在 2 分钟后异步回调结果。
+
+## 2. 事件驱动异步 Agent 四大关键机制
+
+1. **三策略事件路由器**：
+   * `cancel`（紧急中止/改意图）→ 在安全点中断当前未完成工具；
+   * `queue`（普通追加信息）→ 进入待处理队列，等当前原子步结束统一注入；
+   * `parallel`（无状态只读查询/状态心跳）→ 旁路并行处理，不打断主循环；
+2. **中断安全点与占位符 `tool_result` 修复**：如果 `assistant` 已经发出了 `tool_calls: [call_1]` 但执行被中途取消，**绝不能直接把新 `user` 消息接在后面**！运行时必须在安全点为每个悬空 `tool_call_id` 写入合成占位符 `role="tool"`（标明 `CANCELLED_BY_HIGHER_PRIORITY_EVENT`），确保严格满足 LLM 协议不变量；
+3. **状态栏队列显式编号**：当多条异步事件排队到达时，在状态栏中按 `[1] ... [2] ...` 编号展示，克服模型只响应最后一条消息的“末尾偏差（Recency Bias）”；
+4. **HITL 审批超时降级**：人工审批超时后自动降级为安全只读/挂单状态，绝不无限死等挂死协程。
+
+## 3. 动手实践（Lab 3.4 + Capstone 3 [T3]）
+阅读 `labs/stage_03_tools_mcp_async/async_event_agent.py`，运行右侧 CLI 命令执行离线确定性验收并导入 SHA-256 收据，解锁你的 Stage 3 能力徽章！

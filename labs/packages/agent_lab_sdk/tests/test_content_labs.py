@@ -22,7 +22,7 @@ def _load_pyodide_chapters() -> list[dict]:
     _load_pyodide_chapters(),
     ids=lambda c: c["id"],
 )
-def test_every_stage_0_and_1_lab_executes_and_passes_all_assertions(chapter: dict):
+def test_every_pyodide_content_lab_executes_and_passes_all_assertions(chapter: dict):
     lab_id = chapter["labIds"][0]
     scenario_path = FIXTURES_DIR / f"{lab_id}-scenario.json"
     assert scenario_path.exists(), f"Missing scenario fixture for {lab_id}"

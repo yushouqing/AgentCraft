@@ -1,0 +1,31 @@
+{
+  "labId": "lab-03-01",
+  "rules": [
+    {
+      "when_last_role": "user",
+      "when_user_contains": "tpl_refund",
+      "response": {
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "call_aci_edit_1",
+            "type": "function",
+            "function": {
+              "name": "aci_edit_template",
+              "arguments": "{\"template_id\": \"tpl_refund\", \"old_str\": \"满1000减150：不支持与生鲜直降券叠加。\", \"new_str\": \"满1000减150：VIP 可与运费券叠加，不支持生鲜直降券。\"}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "when_last_role": "tool",
+      "response": {
+        "content": "已按 ACI 保真规范完成 tpl_refund 模板更新：现在 VIP 可与运费券叠加，不支持生鲜直降券（完整保留原文全角标点，未触发任何静默改写或静默截断）。"
+      }
+    }
+  ],
+  "fallback": {
+    "content": "请提供需要更新的模板 ID 与精确原文片段。"
+  }
+}

@@ -1,0 +1,16 @@
+id: case-03-05
+stage: 3
+difficulty: '3'
+isShopPilot: true
+shopPilotVersion: v0.4d
+title: ShopPilot v0.4d：异步物流回调中途打断导致 400 悬空 tool_call 崩溃修复
+maturity: production
+context: >
+  ShopPilot 正在执行耗时的外部仓储查询工具时，客户突然发来“别查了直接取消”，同时物流 Webhook 异步回调也涌入事件循环。
+failurePattern: >
+  运行时粗暴取消工具任务后直接把客户的新消息追加到历史数组发给 LLM，结果所有主流厂商 API 瞬间返回 400 Invalid Request（assistant 的 tool_call_id 缺少配对 tool 消息）；多条排队回调同时到达时模型还只回复最后一条。
+rootCause: >
+  用“同步回合数组”强行承载“异步打断事件”却未维护协议状态机不变量，也未对排队事件做编号防末尾偏差。
+productionFix: >
+  实现 cancel / queue / parallel 三策略事件路由器：在安全点取消任务时自动补齐合成占位符 role="tool"（标明被高优事件取消），并对排队事件在状态栏显式编号 [1][2] 供模型逐条响应。
+lastReviewedAt: '2026-12-06'

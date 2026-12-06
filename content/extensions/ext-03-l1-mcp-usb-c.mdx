@@ -1,0 +1,16 @@
+---
+id: ext-03-l1
+stage: 3
+tier: L1
+title: 把 MCP 理解成“AI 世界的 USB-C 接口”
+summary: 用 5 分钟零门槛类比看懂为什么过去 M×N 工具插件生态必然崩盘，以及 MCP 如何让工具实现一次开发、全模型通用。
+maturity: production
+readingMinutes: 4
+lastReviewedAt: '2026-12-06'
+---
+
+在 USB-C 普及之前，手机、相机、打印机各有各的专用充电线（**M 台设备 × N 种接口**）。早期的 AI Agent 框架也一样：你为 LangChain 写了一套查询订单插件，换到 OpenAI SDK、Claude Desktop 或自研框架就得全部重写。
+
+**MCP（Model Context Protocol）就是 AI 世界的 USB-C**：
+* **MCP Server** 就像外设厂商（你的订单库、GitHub、数据库），只需按统一插口标准实现一次；
+* **MCP Client（Host）** 就像电脑主机（ShopPilot、IDE、聊天客户端），插上就能发现并使用工具，彻底把集成复杂度从 $M \times N$ 降到 $M + N$。
