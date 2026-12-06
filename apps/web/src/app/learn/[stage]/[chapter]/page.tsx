@@ -3,15 +3,18 @@ import { Award } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChapterLabClient } from '@/components/workbench/ChapterLabClient';
+import { ChapterNotesAndStatus } from '@/components/workbench/ChapterNotesAndStatus';
 import { ChapterQuizClient } from '@/components/workbench/ChapterQuizClient';
 import { ChapterT3LabClient } from '@/components/workbench/ChapterT3LabClient';
 import { CSharpAnalogyCard } from '@/components/workbench/CSharpAnalogyCard';
 import { ExtensionHub } from '@/components/workbench/ExtensionHub';
+import { InteractiveSidebar, type SidebarStageGroup } from '@/components/workbench/InteractiveSidebar';
 import { MaturityBadge } from '@/components/workbench/MaturityBadge';
 import { WorkbenchShell } from '@/components/workbench/WorkbenchShell';
 import { EvalStatsSandbox } from '@/components/xray/EvalStatsSandbox';
 import { MultiAgentTopologyVisualizer } from '@/components/xray/MultiAgentTopologyVisualizer';
 import { TokenTemperatureSimulator } from '@/components/xray/TokenTemperatureSimulator';
+import { loadT3LabSources } from '@/lib/content/t3-sources';
 
 const STAGE_TITLES: Record<number, string> = {
   0: 'Stage 0 · 零基础启蒙与首个 Agent',
@@ -37,14 +40,26 @@ export default async function ChapterWorkbenchPage({
   const chapter = sortedChapters.find((c) => c.stageSlug === stage && c.id === chapterId);
   if (!chapter) notFound();
 
-  const groupedStages = Array.from(
+  const sidebarGroups: SidebarStageGroup[] = Array.from(
     sortedChapters.reduce((map, ch) => {
       const list = map.get(ch.stage) ?? [];
-      list.push(ch);
+      list.push({
+        id: ch.id,
+        stageSlug: ch.stageSlug,
+        stage: ch.stage,
+        order: ch.order,
+        masteryLevel: ch.masteryLevel,
+        title: ch.title,
+        shopPilotVersion: ch.shopPilotVersion,
+      });
       map.set(ch.stage, list);
       return map;
-    }, new Map<number, typeof sortedChapters>())
-  );
+    }, new Map<number, SidebarStageGroup['chapters']>())
+  ).map(([stageNum, chList]) => ({
+    stage: stageNum,
+    title: STAGE_TITLES[stageNum] ?? `Stage ${stageNum}`,
+    chapters: chList,
+  }));
 
   const chapterCases = cases.filter((c) => chapter.caseIds.includes(c.id));
   const chapterQuiz = quizzes.find((q) => q.id === chapter.quizId);
@@ -65,40 +80,11 @@ export default async function ChapterWorkbenchPage({
   const nextChapter = currentIdx < sortedChapters.length - 1 ? sortedChapters[currentIdx + 1] : null;
 
   const sidebar = (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-xs">
-      <div className="font-semibold text-slate-200">循序渐进学习地图</div>
-      <div className="mt-3 space-y-4">
-        {groupedStages.map(([stageNum, stageChs]) => (
-          <div key={stageNum}>
-            <div className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-sky-400">
-              {STAGE_TITLES[stageNum] ?? `Stage ${stageNum}`}
-            </div>
-            <ul className="space-y-1">
-              {stageChs.map((ch) => (
-                <li key={ch.id}>
-                  <Link
-                    href={`/learn/${ch.stageSlug}/${ch.id}`}
-                    className={`block rounded-md px-2.5 py-1.5 transition ${
-                      ch.id === chapter.id
-                        ? 'bg-sky-500/20 font-medium text-sky-200 ring-1 ring-sky-500/40'
-                        : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between font-mono text-[10px] text-slate-500">
-                      <span>
-                        Ch {ch.stage}.{ch.order} · {ch.masteryLevel}
-                      </span>
-                      {ch.shopPilotVersion && <span className="text-amber-400">{ch.shopPilotVersion}</span>}
-                    </div>
-                    <div className="mt-0.5 leading-snug">{ch.title}</div>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
-    </div>
+    <InteractiveSidebar
+      groups={sidebarGroups}
+      currentChapterId={chapter.id}
+      currentStage={chapter.stage}
+    />
   );
 
   const content = (
@@ -114,23 +100,30 @@ export default async function ChapterWorkbenchPage({
             </span>
           )}
           <MaturityBadge maturity={chapter.maturity} />
-          <span className="text-slate-500">预计 {chapter.estimatedMinutes} 分钟</span>
+          <span className="text-slate-400">预计 {chapter.estimatedMinutes} 分钟</span>
         </div>
         <h1 className="mt-3 text-xl font-bold text-slate-50">{chapter.title}</h1>
-        <p className="mt-1.5 text-sm text-slate-300">{chapter.subtitle}</p>
+        <p className="mt-1.5 text-sm leading-relaxed text-slate-300">{chapter.subtitle}</p>
       </header>
+
+      <ChapterNotesAndStatus chapterId={chapter.id} chapterTitle={`Ch ${chapter.stage}.${chapter.order} ${chapter.title}`} />
 
       <CSharpAnalogyCard items={chapter.csharpAnalogies} />
 
       <article
-        className="prose prose-invert prose-sm max-w-none rounded-xl border border-slate-800 bg-slate-900/60 p-5 text-slate-200"
+        className="prose max-w-none rounded-xl border border-slate-800 bg-slate-900/60 p-6 text-slate-200"
         dangerouslySetInnerHTML={{ __html: chapter.body }}
       />
 
       <section className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-5">
-        <h2 className="text-sm font-semibold text-slate-100">
-          逐步演化案例剖析（{chapterCases.length} 例）
-        </h2>
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-slate-100">
+            逐步演化案例剖析（{chapterCases.length} 例）
+          </h2>
+          <Link href="/cases" className="text-[11px] text-sky-300 hover:text-sky-200">
+            查看全部 45 案例 →
+          </Link>
+        </div>
         {chapterCases.map((cs) => (
           <div key={cs.id} className="rounded-lg border border-slate-800 bg-slate-950/60 p-4 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -197,6 +190,9 @@ export default async function ChapterWorkbenchPage({
     </div>
   );
 
+  const primaryLabId = chapter.labIds[0] ?? 'lab-00-03';
+  const t3Sources = chapter.labKind === 't3_cli' ? loadT3LabSources(primaryLabId) : [];
+
   const labPanel =
     chapter.labKind === 't1_token_sim' ? (
       <TokenTemperatureSimulator key={`sim-${chapter.id}`} />
@@ -208,18 +204,19 @@ export default async function ChapterWorkbenchPage({
       <ChapterT3LabClient
         key={`t3-${chapter.id}`}
         chapterId={chapter.id}
-        labId={chapter.labIds[0] ?? 'lab-02-04'}
+        labId={primaryLabId}
         cliCommand={
           chapter.cliCommand ??
-          `uv --directory labs run agent-lab verify ${chapter.labIds[0] ?? 'lab-02-04'}`
+          `uv --directory labs run agent-lab verify ${primaryLabId}`
         }
         runtimeBadges={chapter.runtimeBadges}
+        sourceFiles={t3Sources}
       />
     ) : (
       <ChapterLabClient
         key={chapter.id}
         chapterId={chapter.id}
-        labId={chapter.labIds[0] ?? 'lab-00-03'}
+        labId={primaryLabId}
         starterCode={chapter.starterCode}
       />
     );

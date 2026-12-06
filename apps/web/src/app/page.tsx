@@ -1,6 +1,7 @@
 import { cases, chapters, extensions } from '#site/content';
-import { ArrowRight, BookOpen, Cpu, Layers, Radar, ShieldCheck } from 'lucide-react';
+import { ArrowRight, BookOpen, Briefcase, Cpu, Layers, Radar, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
+import { ResumeLearningBanner } from '@/components/home/ResumeLearningBanner';
 
 const MASTERY_LEVELS = [
   {
@@ -54,8 +55,18 @@ export default function HomePage() {
     };
   });
 
+  const resumeLookup = sortedChapters.map((c) => ({
+    id: c.id,
+    stageSlug: c.stageSlug,
+    stage: c.stage,
+    order: c.order,
+    title: c.title,
+  }));
+
   return (
-    <main className="mx-auto max-w-6xl px-6 py-14">
+    <main className="mx-auto max-w-6xl px-6 py-12">
+      <ResumeLearningBanner chapters={resumeLookup} />
+
       <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-8 lg:p-10">
         <div className="inline-flex items-center gap-2 rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1 text-xs font-medium text-sky-300">
           <Cpu className="h-3.5 w-3.5" />
@@ -81,6 +92,13 @@ export default function HomePage() {
           >
             开始 Stage 0 第一课
             <ArrowRight className="h-4 w-4" />
+          </Link>
+          <Link
+            href="/cases"
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-950/60 px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-800"
+          >
+            <Briefcase className="h-4 w-4 text-amber-400" />
+            浏览 45 例生产案例与 ShopPilot 演进
           </Link>
           <Link
             href="/tech-radar"

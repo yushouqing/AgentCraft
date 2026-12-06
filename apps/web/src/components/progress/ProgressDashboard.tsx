@@ -1,10 +1,19 @@
 'use client';
 
-import { Download, FileText, Upload } from 'lucide-react';
+import { Bookmark, CheckCircle2, Download, FileText, FlaskConical, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart } from 'recharts';
+import { notifyProgressUpdated } from '@/components/workbench/InteractiveSidebar';
 import { ReceiptImporterCard } from '@/components/workbench/ReceiptImporterCard';
 import type { VerifiedCliReceipt } from '@/lib/receipt/verify-receipt';
-import { computeSkillRadar, getAgentCraftDb, type SkillRadarPoint } from '@/store/db';
+import {
+  computeSkillRadar,
+  getAgentCraftDb,
+  type ChapterProgressRecord,
+  type LabSubmissionRecord,
+  type NoteBookmarkRecord,
+  type SkillRadarPoint,
+} from '@/store/db';
 import {
   exportLearnerBackup,
   exportNotesAsMarkdown,
@@ -16,18 +25,27 @@ export function ProgressDashboard() {
   const [radar, setRadar] = useState<SkillRadarPoint[]>(() =>
     computeSkillRadar({ chapterProgress: [], labSubmissions: [], quizAttempts: [] })
   );
+  const [completedChapters, setCompletedChapters] = useState<ChapterProgressRecord[]>([]);
+  const [passedLabs, setPassedLabs] = useState<LabSubmissionRecord[]>([]);
+  const [notes, setNotes] = useState<NoteBookmarkRecord[]>([]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [importText, setImportText] = useState('');
 
   const refresh = async (isCancelled?: () => boolean) => {
     const db = getAgentCraftDb();
-    const [chapterProgress, labSubmissions, quizAttempts] = await Promise.all([
+    const [chapterProgress, labSubmissions, quizAttempts, savedNotes] = await Promise.all([
       db.chapterProgress.toArray(),
       db.labSubmissions.toArray(),
       db.quizAttempts.toArray(),
+      db.notesAndBookmarks.toArray(),
     ]);
     if (isCancelled?.() || !mountedRef.current) return;
     setRadar(computeSkillRadar({ chapterProgress, labSubmissions, quizAttempts }));
+    setCompletedChapters(chapterProgress.filter((c) => c.status === 'completed'));
+    setPassedLabs(
+      labSubmissions.filter((l) => l.totalAssertions > 0 && l.passedAssertions === l.totalAssertions)
+    );
+    setNotes(savedNotes);
   };
 
   useEffect(() => {
@@ -73,6 +91,7 @@ export function ProgressDashboard() {
     }
     await refresh();
     if (!mountedRef.current) return;
+    notifyProgressUpdated();
     setStatusMsg(`导入成功：${JSON.stringify(res.importedCounts)}`);
     setImportText('');
   };
@@ -90,6 +109,7 @@ export function ProgressDashboard() {
     });
     await refresh();
     if (!mountedRef.current) return;
+    notifyProgressUpdated();
     setStatusMsg(`已同步 T3 实验室 ${receipt.labId} 的离线验收收据！`);
   };
 
@@ -99,7 +119,7 @@ export function ProgressDashboard() {
         <div>
           <h1 className="text-2xl font-bold text-slate-50">7 维专家能力雷达与本地进度管理</h1>
           <p className="mt-1 text-sm text-slate-400">
-            全部进度与代码草稿保存在本地 IndexedDB，支持原子校验 JSON 备份迁移与 Markdown 笔记导出。
+            全部进度、笔记与代码草稿保存在本地 IndexedDB，支持原子校验 JSON 备份迁移与 Markdown 笔记导出。
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -128,24 +148,75 @@ export function ProgressDashboard() {
         </div>
       )}
 
-      <section className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-        {radar.map((item) => (
-          <div key={item.dimension} className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-slate-200">
-                Stage {item.stage} · {item.label}
-              </span>
-              <span className="font-mono text-sky-300">{item.score} / 100</span>
-            </div>
-            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-800">
-              <div
-                className="h-full rounded-full bg-sky-500 transition-all"
-                style={{ width: `${item.score}%` }}
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="flex flex-col items-center justify-center rounded-xl border border-slate-800 bg-slate-900/60 p-4 lg:col-span-5">
+          <div className="mb-2 text-xs font-semibold text-sky-300">7 维专家能力星图</div>
+          <div className="overflow-x-auto">
+            <RadarChart width={360} height={270} data={radar}>
+              <PolarGrid stroke="#334155" />
+              <PolarAngleAxis dataKey="label" tick={{ fill: '#cbd5e1', fontSize: 10 }} />
+              <PolarRadiusAxis angle={90} domain={[0, 100]} tick={{ fill: '#64748b', fontSize: 9 }} />
+              <Radar
+                name="能力值"
+                dataKey="score"
+                stroke="#38bdf8"
+                fill="#0ea5e9"
+                fillOpacity={0.35}
               />
-            </div>
+            </RadarChart>
           </div>
-        ))}
+          <div className="mt-2 flex flex-wrap justify-center gap-3 text-[11px] text-slate-400">
+            <span className="inline-flex items-center gap-1">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+              已掌握 {completedChapters.length} 章
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <FlaskConical className="h-3.5 w-3.5 text-sky-400" />
+              已通关 {passedLabs.length} 项实验
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Bookmark className="h-3.5 w-3.5 text-amber-400" />
+              笔记与书签 {notes.length} 条
+            </span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-7">
+          {radar.map((item) => (
+            <div key={item.dimension} className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-slate-200">
+                  Stage {item.stage} · {item.label}
+                </span>
+                <span className="font-mono text-sky-300">{item.score} / 100</span>
+              </div>
+              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-800">
+                <div
+                  className="h-full rounded-full bg-sky-500 transition-all"
+                  style={{ width: `${item.score}%` }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
       </section>
+
+      {notes.length > 0 && (
+        <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 text-xs">
+          <h2 className="inline-flex items-center gap-2 text-sm font-semibold text-amber-200">
+            <Bookmark className="h-4 w-4 text-amber-400" />
+            已保存的个人学习笔记与书签（{notes.length}）
+          </h2>
+          <div className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+            {notes.map((n) => (
+              <div key={n.id} className="rounded-lg border border-slate-800 bg-slate-950/70 p-3">
+                <div className="font-semibold text-slate-100">{n.title}</div>
+                <p className="mt-1 whitespace-pre-wrap text-[11px] text-slate-300">{n.markdown}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
         <h2 className="inline-flex items-center gap-2 text-sm font-semibold text-slate-100">

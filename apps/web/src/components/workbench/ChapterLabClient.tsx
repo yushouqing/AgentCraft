@@ -1,7 +1,9 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import { LabPanel } from '@/components/workbench/LabPanel';
 import { getAgentCraftDb } from '@/store/db';
+import { notifyProgressUpdated } from './InteractiveSidebar';
 
 export function ChapterLabClient({
   chapterId,
@@ -12,6 +14,53 @@ export function ChapterLabClient({
   labId: string;
   starterCode: string;
 }) {
+  const [draftCode, setDraftCode] = useState<string | undefined>(undefined);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const loadDraft = async () => {
+      try {
+        const existing = await getAgentCraftDb().labSubmissions.get(labId);
+        if (active && existing?.codeFiles?.['main.py']) {
+          setDraftCode(existing.codeFiles['main.py']);
+        } else if (active) {
+          setDraftCode(undefined);
+        }
+      } catch {
+        // ignore if IndexedDB unavailable
+      }
+    };
+    void loadDraft();
+    return () => {
+      active = false;
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    };
+  }, [labId]);
+
+  const handleDraftChange = (nextCode: string) => {
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      void (async () => {
+        try {
+          const db = getAgentCraftDb();
+          const existing = await db.labSubmissions.get(labId);
+          await db.labSubmissions.put({
+            labId,
+            codeFiles: { ...(existing?.codeFiles ?? {}), 'main.py': nextCode },
+            passedAssertions: existing?.passedAssertions ?? 0,
+            totalAssertions: existing?.totalAssertions ?? 0,
+            verifiedVia: existing?.verifiedVia ?? 'pyodide_sim',
+            receiptHash: existing?.receiptHash,
+            updatedAt: new Date().toISOString(),
+          });
+        } catch {
+          // ignore storage quota errors on background draft save
+        }
+      })();
+    }, 600);
+  };
+
   const handlePass = async (summary: {
     passed: number;
     total: number;
@@ -20,20 +69,31 @@ export function ChapterLabClient({
   }) => {
     const db = getAgentCraftDb();
     const now = new Date().toISOString();
-    await db.labSubmissions.put({
-      labId,
-      codeFiles: { 'main.py': summary.code },
-      passedAssertions: summary.passed,
-      totalAssertions: summary.total,
-      verifiedVia: summary.mode === 'live' ? 'pyodide_live' : 'pyodide_sim',
-      updatedAt: now,
+    await db.transaction('rw', db.labSubmissions, db.chapterProgress, async () => {
+      await db.labSubmissions.put({
+        labId,
+        codeFiles: { 'main.py': summary.code },
+        passedAssertions: summary.passed,
+        totalAssertions: summary.total,
+        verifiedVia: summary.mode === 'live' ? 'pyodide_live' : 'pyodide_sim',
+        updatedAt: now,
+      });
+      await db.chapterProgress.put({
+        chapterId,
+        status: 'completed',
+        lastVisitedAt: now,
+      });
     });
-    await db.chapterProgress.put({
-      chapterId,
-      status: 'completed',
-      lastVisitedAt: now,
-    });
+    notifyProgressUpdated();
   };
 
-  return <LabPanel labId={labId} starterCode={starterCode} onPass={(s) => void handlePass(s)} />;
+  return (
+    <LabPanel
+      labId={labId}
+      starterCode={starterCode}
+      initialDraftCode={draftCode}
+      onDraftChange={handleDraftChange}
+      onPass={(s) => void handlePass(s)}
+    />
+  );
 }

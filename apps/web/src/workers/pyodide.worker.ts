@@ -30,6 +30,12 @@ async function getPyodide(): Promise<PyodideInstance> {
   if (pyodidePromise) return pyodidePromise;
 
   pyodidePromise = (async () => {
+    postEvent({
+      eventId: `py-init-${Date.now()}`,
+      timestampMs: Date.now(),
+      kind: 'stdout',
+      payload: { text: '[Runtime] 首次加载浏览器 Python 3.12 (Pyodide WASM) 引擎中，请稍候...' },
+    });
     const indexURL =
       (typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_PYODIDE_INDEX_URL) ||
       DEFAULT_PYODIDE_CDN;
