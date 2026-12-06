@@ -41,18 +41,21 @@ export function ChapterLabClient({
   const handleDraftChange = (nextCode: string) => {
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     saveTimerRef.current = setTimeout(() => {
+      saveTimerRef.current = null;
       void (async () => {
         try {
           const db = getAgentCraftDb();
-          const existing = await db.labSubmissions.get(labId);
-          await db.labSubmissions.put({
-            labId,
-            codeFiles: { ...(existing?.codeFiles ?? {}), 'main.py': nextCode },
-            passedAssertions: existing?.passedAssertions ?? 0,
-            totalAssertions: existing?.totalAssertions ?? 0,
-            verifiedVia: existing?.verifiedVia ?? 'pyodide_sim',
-            receiptHash: existing?.receiptHash,
-            updatedAt: new Date().toISOString(),
+          await db.transaction('rw', db.labSubmissions, async () => {
+            const existing = await db.labSubmissions.get(labId);
+            await db.labSubmissions.put({
+              labId,
+              codeFiles: { ...(existing?.codeFiles ?? {}), 'main.py': nextCode },
+              passedAssertions: existing?.passedAssertions ?? 0,
+              totalAssertions: existing?.totalAssertions ?? 0,
+              verifiedVia: existing?.verifiedVia ?? 'pyodide_sim',
+              receiptHash: existing?.receiptHash,
+              updatedAt: new Date().toISOString(),
+            });
           });
         } catch {
           // ignore storage quota errors on background draft save
@@ -67,6 +70,10 @@ export function ChapterLabClient({
     mode: 'simulator' | 'live';
     code: string;
   }) => {
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
     const db = getAgentCraftDb();
     const now = new Date().toISOString();
     await db.transaction('rw', db.labSubmissions, db.chapterProgress, async () => {

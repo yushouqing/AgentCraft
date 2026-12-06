@@ -4,7 +4,7 @@ import { Bookmark, CheckCircle2, NotebookPen, Save } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { getAgentCraftDb } from '@/store/db';
-import { notifyProgressUpdated } from './InteractiveSidebar';
+import { notifyProgressUpdated, PROGRESS_UPDATED_EVENT } from './InteractiveSidebar';
 
 export function ChapterNotesAndStatus({
   chapterId,
@@ -22,44 +22,70 @@ export function ChapterNotesAndStatus({
 
   useEffect(() => {
     mountedRef.current = true;
-    const init = async () => {
+    setCompleted(false);
+    setBookmarked(false);
+    setNotesOpen(false);
+    setNoteText('');
+    setSavedNotice(null);
+
+    const syncFromDb = async (recordVisit: boolean) => {
       try {
         const db = getAgentCraftDb();
-        const [existingProgress, existingNote] = await Promise.all([
-          db.chapterProgress.get(chapterId),
-          db.notesAndBookmarks.get(`note:${chapterId}`),
-        ]);
-        if (!mountedRef.current) return;
+        let nextCompleted = false;
+        let createdVisit = false;
 
-        if (!existingProgress) {
-          await db.chapterProgress.put({
-            chapterId,
-            status: 'reading',
-            lastVisitedAt: new Date().toISOString(),
+        if (recordVisit) {
+          await db.transaction('rw', db.chapterProgress, async () => {
+            const existing = await db.chapterProgress.get(chapterId);
+            const now = new Date().toISOString();
+            if (!existing) {
+              await db.chapterProgress.put({
+                chapterId,
+                status: 'reading',
+                lastVisitedAt: now,
+              });
+              createdVisit = true;
+              nextCompleted = false;
+            } else {
+              nextCompleted = existing.status === 'completed';
+              await db.chapterProgress.put({
+                ...existing,
+                lastVisitedAt: now,
+              });
+            }
           });
-          notifyProgressUpdated();
         } else {
-          setCompleted(existingProgress.status === 'completed');
-          await db.chapterProgress.put({
-            ...existingProgress,
-            lastVisitedAt: new Date().toISOString(),
-          });
+          const existing = await db.chapterProgress.get(chapterId);
+          nextCompleted = existing?.status === 'completed';
         }
 
+        const existingNote = await db.notesAndBookmarks.get(`note:${chapterId}`);
+        if (!mountedRef.current) return;
+
+        setCompleted(nextCompleted);
         if (existingNote) {
           setBookmarked(true);
-          setNoteText(existingNote.markdown);
+          if (recordVisit) setNoteText(existingNote.markdown);
         } else {
           setBookmarked(false);
-          setNoteText('');
+          if (recordVisit) setNoteText('');
+        }
+        if (createdVisit) {
+          notifyProgressUpdated();
         }
       } catch {
         // Stay graceful if IndexedDB is blocked
       }
     };
-    void init();
+
+    void syncFromDb(true);
+    const onProgressUpdated = () => {
+      void syncFromDb(false);
+    };
+    window.addEventListener(PROGRESS_UPDATED_EVENT, onProgressUpdated);
     return () => {
       mountedRef.current = false;
+      window.removeEventListener(PROGRESS_UPDATED_EVENT, onProgressUpdated);
     };
   }, [chapterId]);
 
@@ -80,43 +106,54 @@ export function ChapterNotesAndStatus({
   };
 
   const toggleBookmark = async () => {
-    const db = getAgentCraftDb();
-    const id = `note:${chapterId}`;
-    if (bookmarked && !noteText.trim()) {
-      await db.notesAndBookmarks.delete(id);
-      if (mountedRef.current) setBookmarked(false);
+    try {
+      const db = getAgentCraftDb();
+      const id = `note:${chapterId}`;
+      if (bookmarked && !noteText.trim()) {
+        await db.notesAndBookmarks.delete(id);
+        if (mountedRef.current) {
+          setBookmarked(false);
+          setSavedNotice('已取消本章书签');
+        }
+        notifyProgressUpdated();
+        return;
+      }
+      await db.notesAndBookmarks.put({
+        id,
+        targetId: chapterId,
+        title: chapterTitle,
+        markdown: noteText.trim(),
+        updatedAt: new Date().toISOString(),
+      });
+      if (mountedRef.current) {
+        setBookmarked(true);
+        setSavedNotice(noteText.trim() ? '已收藏并保留当前笔记' : '已收藏至本地书签');
+      }
       notifyProgressUpdated();
-      return;
+    } catch {
+      // ignore storage failures
     }
-    await db.notesAndBookmarks.put({
-      id,
-      targetId: chapterId,
-      title: chapterTitle,
-      markdown: noteText.trim() || `已收藏章节：${chapterTitle}`,
-      updatedAt: new Date().toISOString(),
-    });
-    if (mountedRef.current) {
-      setBookmarked(true);
-      setSavedNotice('已收藏至本地书签');
-    }
-    notifyProgressUpdated();
   };
 
   const saveNote = async () => {
-    const db = getAgentCraftDb();
-    const id = `note:${chapterId}`;
-    await db.notesAndBookmarks.put({
-      id,
-      targetId: chapterId,
-      title: chapterTitle,
-      markdown: noteText.trim() || `学习笔记：${chapterTitle}`,
-      updatedAt: new Date().toISOString(),
-    });
-    if (mountedRef.current) {
-      setBookmarked(true);
-      setSavedNotice('笔记已保存至本地 IndexedDB（可在「能力雷达与备份」导出 Markdown）');
+    try {
+      const db = getAgentCraftDb();
+      const id = `note:${chapterId}`;
+      await db.notesAndBookmarks.put({
+        id,
+        targetId: chapterId,
+        title: chapterTitle,
+        markdown: noteText.trim(),
+        updatedAt: new Date().toISOString(),
+      });
+      if (mountedRef.current) {
+        setBookmarked(true);
+        setSavedNotice('笔记已保存至本地 IndexedDB（可在「能力雷达与备份」导出 Markdown）');
+      }
+      notifyProgressUpdated();
+    } catch {
+      // ignore storage failures
     }
-    notifyProgressUpdated();
   };
 
   return (
@@ -163,6 +200,10 @@ export function ChapterNotesAndStatus({
           查看 7 维能力雷达 →
         </Link>
       </div>
+
+      {savedNotice && !notesOpen && (
+        <div className="mt-2 text-[11px] text-emerald-300">{savedNotice}</div>
+      )}
 
       {notesOpen && (
         <div className="mt-3 space-y-2 border-t border-slate-800 pt-3">

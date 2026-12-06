@@ -106,7 +106,11 @@ export default async function ChapterWorkbenchPage({
         <p className="mt-1.5 text-sm leading-relaxed text-slate-300">{chapter.subtitle}</p>
       </header>
 
-      <ChapterNotesAndStatus chapterId={chapter.id} chapterTitle={`Ch ${chapter.stage}.${chapter.order} ${chapter.title}`} />
+      <ChapterNotesAndStatus
+        key={chapter.id}
+        chapterId={chapter.id}
+        chapterTitle={`Ch ${chapter.stage}.${chapter.order} ${chapter.title}`}
+      />
 
       <CSharpAnalogyCard items={chapter.csharpAnalogies} />
 

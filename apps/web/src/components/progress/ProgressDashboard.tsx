@@ -22,6 +22,7 @@ import {
 
 export function ProgressDashboard() {
   const mountedRef = useRef(true);
+  const [mounted, setMounted] = useState(false);
   const [radar, setRadar] = useState<SkillRadarPoint[]>(() =>
     computeSkillRadar({ chapterProgress: [], labSubmissions: [], quizAttempts: [] })
   );
@@ -50,6 +51,7 @@ export function ProgressDashboard() {
 
   useEffect(() => {
     mountedRef.current = true;
+    setMounted(true);
     let cancelled = false;
     void refresh(() => cancelled);
     return () => {
@@ -151,19 +153,25 @@ export function ProgressDashboard() {
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="flex flex-col items-center justify-center rounded-xl border border-slate-800 bg-slate-900/60 p-4 lg:col-span-5">
           <div className="mb-2 text-xs font-semibold text-sky-300">7 维专家能力星图</div>
-          <div className="overflow-x-auto">
-            <RadarChart width={360} height={270} data={radar}>
-              <PolarGrid stroke="#334155" />
-              <PolarAngleAxis dataKey="label" tick={{ fill: '#cbd5e1', fontSize: 10 }} />
-              <PolarRadiusAxis angle={90} domain={[0, 100]} tick={{ fill: '#64748b', fontSize: 9 }} />
-              <Radar
-                name="能力值"
-                dataKey="score"
-                stroke="#38bdf8"
-                fill="#0ea5e9"
-                fillOpacity={0.35}
-              />
-            </RadarChart>
+          <div className="flex w-full justify-center overflow-x-auto">
+            {mounted ? (
+              <RadarChart id="skill-radar-chart" width={420} height={300} outerRadius="62%" data={radar}>
+                <PolarGrid stroke="#334155" />
+                <PolarAngleAxis dataKey="label" tick={{ fill: '#cbd5e1', fontSize: 10 }} />
+                <PolarRadiusAxis angle={90} domain={[0, 100]} tick={{ fill: '#64748b', fontSize: 9 }} />
+                <Radar
+                  name="能力值"
+                  dataKey="score"
+                  stroke="#38bdf8"
+                  fill="#0ea5e9"
+                  fillOpacity={0.35}
+                />
+              </RadarChart>
+            ) : (
+              <div className="flex h-[300px] w-[420px] items-center justify-center text-xs text-slate-500">
+                正在载入 7 维能力雷达...
+              </div>
+            )}
           </div>
           <div className="mt-2 flex flex-wrap justify-center gap-3 text-[11px] text-slate-400">
             <span className="inline-flex items-center gap-1">

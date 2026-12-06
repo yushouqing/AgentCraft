@@ -55,6 +55,7 @@ export function LabPanel({
   const [xrayTab, setXrayTab] = useState<XRayTab>('overview');
   const [copied, setCopied] = useState(false);
   const mountedRef = useRef(true);
+  const dirtyRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -64,9 +65,16 @@ export function LabPanel({
   }, []);
 
   useEffect(() => {
+    dirtyRef.current = false;
     setCode(initialDraftCode ?? starterCode);
     setEvents([]);
-  }, [labId, starterCode, initialDraftCode]);
+  }, [labId, starterCode]);
+
+  useEffect(() => {
+    if (initialDraftCode !== undefined && !dirtyRef.current) {
+      setCode(initialDraftCode);
+    }
+  }, [initialDraftCode]);
 
   useEffect(() => {
     for (const p of HYDRATE_PROVIDERS) {
@@ -103,6 +111,7 @@ export function LabPanel({
       return;
     }
 
+    dirtyRef.current = true;
     setEvents([]);
     setRunning(true);
     const collected: AgentTraceEvent[] = [];
@@ -201,6 +210,7 @@ export function LabPanel({
             type="button"
             disabled={running || code === starterCode}
             onClick={() => {
+              dirtyRef.current = true;
               setCode(starterCode);
               onDraftChange?.(starterCode);
             }}
@@ -244,6 +254,7 @@ export function LabPanel({
           theme="dark"
           extensions={[python()]}
           onChange={(val) => {
+            dirtyRef.current = true;
             setCode(val);
             onDraftChange?.(val);
           }}
