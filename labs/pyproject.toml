@@ -1,0 +1,26 @@
+[project]
+name = "agentcraft-labs"
+version = "0.1.0"
+description = "AgentCraft Python production labs and deterministic SDK workspace"
+requires-python = ">=3.12"
+dependencies = [
+    "agent-lab-sdk",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+]
+
+[tool.uv.workspace]
+members = [
+    "packages/agent_lab_sdk",
+]
+
+[tool.uv.sources]
+agent-lab-sdk = { workspace = true }
+
+[tool.pytest.ini_options]
+testpaths = [
+    "packages/agent_lab_sdk/tests",
+]

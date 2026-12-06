@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Next.js & Velite build outputs
+apps/web/.next/
+apps/web/.velite/
+apps/web/out/
+apps/web/public/pyodide-sdk/
+apps/web/public/fixtures/
+
+# Python / uv
+.venv/
+labs/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+dist/
+
+# Environment & local secrets
+.env
+.env.local
+.env.*.local
+
+# Superpowers execution scratch
+.superpowers/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+*.log
