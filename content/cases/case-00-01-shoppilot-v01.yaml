@@ -1,0 +1,17 @@
+id: case-00-01
+stage: 0
+difficulty: '1'
+isShopPilot: true
+shopPilotVersion: v0.1
+title: 'ShopPilot v0.1：从“胡编订单号的聊天机器人”到首个 ReAct 查单 Agent'
+maturity: production
+context: >
+  某 SaaS 电商团队尝试直接把大语言模型接入在线客服窗口回答客户查单问题。
+  第一版仅在系统提示词里写上“你是热情专业的客服”，未提供任何实时查询工具。
+failurePattern: >
+  当客户询问“订单 ORD-1001 到哪了”时，模型为了显得乐于助人，直接编造了“您的包裹已到达上海分拨中心，预计明天送达”，引发客诉。
+rootCause: >
+  大语言模型本质上是基于训练语料的概率文本生成器，它既没有访问实时订单数据库的权限（缺少动作空间），上下文中也没有该订单的任何真实记录（缺少观察空间）。
+productionFix: >
+  为模型注册只读工具 get_order_status(order_id)，并改写为显式 ReAct 循环：模型输出结构化 tool_calls -> 确定性后端代码查库 -> 将真实 JSON 作为 role="tool" 追加回上下文 -> 模型基于真值生成回复。
+lastReviewedAt: '2026-12-06'

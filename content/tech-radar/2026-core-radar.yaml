@@ -1,0 +1,53 @@
+id: radar-2026-q4
+quarter: 2026 Q4
+items:
+  - id: mcp-streamable-http
+    title: MCP（Model Context Protocol）Streamable HTTP
+    category: protocol
+    ring: adopt
+    maturity: production
+    relatedStage: 3
+    lastReviewedAt: '2026-12-06'
+    summary: 统一的 Agent 工具、资源与提示词接入标准，取代各框架互不兼容的私有插件接口。
+    whenToUse: 需要让多个 Agent 或跨语言系统（如 .NET 后端 + Python Agent）安全复用同一套业务工具时。
+    whenToAvoid: 仅单个极简脚本内部的私有本地函数，直接写普通工具函数更轻。
+  - id: otel-genai
+    title: OpenTelemetry GenAI / OpenInference 追踪规范
+    category: eval
+    ring: adopt
+    maturity: production
+    relatedStage: 5
+    lastReviewedAt: '2026-12-06'
+    summary: 标准化记录 LLM 调用、推理 Token、缓存命中与工具 Span 树，打通线上可观测性与离线评测集回流。
+    whenToUse: 任何准备上线的生产级 Agent 系统，应从第一天接入。
+    whenToAvoid: 一次性本地 20 行 PoC 探索脚本。
+  - id: a2a-protocol
+    title: A2A（Agent2Agent）跨组织协作协议
+    category: protocol
+    ring: trial
+    maturity: production
+    relatedStage: 6
+    lastReviewedAt: '2026-12-06'
+    summary: 通过 Agent Card 能力发现与异步 Task 状态机实现跨团队/跨语言多 Agent 不透明协作，与工具层的 MCP 正交互补。
+    whenToUse: 跨服务边界或跨语言（如 C# .NET 9 中台调用 Python 专家 Agent 集群）异步委派任务时。
+    whenToAvoid: 单进程内共享上下文的简单子任务拆解。
+  - id: editable-kv-cache
+    title: 可编辑与可组合 KV Cache（Prefill Notes / RoPE 重定位）
+    category: runtime
+    ring: assess
+    maturity: frontier
+    relatedStage: 1
+    lastReviewedAt: '2026-12-06'
+    summary: 2026 前沿推理研究方向，探索以极低算力局部更新或模块组合已计算的 KV Cache，突破静态前缀刚性限制。
+    whenToUse: 具备自研推理引擎能力的团队做前沿 PoC 跟踪与预研。
+    whenToAvoid: 普通业务应用直接押注生产（生产仍应严格遵循“静态前缀不可变 + 动态后置”稳态铁律）。
+  - id: raw-text-prompt-concat
+    title: 手工拼接 "USER:/ASSISTANT:" 纯文本替代标准角色 API
+    category: runtime
+    ring: hold
+    maturity: production
+    relatedStage: 1
+    lastReviewedAt: '2026-12-06'
+    summary: 早期补全模型时代的遗留做法，在现代思考与工具模型上会破坏 Chat Template 分布与来源隔离。
+    whenToUse: 几乎不再推荐使用（仅极少数无 Chat Template 的纯基座续写模型研究）。
+    whenToAvoid: 一切对话、工具调用与多步 Agent 工程系统。

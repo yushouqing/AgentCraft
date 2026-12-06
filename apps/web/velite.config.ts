@@ -1,0 +1,171 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { defineCollection, defineConfig, s } from 'velite';
+import { validateContentIntegrity } from './src/lib/content/validate-refs';
+
+const isoDate = s.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD');
+
+const chapters = defineCollection({
+  name: 'Chapter',
+  pattern: 'stages/**/*.mdx',
+  schema: s.object({
+    id: s.string(),
+    stageSlug: s.string(),
+    masteryLevel: s.enum(['L1', 'L2', 'L3', 'L4']),
+    stage: s.number().int().min(0).max(6),
+    order: s.number().int().min(1),
+    title: s.string(),
+    subtitle: s.string(),
+    estimatedMinutes: s.number().int().min(5),
+    maturity: s.enum(['production', 'frontier', 'mixed']),
+    shopPilotVersion: s.string().optional(),
+    runtimeBadges: s.array(s.string()).default([]),
+    prerequisites: s.array(s.string()).default([]),
+    csharpAnalogies: s
+      .array(
+        s.object({
+          agentConcept: s.string(),
+          csharpEquivalent: s.string(),
+          explanation: s.string(),
+        })
+      )
+      .default([]),
+    caseIds: s.array(s.string()).min(1),
+    labIds: s.array(s.string()).default([]),
+    starterCode: s.string().default(''),
+    extensionTiers: s.object({
+      l1Ids: s.array(s.string()).min(1),
+      l2Ids: s.array(s.string()).min(1),
+      l3Ids: s.array(s.string()).min(1),
+    }),
+    quizId: s.string(),
+    references: s
+      .array(
+        s.object({
+          title: s.string(),
+          source: s.string(),
+          url: s.string().optional(),
+        })
+      )
+      .default([]),
+    lastReviewedAt: isoDate,
+    body: s.markdown(),
+  }),
+});
+
+const cases = defineCollection({
+  name: 'CaseStudy',
+  pattern: 'cases/**/*.yaml',
+  schema: s.object({
+    id: s.string(),
+    stage: s.number().int().min(0).max(6),
+    difficulty: s.enum(['1', '2', '3']),
+    isShopPilot: s.boolean().default(false),
+    shopPilotVersion: s.string().optional(),
+    title: s.string(),
+    maturity: s.enum(['production', 'frontier', 'mixed']),
+    context: s.string(),
+    failurePattern: s.string(),
+    rootCause: s.string(),
+    productionFix: s.string(),
+    lastReviewedAt: isoDate,
+  }),
+});
+
+const extensions = defineCollection({
+  name: 'ExtensionArticle',
+  pattern: 'extensions/**/*.mdx',
+  schema: s.object({
+    id: s.string(),
+    stage: s.number().int().min(0).max(6),
+    tier: s.enum(['L1', 'L2', 'L3']),
+    title: s.string(),
+    summary: s.string(),
+    maturity: s.enum(['production', 'frontier', 'mixed']),
+    readingMinutes: s.number().int().min(1),
+    lastReviewedAt: isoDate,
+    body: s.markdown(),
+  }),
+});
+
+const quizzes = defineCollection({
+  name: 'Quiz',
+  pattern: 'quizzes/**/*.yaml',
+  schema: s.object({
+    id: s.string(),
+    stage: s.number().int().min(0).max(6),
+    questions: s
+      .array(
+        s.object({
+          id: s.string(),
+          prompt: s.string(),
+          options: s.array(s.string()).min(2),
+          correctIndex: s.number().int().min(0),
+          explanation: s.string(),
+        })
+      )
+      .min(1),
+  }),
+});
+
+const techRadar = defineCollection({
+  name: 'TechRadarBundle',
+  pattern: 'tech-radar/**/*.yaml',
+  schema: s.object({
+    id: s.string(),
+    quarter: s.string(),
+    items: s
+      .array(
+        s.object({
+          id: s.string(),
+          title: s.string(),
+          category: s.enum(['protocol', 'model', 'runtime', 'eval', 'post-training', 'multimodal']),
+          ring: s.enum(['adopt', 'trial', 'assess', 'hold']),
+          maturity: s.enum(['production', 'frontier']),
+          relatedStage: s.number().int().min(0).max(6),
+          lastReviewedAt: isoDate,
+          summary: s.string(),
+          whenToUse: s.string(),
+          whenToAvoid: s.string(),
+        })
+      )
+      .min(1),
+  }),
+});
+
+function discoverFixtureLabIds(contentRoot: string): string[] {
+  const dir = path.join(contentRoot, 'fixtures');
+  if (!fs.existsSync(dir)) return [];
+  const ids = new Set<string>();
+  for (const file of fs.readdirSync(dir)) {
+    const match = file.match(/^(.+?)-(replay|scenario)\.json$/);
+    if (match) ids.add(match[1]);
+  }
+  return Array.from(ids);
+}
+
+export default defineConfig({
+  root: '../../content',
+  output: {
+    data: '.velite',
+    assets: 'public/static',
+    base: '/static/',
+    name: '[name]-[hash:6].[ext]',
+    clean: true,
+  },
+  collections: { chapters, cases, extensions, quizzes, techRadar },
+  complete(data) {
+    const contentRoot = path.resolve(process.cwd(), '../../content');
+    const fixtures = discoverFixtureLabIds(contentRoot);
+    const result = validateContentIntegrity({
+      chapters: data.chapters,
+      cases: data.cases,
+      extensions: data.extensions,
+      quizzes: data.quizzes,
+      fixtures,
+    });
+    if (!result.ok) {
+      throw new Error(`Content integrity validation failed:\n- ${result.errors.join('\n- ')}`);
+    }
+  },
+});
