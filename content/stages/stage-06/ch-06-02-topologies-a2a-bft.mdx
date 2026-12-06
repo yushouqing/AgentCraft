@@ -1,0 +1,51 @@
+---
+id: ch-06-02
+stageSlug: stage-06
+masteryLevel: L4
+stage: 6
+order: 2
+title: 三大协作拓扑、A2A 跨组织协议与拜占庭容错
+subtitle: 管理者 Plan-and-Act、去中心化 Handoff 与 Git Worktree 并发编码；打通 A2A 协议与 C# .NET 9 Minimal API 跨语言互操作
+estimatedMinutes: 35
+maturity: production
+runtimeBadges:
+  - T3 本地 / Codespaces 离线验收
+  - 可选 .NET 9 SDK（附 labs/dotnet_bridge_samples 完整 C# 源码）
+prerequisites:
+  - ch-06-01
+csharpAnalogies:
+  - agentConcept: A2A（Agent Card + Task 状态机）+ 移交最大跳数防活锁 + 剥离 CoT 独立交叉校验
+    csharpEquivalent: ASP.NET Core 9 Minimal API + Saga 状态机 + 分布式链路防环 MaxHops + 独立审计服务
+    explanation: MCP 解决“Agent 调工具（垂直集成）”，A2A 解决“Agent 调 Agent（水平跨服务协作）”——两者正交互补，让你的 .NET 9 订单中台与 Python 专家集群安全握手。
+caseIds:
+  - case-06-03
+labIds:
+  - lab-06-02
+labKind: t3_cli
+cliCommand: 'uv --directory labs run agent-lab verify lab-06-02'
+extensionTiers:
+  l1Ids:
+    - ext-06-l1
+  l2Ids:
+    - ext-06-l2
+  l3Ids:
+    - ext-06-l3
+quizId: quiz-06-02
+references:
+  - title: Agent2Agent (A2A) Open Protocol Specification
+    source: Linux Foundation / Google & Industry Partners (2025–2026)
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. 三大协作拓扑与防级联错误放大
+
+1. **管理者 Plan-and-Act**：中枢拆解 DAG 子任务分派给隔离 Worker，最适合确定性要求高的业务流水线；
+2. **去中心化 Handoff**：专家之间按意图直接移交控制权，必须硬编码 **`max_hops` 最大跳数上限**防互相踢皮球引发活锁；
+3. **Git Worktree 并行编码**：多个 Coding Agent 各自在独立 Git Worktree 写时复制修改分支，合入前经**不看前序 CoT 的独立 Reviewer + 确定性单测**把关，彻底阻断“自洽的错误级联放大”。
+
+## 2. A2A 跨语言协作：.NET 9 Minimal API ↔ Python Agent
+
+打开仓库中的 `labs/dotnet_bridge_samples/ShopPilotA2ABridge/Program.cs`，你会看到标准 C# .NET 9 服务如何通过 `/.well-known/agent.json` 暴露 `AgentCard`，并在 `/a2a/tasks` 端硬性校验 `X-Tenant-Id` 与 `Idempotency-Key`！
+
+## 3. 动手实践（Lab 6.2 [T3]）
+阅读 `labs/stage_06_multi_agent_frontier/a2a_interop.py` 与 `labs/dotnet_bridge_samples/ShopPilotA2ABridge/Program.cs`，运行右侧 CLI 命令验收离线契约并导入收据！

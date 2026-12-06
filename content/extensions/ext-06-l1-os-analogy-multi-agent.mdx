@@ -1,0 +1,15 @@
+---
+id: ext-06-l1
+stage: 6
+tier: L1
+title: 用操作系统“进程、线程、管道与杀进程”10 分钟看懂多 Agent
+summary: 剥离所有营销包装，把复杂的 Multi-Agent 编排框架精准翻译回每一位后端工程师早就滚瓜烂熟的操作系统基础概念。
+maturity: production
+readingMinutes: 5
+lastReviewedAt: '2026-12-06'
+---
+
+当你看到各种框架里令人眼花缭乱的“Crew / Swarm / Graph / Team / Supervisor”名词时，只需问三个操作系统问题，一切瞬间清澈：
+1. **内存是共享还是隔离？**（共享上下文 = 多线程，省缓存但易互相污染；独立上下文 = 多进程，隔离强但要靠接口传参）；
+2. **进程间怎么通信（IPC）？**（靠共享文件系统 VFS 句柄 + 结构化 JSON 信封，而不是在管道里复制粘贴 50KB 长文）；
+3. **谁负责回收子进程？**（主控节点必须维护竞态锁与 `SIGTERM → SIGKILL` 级联取消，绝不留下失控烧钱的孤儿 Agent）。

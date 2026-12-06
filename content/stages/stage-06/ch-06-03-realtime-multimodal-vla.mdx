@@ -1,0 +1,52 @@
+---
+id: ch-06-03
+stageSlug: stage-06
+masteryLevel: L4
+stage: 6
+order: 3
+title: 实时多模态与物理世界：快交互 + 慢军师解耦、Computer Use 与 VLA
+subtitle: 'ShopPilot v1.0b：破解“语音首包要 ≤300ms、复杂查单思考要 8 秒”的矛盾，掌握 Barge-in 打断与 DOM/SoM 动态视觉观察'
+estimatedMinutes: 35
+maturity: mixed
+shopPilotVersion: v1.0b
+runtimeBadges:
+  - T3 本地 / Codespaces 离线验收（零硬件门槛流式帧仿真）
+prerequisites:
+  - ch-06-02
+csharpAnalogies:
+  - agentConcept: 快交互前台（≤300ms 首包 + Barge-in 打断）+ 慢思考后台军师（状态栏异步注入）
+    csharpEquivalent: SignalR / WebSocket 低延迟 UI 主线程 + BackgroundService 后台长任务状态投影
+    explanation: 绝不能让实时语音通话死等慢思考模型 8 秒陷入尴尬冷场——前台快模型负责毫秒级安抚与打断响应，后台慢军师异步查库后通过结构化状态栏注入结论。
+caseIds:
+  - case-06-04
+labIds:
+  - lab-06-03
+labKind: t3_cli
+cliCommand: 'uv --directory labs run agent-lab verify lab-06-03'
+extensionTiers:
+  l1Ids:
+    - ext-06-l1
+  l2Ids:
+    - ext-06-l2
+  l3Ids:
+    - ext-06-l3
+quizId: quiz-06-03
+references:
+  - title: Realtime Multimodal Voice Agents, Computer Use (SoM) & VLA Architectures
+    source: OpenAI / Google DeepMind / Anthropic Engineering Docs (2025–2026)
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. 语音 Agent 的三代架构演进
+
+* **级联式（ASR → LLM → TTS）**：模块解耦、便于审查，但端到端延迟通常 >1.5s 且丢失语调情绪；
+* **原生端到端 Omni 模型**：音频 Token 直接进出，延迟压至 300ms 内，但复杂工具多步推理能力受限；
+* **生产最佳实践——“快交互 + 慢军师”双层解耦**：前台原生语音快模型负责 ≤300ms 首包安抚与随时 **Barge-in（用户插话立刻静音）**，后台慢思考模型异步执行多步查单与风控核验，完成后以 `<background_status>` 契约注入前台上下文（且前台打断播报时绝不误杀仍在跑的后台查单任务）。
+
+## 2. Computer Use 与机器人 VLA 概览
+
+* **Computer Use（GUI Agent）**：优先使用无障碍树（AXTree / DOM）定位元素，视觉场景叠加 **Set-of-Mark（SoM）编号标注框** 降低坐标漂移，并在高危提交按钮前强制人工确认；
+* **具身智能 VLA（Vision-Language-Action）**：同样遵循“高层慢速语言规划（~1–5Hz）+ 底层高频动作控制（~50–200Hz）”的快慢双系统解耦哲学。
+
+## 3. 动手实践（Lab 6.3 [T3]）
+查看 `labs/stage_06_multi_agent_frontier/fast_slow_multimodal.py`，运行右侧 CLI 命令跑通 ≤300ms 首包 SLA、Barge-in 打断与后台状态注入验收并导入收据！

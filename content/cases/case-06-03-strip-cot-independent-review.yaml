@@ -1,0 +1,15 @@
+id: case-06-03
+stage: 6
+difficulty: '2'
+isShopPilot: false
+title: 级联错误放大复盘：共享前序思考链骗过校对 Agent，剥离 CoT 独立验证根治
+maturity: production
+context: >
+  某跨境文档翻译与合同审校流水线中，翻译 Agent 把关键条款“不承担连带责任”误译并附上了长达 600 字看起来头头是道的推理过程，随后连同思考链一起传给校对 Agent。
+failurePattern: >
+  校对 Agent 读完前序流畅自洽的思考链后产生了强烈的锚定与确认偏误，直接盖章放行了致命误译，导致错误沿流水线级联放大。
+rootCause: >
+  评审者与执行者共享了未经隔离的思考过程（CoT），丧失了独立审视原始证据与产物的客观视角。
+productionFix: >
+  在进入独立评审节点前强制剥离所有 reasoning_content / prior_cot 字段，让异源评审 Agent 仅对照只读原始证据与最终产物执行独立交叉校验，并叠加确定性术语断言。
+lastReviewedAt: '2026-12-06'

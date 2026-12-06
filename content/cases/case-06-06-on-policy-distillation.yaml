@@ -1,0 +1,15 @@
+id: case-06-06
+stage: 6
+difficulty: '3'
+isShopPilot: false
+title: 前沿突破：在轨蒸馏（On-Policy Distillation）破解稀疏 RLVR 样本效率瓶颈
+maturity: frontier
+context: >
+  在长达 25 步的复杂 Coding 与运维 Agent 强化学习训练中，传统 RLVR 只有在最后一步跑完单测后才给出 0 或 1 的极度稀疏标量奖励。
+failurePattern: >
+  策略模型往往在前面 20 步全做对了，却因第 22 步一个小失误整条轨迹得 0 分，需要消耗海量昂贵沙盒 rollout 采样才能缓慢收敛。
+rootCause: >
+  长程轨迹中纯终态二元奖励存在严重的信用分配（Credit Assignment）稀疏难题。
+productionFix: >
+  2026 前沿研究采用 On-Policy Distillation / Self-Distillation：让策略模型在自己实时采样出的真实轨迹上，从更强教师或特权信息提示版本获取逐 Token 稠密分布监督信号，大幅提升样本效率并保留在轨泛化优势。
+lastReviewedAt: '2026-12-06'

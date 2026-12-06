@@ -1,0 +1,11 @@
+id: quiz-06-05
+stage: 6
+questions:
+  - id: q-06-05-1
+    prompt: 一家已有成熟 C# .NET 9 电商订单与财务中台的企业要落地生产级 Multi-Agent 体系，最稳健的企业级架构策略是什么？
+    options:
+      - 把整个 .NET 9 核心订单与账务系统全部用 Python 重写一遍
+      - 保留 .NET 9 中台承载强事务、权威真值、RBAC 与 FinOps，通过官方 MCP C# SDK 与 A2A Minimal API（带租户头与幂等键）与 Python Agent 集群标准解耦融合
+      - 直接把 SQL Server 管理员账号密码写进 Agent 的 System Prompt 里
+    correctIndex: 1
+    explanation: 双栈标准协议融合既保留了企业多年沉淀的强事务与合规护城河，又能第一时间用上 Python 生态最前沿的 Agent 编排与评测工具链。

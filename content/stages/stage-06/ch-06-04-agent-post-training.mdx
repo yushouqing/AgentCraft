@@ -1,0 +1,50 @@
+---
+id: ch-06-04
+stageSlug: stage-06
+masteryLevel: L4
+stage: 6
+order: 4
+title: Agent 后训练工程全貌：Fail-to-Pass、Loss Masking 与 RLVR 过程约束
+subtitle: 'ShopPilot v1.0c：为什么“数据与可验证环境 > 算法”？从脱敏真实日志一路打通冷启动 SFT、RLVR 强化学习与在轨蒸馏前沿'
+estimatedMinutes: 40
+maturity: mixed
+shopPilotVersion: v1.0c
+runtimeBadges:
+  - T3 本地 / Codespaces 离线验收（纯 CPU 完整跑通数据与奖励验证管线）
+prerequisites:
+  - ch-06-03
+csharpAnalogies:
+  - agentConcept: Fail-to-Pass 合成任务筛选 + Assistant-Only Loss Masking + RLVR 可验证结果奖励
+    csharpEquivalent: TDD 红转绿回归用例集 + 只对产出代码计分（绝不把外部 API 报错当成自己写的答案去背诵）
+    explanation: 就像你绝不该让开发者把第三方服务报错日志背下来当成标准输出一样，多轮 Agent 做 SFT 微调时必须对 system/user/tool 观察 Token 严格置 loss_mask = 0，只对 assistant 决策 Token 计算损失。
+caseIds:
+  - case-06-05
+  - case-06-06
+labIds:
+  - lab-06-04
+labKind: t3_cli
+cliCommand: 'uv --directory labs run agent-lab verify lab-06-04'
+extensionTiers:
+  l1Ids:
+    - ext-06-l1
+  l2Ids:
+    - ext-06-l2
+  l3Ids:
+    - ext-06-l3
+quizId: quiz-06-04
+references:
+  - title: DeepSeek-R1 (RLVR / GRPO) & On-Policy Distillation for Reasoning Agents
+    source: DeepSeek-AI & Thinking Machines / Frontier Post-Training Literature (2025–2026)
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. “先形后神”：SFT 记忆格式 vs RLVR 泛化决策
+
+工业界微调专有领域 Agent 已形成清晰的共识铁律——**数据与可验证环境的含金量远大于算法微调细节**：
+1. **真实日志脱敏 → 任务蓝图 → 可验证沙盒**：从真实客服/运维失败日志脱敏抽离蓝图，构造带确定性数据库终态断言的沙盒环境；
+2. **Fail-to-Pass 双重过滤**：只保留“当前基线失败（有学习价值）且权威参考解能通过验证器（确定可解且无环境 Bug）”的黄金任务；
+3. **冷启动 SFT（先立形）**：严格执行 **Assistant-Only `loss_mask`**（`system`/`user`/`tool` 观察 Token 全置 `0`，仅对 `assistant` 输出置 `1`），防止模型死记外部工具返回噪声；
+4. **RLVR + 过程约束惩罚（再铸神）**：基于可验证二元结果（GRPO/PPO）强化泛化决策，并叠加确定性格式错误与冗长推理惩罚，同时追踪 2026 前沿 **On-Policy Distillation（在轨蒸馏）** 解决稀疏奖励样本效率瓶颈。
+
+## 2. 动手实践（Lab 6.4 [T3]）
+阅读 `labs/stage_06_multi_agent_frontier/post_training_pipeline.py`，运行右侧 CLI 命令在纯 CPU 下验收脱敏蓝图、Fail-to-Pass 过滤、SFT Loss Masking 与 RLVR 过程惩罚函数，并导入收据！

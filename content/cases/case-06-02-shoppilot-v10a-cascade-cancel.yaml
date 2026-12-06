@@ -1,0 +1,16 @@
+id: case-06-02
+stage: 6
+difficulty: '2'
+isShopPilot: true
+shopPilotVersion: v1.0a
+title: ShopPilot v1.0a：多路并行渠道核查 + 原子首胜锁与 SIGTERM→SIGKILL 级联取消
+maturity: production
+context: >
+  大促售后高峰期，ShopPilot v1.0 并行启动 10 路子 Agent 核查跨仓库存、大促规则与全渠道比价，只要最快的一路拿到确定性结论即可立即答复客户。
+failurePattern: >
+  早期未实现竞态锁与级联取消时，其余 9 路子 Agent 在主流程结束后仍在后台继续跑完十几轮工具调用，甚至触发重复写入与孤儿任务成本爆炸。
+rootCause: >
+  缺乏操作系统级的竞态原子锁（RaceCoordinator）与父亡子灭的级联取消控制平面。
+productionFix: >
+  采用 OS 同构控制平面：首胜者抢占原子锁写入 WORM /artifacts 后，立即向其余全部 Worker 广播 SIGTERM，宽限期超时者强制 SIGKILL 回收工作树，实现零孤儿任务与零重复提交。
+lastReviewedAt: '2026-12-06'
