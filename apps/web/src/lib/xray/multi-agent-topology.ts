@@ -82,6 +82,11 @@ export function simulateCascadeCancellation(
   stubbornWorkerId: string = 'worker-fraud'
 ): CascadeCancelResult {
   const validWinner = DEFAULT_WORKERS.some((w) => w.id === winnerId) ? winnerId : DEFAULT_WORKERS[0].id;
+  // Ensure stubborn worker never collides with the winning worker so SIGKILL escalation stays demonstrable
+  const effectiveStubborn =
+    stubbornWorkerId !== validWinner && DEFAULT_WORKERS.some((w) => w.id === stubbornWorkerId)
+      ? stubbornWorkerId
+      : DEFAULT_WORKERS.find((w) => w.id !== validWinner)?.id ?? '';
   const auditLog: string[] = [
     `[LOCK] 竞态原子锁已被 ${validWinner} 抢占，拒绝后续重复提交。`,
   ];
@@ -96,7 +101,7 @@ export function simulateCascadeCancellation(
         signalNote: '获胜提交 /artifacts/winner.json',
       };
     }
-    if (w.id === stubbornWorkerId) {
+    if (w.id === effectiveStubborn) {
       auditLog.push(`[SIGTERM] 向 ${w.id} 发送协作取消信号（等待宽限期 2000ms）...`);
       auditLog.push(`[SIGKILL] ${w.id} 宽限期超时未退出，控制平面强制 SIGKILL 回收工作树 ${w.branch}！`);
       return {

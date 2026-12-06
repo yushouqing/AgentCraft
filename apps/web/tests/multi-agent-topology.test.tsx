@@ -27,6 +27,12 @@ describe('multi-agent-topology engine', () => {
     expect(graceful?.state).toBe('cancelled_sigterm');
     expect(res.auditLog.some((e) => e.includes('SIGTERM'))).toBe(true);
     expect(res.auditLog.some((e) => e.includes('SIGKILL'))).toBe(true);
+
+    // Even if winnerId equals default stubbornWorkerId, escalation falls back cleanly without breaking
+    const sameWinner = simulateCascadeCancellation('worker-fraud', 'worker-fraud');
+    expect(sameWinner.winnerId).toBe('worker-fraud');
+    expect(sameWinner.orphanCount).toBe(0);
+    expect(sameWinner.auditLog.some((e) => e.includes('SIGKILL'))).toBe(true);
   });
 });
 

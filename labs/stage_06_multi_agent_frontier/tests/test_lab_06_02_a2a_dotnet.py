@@ -36,3 +36,5 @@ def test_dotnet9_bridge_sample_contains_a2a_card_rbac_and_idempotency():
     assert "/.well-known/agent.json" in src
     assert "X-Tenant-Id" in src
     assert "Idempotency-Key" in src
+    assert "Deduplicated = true" in src
+    assert "SupportedCapabilities" in src

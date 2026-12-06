@@ -1,3 +1,4 @@
+import pytest
 from stage_06_multi_agent_frontier.post_training_pipeline import (
     SyntheticTaskCandidate,
     compute_rlvr_reward,
@@ -38,7 +39,18 @@ def test_sft_loss_masking_and_rlvr_process_penalties():
     ]
     assert verify_sft_loss_mask(leaked_traj)[0] is False
 
+    unknown_role_traj = [
+        {"role": "developer", "loss_mask": 1},
+        {"role": "assistant", "loss_mask": 1},
+    ]
+    assert verify_sft_loss_mask(unknown_role_traj)[0] is False
+
     clean_reward = compute_rlvr_reward(True, tool_format_errors=0, overlong_ratio=0.0)
     penalized_reward = compute_rlvr_reward(True, tool_format_errors=2, overlong_ratio=0.5)
     assert clean_reward == 1.0
     assert penalized_reward < clean_reward and penalized_reward == 0.4
+
+    with pytest.raises(ValueError):
+        compute_rlvr_reward(True, tool_format_errors=0, overlong_ratio=float("nan"))
+    with pytest.raises(ValueError):
+        compute_rlvr_reward(True, tool_format_errors=0, overlong_ratio=-0.5)

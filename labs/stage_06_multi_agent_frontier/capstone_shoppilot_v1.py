@@ -21,14 +21,15 @@ def audit_shoppilot_v1_architecture(
     rubric_self_score: float = 1.0,
 ) -> dict:
     """Capstone 6 Expert Graduation Exam: 12-item automated contract check (70%) + architecture rubric (30%)."""
-    if not (0.0 <= rubric_self_score <= 1.0):
-        raise ValueError("rubric_self_score must be within [0.0, 1.0]")
+    if isinstance(rubric_self_score, bool) or not (0.0 <= rubric_self_score <= 1.0):
+        raise ValueError("rubric_self_score must be a float within [0.0, 1.0]")
 
     missing_or_failed = [k for k in REQUIRED_EXPERT_CONTROLS if automated_contracts.get(k) is not True]
     passed_count = len(REQUIRED_EXPERT_CONTROLS) - len(missing_or_failed)
     contract_ratio = passed_count / len(REQUIRED_EXPERT_CONTROLS)
-    weighted_score = round((contract_ratio * 0.7 + rubric_self_score * 0.3) * 100, 1)
-    graduated = len(missing_or_failed) == 0 and weighted_score >= 90.0
+    raw_score = (contract_ratio * 0.7 + rubric_self_score * 0.3) * 100
+    weighted_score = round(raw_score, 1)
+    graduated = len(missing_or_failed) == 0 and raw_score >= 90.0
 
     return {
         "passedContracts": passed_count,

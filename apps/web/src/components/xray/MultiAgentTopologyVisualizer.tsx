@@ -60,12 +60,13 @@ export function MultiAgentTopologyVisualizer() {
       </div>
 
       {tab === 'os_model' && (
-        <div className="space-y-4">
+        <div role="tabpanel" className="space-y-4">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {TOPOLOGY_MODES.map((m) => (
               <button
                 key={m.id}
                 type="button"
+                aria-pressed={modeId === m.id}
                 onClick={() => setModeId(m.id)}
                 className={`rounded-lg border p-2.5 text-left transition ${
                   modeId === m.id
@@ -121,7 +122,7 @@ export function MultiAgentTopologyVisualizer() {
       )}
 
       {tab === 'cascade' && (
-        <div className="space-y-4">
+        <div role="tabpanel" className="space-y-4">
           <p className="leading-relaxed text-slate-300">
             模拟 4 路并行 Worker 在独立 <code className="text-sky-300">Git Worktree</code> 中同时执行核查。一旦某路率先拿到原子竞态锁，控制平面立即广播{' '}
             <code className="text-amber-300">SIGTERM</code>，对超时未退出的顽固子进程升级{' '}
@@ -133,7 +134,10 @@ export function MultiAgentTopologyVisualizer() {
               <span>指定首胜 Worker：</span>
               <select
                 value={winnerId}
-                onChange={(e) => setWinnerId(e.target.value)}
+                onChange={(e) => {
+                  setWinnerId(e.target.value);
+                  setRaceResult(null);
+                }}
                 className="rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-[11px] text-slate-100"
               >
                 <option value="worker-policy">worker-policy</option>
@@ -185,8 +189,8 @@ export function MultiAgentTopologyVisualizer() {
                   <ShieldAlert className="h-3.5 w-3.5" />
                   控制平面 WAL 信号轨迹
                 </div>
-                {raceResult.auditLog.map((line) => (
-                  <div key={line}>{line}</div>
+                {raceResult.auditLog.map((line, idx) => (
+                  <div key={`${idx}-${line}`}>{line}</div>
                 ))}
               </div>
             </div>

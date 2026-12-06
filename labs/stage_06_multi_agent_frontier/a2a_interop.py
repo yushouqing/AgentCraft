@@ -37,6 +37,12 @@ class A2ATask:
     max_hops: int = 3
     history: list[str] = field(default_factory=list)
 
+    def __post_init__(self) -> None:
+        if self.state not in _VALID_TRANSITIONS:
+            raise ValueError(f"Invalid initial A2A state: {self.state!r}")
+        if self.max_hops < 0 or self.handoff_hops < 0:
+            raise ValueError("max_hops and handoff_hops must be >= 0")
+
     def transition(self, next_state: A2ATaskState, note: str = "") -> A2ATaskState:
         if next_state not in _VALID_TRANSITIONS[self.state]:
             raise ValueError(f"Illegal A2A transition: {self.state} -> {next_state}")
@@ -45,6 +51,8 @@ class A2ATask:
         return self.state
 
     def handoff(self, target_agent: str) -> int:
+        if not target_agent or not target_agent.strip():
+            raise ValueError("target_agent must be non-empty")
         if self.state != "working":
             raise ValueError("Handoff is only permitted while task is in 'working' state")
         if self.handoff_hops >= self.max_hops:

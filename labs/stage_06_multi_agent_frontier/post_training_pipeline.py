@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 
-_PHONE_RE = re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)")
+_PHONE_RE = re.compile(r"(?<!\d)1[3-9]\d(?:[\s-]?\d{4}){2}(?!\d)")
+_ALLOWED_ROLES = frozenset({"system", "user", "tool", "assistant"})
 
 
 def extract_sanitized_blueprint(raw_log: str, domain: str = "ecommerce_refund") -> dict:
@@ -25,20 +27,22 @@ def filter_fail_to_pass(candidates: list[SyntheticTaskCandidate]) -> list[Synthe
 
 
 def verify_sft_loss_mask(segments: list[dict]) -> tuple[bool, str]:
-    """Verify assistant-only loss masking: system/user/tool observations MUST have loss_mask == 0."""
+    """Verify strict assistant-only loss masking: unknown roles rejected; system/user/tool MUST have int mask == 0."""
     if not segments:
         return False, "Empty trajectory."
     has_assistant_loss = False
     for idx, seg in enumerate(segments):
         role = seg.get("role")
         mask = seg.get("loss_mask")
-        if role in ("system", "user", "tool") and mask != 0:
-            return False, f"Loss mask leak on non-assistant role '{role}' at segment {idx}."
-        if role == "assistant":
-            if mask not in (0, 1):
-                return False, f"Invalid mask value {mask!r} at segment {idx}."
-            if mask == 1:
-                has_assistant_loss = True
+        if role not in _ALLOWED_ROLES:
+            return False, f"Unknown or disallowed role {role!r} at segment {idx}."
+        if type(mask) is not int or mask not in (0, 1):
+            return False, f"Invalid mask value {mask!r} at segment {idx}."
+        if role != "assistant":
+            if mask != 0:
+                return False, f"Loss mask leak on non-assistant role '{role}' at segment {idx}."
+        elif mask == 1:
+            has_assistant_loss = True
     if not has_assistant_loss:
         return False, "No trainable assistant tokens found."
     return True, "Valid assistant-only SFT loss mask."
@@ -50,9 +54,13 @@ def compute_rlvr_reward(
     overlong_ratio: float = 0.0,
 ) -> float:
     """Verifiable outcome reward (RLVR) shaped by deterministic process-constraint penalties."""
-    if tool_format_errors < 0:
-        raise ValueError("tool_format_errors must be >= 0")
+    if type(tool_format_errors) is not int or tool_format_errors < 0:
+        raise ValueError("tool_format_errors must be a non-negative integer")
+    if isinstance(overlong_ratio, bool) or not isinstance(overlong_ratio, (int, float)):
+        raise ValueError("overlong_ratio must be a finite non-negative number")
+    if not math.isfinite(overlong_ratio) or overlong_ratio < 0.0:
+        raise ValueError("overlong_ratio must be finite and >= 0.0")
     base = 1.0 if verified_pass else 0.0
     format_penalty = 0.25 * tool_format_errors
-    length_penalty = 0.2 * max(0.0, overlong_ratio)
+    length_penalty = 0.2 * float(overlong_ratio)
     return round(max(-1.0, base - format_penalty - length_penalty), 4)

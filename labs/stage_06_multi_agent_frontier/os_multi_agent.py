@@ -1,28 +1,45 @@
 from __future__ import annotations
 
 import posixpath
+import re
 from dataclasses import dataclass, field
 from typing import Any
+
+_WIN_DRIVE_RE = re.compile(r"^[A-Za-z]:")
+_CANONICAL_ZONE_PREFIXES = ("/readonly/", "/scratch/", "/artifacts/")
+_COT_BLOCKED_KEYS = frozenset({"reasoning_content", "prior_cot", "thinking", "internal_scratchpad"})
 
 
 class VfsFourZoneStore:
     """OS-isomorphic 4-zone VFS (/readonly, /scratch/<worker>, /ipc, /artifacts WORM)."""
 
     def __init__(self, readonly_files: dict[str, str] | None = None) -> None:
-        self._readonly: dict[str, str] = dict(readonly_files or {})
+        self._readonly: dict[str, str] = {
+            self._clean_rel(k): v for k, v in (readonly_files or {}).items()
+        }
         self._scratch: dict[str, dict[str, str]] = {}
         self._ipc: list[dict[str, Any]] = []
         self._artifacts: dict[str, str] = {}
 
     @staticmethod
     def _clean_rel(path: str) -> str:
+        if "\x00" in path:
+            raise PermissionError("Null byte in VFS path blocked.")
         raw = path.strip().replace("\\", "/")
-        if not raw or raw.startswith("/") or ".." in raw.split("/"):
+        if not raw or raw.startswith("/") or _WIN_DRIVE_RE.match(raw) or ":" in raw or ".." in raw.split("/"):
             raise PermissionError(f"Unsafe VFS path blocked: {path!r}")
         norm = posixpath.normpath(raw)
-        if norm in (".", "..") or norm.startswith("../"):
+        if norm in (".", "..") or norm.startswith("../") or norm.startswith("/"):
             raise PermissionError(f"Normalized VFS traversal blocked: {path!r}")
         return norm
+
+    @classmethod
+    def _clean_vfs_ref(cls, ref: str) -> str:
+        raw = ref.strip().replace("\\", "/")
+        for prefix in _CANONICAL_ZONE_PREFIXES:
+            if raw.startswith(prefix):
+                return prefix + cls._clean_rel(raw[len(prefix) :])
+        return cls._clean_rel(raw)
 
     def read_readonly(self, rel_path: str) -> str:
         key = self._clean_rel(rel_path)
@@ -43,18 +60,21 @@ class VfsFourZoneStore:
                 f"Cross-process scratch access denied: '{requester_worker_id}' cannot read '{owner_worker_id}'"
             )
         key = self._clean_rel(rel_path)
-        return self._scratch.get(owner_worker_id, {})[key]
+        bucket = self._scratch.get(owner_worker_id, {})
+        if key not in bucket:
+            raise FileNotFoundError(key)
+        return bucket[key]
 
     def append_ipc(self, sender: str, recipient: str, vfs_ref: str, correlation_id: str) -> dict[str, Any]:
         envelope = {
             "seq": len(self._ipc) + 1,
             "sender": sender,
             "recipient": recipient,
-            "vfs_ref": self._clean_rel(vfs_ref),
+            "vfs_ref": self._clean_vfs_ref(vfs_ref),
             "correlation_id": correlation_id,
         }
         self._ipc.append(envelope)
-        return envelope
+        return dict(envelope)
 
     def write_artifact_worm(self, rel_path: str, content: str) -> str:
         key = self._clean_rel(rel_path)
@@ -64,10 +84,19 @@ class VfsFourZoneStore:
         return f"/artifacts/{key}"
 
 
-def strip_chain_of_thought_for_independent_review(payload: dict[str, Any]) -> dict[str, Any]:
-    """Strip prior reasoning/CoT fields so an independent Reviewer evaluates only artifacts & evidence."""
-    blocked = {"reasoning_content", "prior_cot", "thinking", "internal_scratchpad"}
-    return {k: v for k, v in payload.items() if k not in blocked}
+def strip_chain_of_thought_for_independent_review(payload: Any) -> Any:
+    """Recursively strip prior reasoning/CoT fields so an independent Reviewer evaluates only artifacts & evidence."""
+    if isinstance(payload, dict):
+        return {
+            k: strip_chain_of_thought_for_independent_review(v)
+            for k, v in payload.items()
+            if str(k).lower() not in _COT_BLOCKED_KEYS
+        }
+    if isinstance(payload, list):
+        return [strip_chain_of_thought_for_independent_review(item) for item in payload]
+    if isinstance(payload, tuple):
+        return tuple(strip_chain_of_thought_for_independent_review(item) for item in payload)
+    return payload
 
 
 @dataclass
@@ -79,14 +108,21 @@ class RaceCoordinator:
     signals: list[str] = field(default_factory=list)
 
     def spawn(self, worker_ids: list[str]) -> None:
+        if self.winner is not None:
+            raise RuntimeError(f"Cannot spawn workers after winner '{self.winner}' has locked the race.")
         for wid in worker_ids:
+            if not wid or not wid.strip():
+                raise ValueError("Worker ID must be non-empty")
             self.workers[wid] = "running"
 
     def claim_win_and_cascade_cancel(self, winner_id: str, unresponsive_ids: set[str] | None = None) -> dict[str, Any]:
         if winner_id not in self.workers:
             raise ValueError(f"Unknown worker: {winner_id}")
         if self.winner is not None:
-            return {"accepted": False, "winner": self.winner, "orphans": 0}
+            actual_orphans = sum(1 for st in self.workers.values() if st == "running")
+            return {"accepted": False, "winner": self.winner, "orphans": actual_orphans}
+        if self.workers[winner_id] != "running":
+            raise RuntimeError(f"Worker '{winner_id}' is not running (state={self.workers[winner_id]}).")
 
         unresponsive = unresponsive_ids or set()
         self.winner = winner_id
