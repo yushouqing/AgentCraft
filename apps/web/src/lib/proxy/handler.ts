@@ -104,7 +104,11 @@ export async function handleProxyRequest(
 
   let parsedBody: Record<string, unknown>;
   try {
-    parsedBody = JSON.parse(bodyRead.text) as Record<string, unknown>;
+    const raw: unknown = JSON.parse(bodyRead.text);
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return Response.json({ error: 'Request body must be a JSON object.' }, { status: 400 });
+    }
+    parsedBody = raw as Record<string, unknown>;
   } catch {
     return Response.json({ error: 'Invalid JSON request body.' }, { status: 400 });
   }
@@ -131,7 +135,7 @@ export async function handleProxyRequest(
     });
 
     if (!upstream.ok) {
-      const errText = redactSensitive((await upstream.text()).slice(0, 600));
+      const errText = redactSensitive((await upstream.text()).slice(0, 600), apiKey);
       return Response.json({ error: errText || 'Upstream LLM error.' }, { status: upstream.status });
     }
 
@@ -162,7 +166,7 @@ export async function handleProxyRequest(
       },
     });
   } catch (err) {
-    const msg = redactSensitive(err instanceof Error ? err.message : 'Upstream request failed');
+    const msg = redactSensitive(err instanceof Error ? err.message : 'Upstream request failed', apiKey);
     return Response.json({ error: msg }, { status: 502 });
   }
 }

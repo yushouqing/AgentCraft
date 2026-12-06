@@ -98,4 +98,24 @@ describe('PyodideWorkerRunner', () => {
     expect(events2.at(-1)?.payload.ok).toBe(true);
     expect((posted[1].msg as { request: { pyodideBackend: string } }).request.pyodideBackend).toBe('simulator');
   });
+
+  it('aborts an overlapping prior run cleanly without leaving dangling handlers', async () => {
+    const { factory, terminated } = createHangingThenHealthyWorkerFactory();
+    const runner = new PyodideWorkerRunner(factory);
+    const events1: AgentTraceEvent[] = [];
+    const events2: AgentTraceEvent[] = [];
+
+    const p1 = runner.run(
+      { labId: 'lab-00-03', files: { 'main.py': 'while True: pass' }, entryPoint: 'main.py', mode: 'pyodide', timeoutMs: 5000 },
+      (e) => events1.push(e)
+    );
+    const p2 = runner.run(
+      { labId: 'lab-00-03', files: { 'main.py': 'print("recovered")' }, entryPoint: 'main.py', mode: 'pyodide', timeoutMs: 5000 },
+      (e) => events2.push(e)
+    );
+
+    await Promise.all([p1, p2]);
+    expect(terminated).toEqual([1]);
+    expect(events2.at(-1)?.payload.ok).toBe(true);
+  });
 });

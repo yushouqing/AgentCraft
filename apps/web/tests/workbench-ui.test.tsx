@@ -91,6 +91,42 @@ describe('Workbench components', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /零Key模拟/ }));
     await waitFor(() => expect(screen.getByText('react_loop_passes')).toBeInTheDocument());
-    expect(onPass).toHaveBeenCalledTimes(1);
+    expect(onPass).toHaveBeenCalledWith(
+      expect.objectContaining({ passed: 1, total: 1, mode: 'simulator', code: "print('hi')" })
+    );
+
+    const editor = screen.getByLabelText('Python 代码编辑器');
+    fireEvent.change(editor, { target: { value: "print('edited by learner')" } });
+    fireEvent.click(screen.getByRole('button', { name: /零Key模拟/ }));
+    await waitFor(() =>
+      expect(onPass).toHaveBeenLastCalledWith(
+        expect.objectContaining({ code: "print('edited by learner')" })
+      )
+    );
+  });
+
+  it('does not invoke onPass mastery callback on read-only replay runs', async () => {
+    const fakeReplay: LabExecutionRunner = {
+      mode: 'replay',
+      isAvailable: async () => true,
+      abort: async () => {},
+      run: async (_req, onEvent) => {
+        onEvent({ eventId: '1', timestampMs: 1, kind: 'assertion_result', payload: { name: 'a', passed: true, message: 'OK' } });
+        onEvent({ eventId: '2', timestampMs: 2, kind: 'run_complete', payload: { ok: true } });
+      },
+    };
+    const onPass = vi.fn();
+    render(
+      <LabPanel
+        labId="lab-00-03"
+        starterCode="print('hi')"
+        pyodideRunner={{ ...fakeReplay, mode: 'pyodide' }}
+        replayRunner={fakeReplay}
+        onPass={onPass}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /只读回放/ }));
+    await waitFor(() => expect(screen.getByText('PASS')).toBeInTheDocument());
+    expect(onPass).not.toHaveBeenCalled();
   });
 });

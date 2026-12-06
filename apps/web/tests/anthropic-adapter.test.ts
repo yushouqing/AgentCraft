@@ -78,4 +78,50 @@ describe('anthropic-adapter', () => {
     expect((choice.message.tool_calls as Array<{ function: { name: string } }>)[0].function.name).toBe('get_order');
     expect((converted.usage as { prompt_tokens_details: { cached_tokens: number } }).prompt_tokens_details.cached_tokens).toBe(60);
   });
+
+  it('merges consecutive OpenAI tool messages into one Anthropic user turn for parallel tool calls', () => {
+    const out = toAnthropicRequest({
+      model: 'claude-sonnet-4-5',
+      messages: [
+        { role: 'user', content: 'Check two orders' },
+        {
+          role: 'assistant',
+          content: null,
+          tool_calls: [
+            { id: 'c1', type: 'function', function: { name: 'get_order', arguments: '{"id":"1"}' } },
+            { id: 'c2', type: 'function', function: { name: 'get_order', arguments: '{"id":"2"}' } },
+          ],
+        },
+        { role: 'tool', tool_call_id: 'c1', content: '{"status":"Shipped"}' },
+        { role: 'tool', tool_call_id: 'c2', content: '{"status":"Pending"}' },
+      ],
+    });
+    const msgs = out.messages as Array<{ role: string; content: unknown }>;
+    expect(msgs).toHaveLength(3);
+    expect(msgs[2].role).toBe('user');
+    expect(Array.isArray(msgs[2].content)).toBe(true);
+    expect((msgs[2].content as Array<{ tool_use_id: string }>).map((b) => b.tool_use_id)).toEqual(['c1', 'c2']);
+  });
+
+  it('parses CRLF-delimited SSE frames, maps interleaved tool block indices, and preserves stop_reason', async () => {
+    const crlfSse = [
+      'event: message_start\r\ndata: {"type":"message_start","message":{"id":"msg_2","model":"claude","usage":{"input_tokens":10}}}\r\n\r\n',
+      'event: content_block_start\r\ndata: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"t1","name":"tool_a"}}\r\n\r\n',
+      'event: content_block_start\r\ndata: {"type":"content_block_start","index":2,"content_block":{"type":"tool_use","id":"t2","name":"tool_b"}}\r\n\r\n',
+      'event: content_block_delta\r\ndata: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\\"a\\":1}"}}\r\n\r\n',
+      'event: message_delta\r\ndata: {"type":"message_delta","delta":{"stop_reason":"max_tokens"},"usage":{"output_tokens":5}}\r\n\r\n',
+      'event: message_stop\r\ndata: {"type":"message_stop"}\r\n\r\n',
+    ].join('');
+
+    const stream = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(new TextEncoder().encode(crlfSse));
+        c.close();
+      },
+    });
+    const text = await new Response(transformAnthropicSseToOpenAi(stream)).text();
+    expect(text).toContain('"index":0,"function":{"arguments":"{\\"a\\":1}"}');
+    expect(text).toContain('"finish_reason":"length"');
+    expect(text).toContain('data: [DONE]');
+  });
 });

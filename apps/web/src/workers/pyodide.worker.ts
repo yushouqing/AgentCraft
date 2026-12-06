@@ -56,7 +56,10 @@ if '/home/pyodide' not in sys.path:
     sys.path.insert(0, '/home/pyodide')
 `);
     return pyodide;
-  })();
+  })().catch((err) => {
+    pyodidePromise = null;
+    throw err;
+  });
 
   return pyodidePromise;
 }
@@ -96,6 +99,7 @@ self.onmessage = async (ev: MessageEvent<WorkerRunMessage>) => {
 
     pyodide.globals.set('__scenario_json__', JSON.stringify(scenario));
     pyodide.globals.set('__backend_mode__', backend);
+    pyodide.globals.set('__default_model__', req.llmConfig?.model || 'sim-default');
     pyodide.globals.set('__entry_file__', `/home/pyodide/workspace/${req.entryPoint}`);
 
     // Synchronous XHR transport inside Worker only when running live BYOK mode
@@ -138,6 +142,7 @@ client = AgentLabClient(
     scenario=scenario,
     transport=_live_transport if __backend_mode__ == "live" else None,
     emitter=emitter,
+    default_model=__default_model__,
 )
 
 stdout_buf = io.StringIO()

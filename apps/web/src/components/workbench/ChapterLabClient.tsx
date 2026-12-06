@@ -12,20 +12,20 @@ export function ChapterLabClient({
   labId: string;
   starterCode: string;
 }) {
-  const handlePass = async (summary: { passed: number; total: number; mode: string }) => {
+  const handlePass = async (summary: {
+    passed: number;
+    total: number;
+    mode: 'simulator' | 'live';
+    code: string;
+  }) => {
     const db = getAgentCraftDb();
     const now = new Date().toISOString();
     await db.labSubmissions.put({
       labId,
-      codeFiles: { 'main.py': starterCode },
+      codeFiles: { 'main.py': summary.code },
       passedAssertions: summary.passed,
       totalAssertions: summary.total,
-      verifiedVia:
-        summary.mode === 'live'
-          ? 'pyodide_live'
-          : summary.mode === 'replay'
-            ? 'replay'
-            : 'pyodide_sim',
+      verifiedVia: summary.mode === 'live' ? 'pyodide_live' : 'pyodide_sim',
       updatedAt: now,
     });
     await db.chapterProgress.put({

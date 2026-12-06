@@ -90,9 +90,16 @@ export function resolveUpstreamTarget(
   return { ok: false, status: 403, reason: `Unsupported provider "${provider}".` };
 }
 
-export function redactSensitive(text: string): string {
-  return text
+export function redactSensitive(text: string, exactSecret?: string): string {
+  let out = text
     .replace(/(Bearer\s+)[A-Za-z0-9._\-]+/gi, '$1[REDACTED]')
     .replace(/\b(sk-[A-Za-z0-9._\-]{6,})\b/g, '[REDACTED]')
+    .replace(/\b(AIza[A-Za-z0-9_\-]{10,})\b/g, '[REDACTED]')
     .replace(/(x-api-key\s*[:=]\s*)[A-Za-z0-9._\-]+/gi, '$1[REDACTED]');
+
+  const trimmed = exactSecret?.trim();
+  if (trimmed && trimmed.length >= 4) {
+    out = out.split(trimmed).join('[REDACTED]');
+  }
+  return out;
 }

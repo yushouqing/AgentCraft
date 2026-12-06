@@ -14,7 +14,7 @@ interface LabPanelProps {
   starterCode: string;
   pyodideRunner?: LabExecutionRunner;
   replayRunner?: LabExecutionRunner;
-  onPass?: (summary: { passed: number; total: number; mode: string }) => void;
+  onPass?: (summary: { passed: number; total: number; mode: 'simulator' | 'live'; code: string }) => void;
 }
 
 export function LabPanel({
@@ -76,8 +76,8 @@ export function LabPanel({
     const passed = assertionEvents.filter((e) => Boolean(e.payload.passed)).length;
     const total = assertionEvents.length;
     const ok = Boolean(collected.at(-1)?.payload.ok);
-    if (ok && total > 0 && passed === total) {
-      onPass?.({ passed, total, mode: kind });
+    if (kind !== 'replay' && ok && total > 0 && passed === total) {
+      onPass?.({ passed, total, mode: kind, code });
     }
   };
 

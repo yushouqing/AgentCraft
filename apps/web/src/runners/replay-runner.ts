@@ -14,7 +14,7 @@ export class ReplayRunner implements LabExecutionRunner {
   readonly mode = 'replay' as const;
   private readonly fixtureLoader: FixtureLoader;
   private readonly stepDelayMs: number;
-  private readonly abortedRuns = new Set<string>();
+  private readonly activeTokens = new Map<string, { aborted: boolean }>();
 
   constructor(fixtureLoader: FixtureLoader = defaultFixtureLoader, stepDelayMs = 120) {
     this.fixtureLoader = fixtureLoader;
@@ -26,24 +26,31 @@ export class ReplayRunner implements LabExecutionRunner {
   }
 
   async abort(runId: string): Promise<void> {
-    this.abortedRuns.add(runId);
+    const token = this.activeTokens.get(runId);
+    if (token) {
+      token.aborted = true;
+      this.activeTokens.delete(runId);
+    }
   }
 
   async run(req: LabRunRequest, onEvent: (e: AgentTraceEvent) => void): Promise<void> {
-    this.abortedRuns.delete(req.labId);
+    const prev = this.activeTokens.get(req.labId);
+    if (prev) prev.aborted = true;
+
+    const token = { aborted: false };
+    this.activeTokens.set(req.labId, token);
 
     try {
       const events = await this.fixtureLoader(req.labId);
       for (const ev of events) {
-        if (this.abortedRuns.has(req.labId)) {
-          return;
-        }
+        if (token.aborted) return;
         onEvent(ev);
         if (this.stepDelayMs > 0 && ev.kind !== 'run_complete') {
           await new Promise((resolve) => setTimeout(resolve, this.stepDelayMs));
         }
       }
     } catch (err) {
+      if (token.aborted) return;
       onEvent({
         eventId: `replay-err-${Date.now()}`,
         timestampMs: Date.now(),
@@ -54,7 +61,9 @@ export class ReplayRunner implements LabExecutionRunner {
         },
       });
     } finally {
-      this.abortedRuns.delete(req.labId);
+      if (this.activeTokens.get(req.labId) === token) {
+        this.activeTokens.delete(req.labId);
+      }
     }
   }
 }

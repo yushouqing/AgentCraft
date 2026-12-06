@@ -68,10 +68,13 @@ describe('resolveUpstreamTarget', () => {
     });
   });
 
-  it('pins 2MB payload limit and redacts API keys from error messages', () => {
+  it('pins 2MB payload limit and redacts OpenAI, Anthropic, and Gemini API keys from error messages', () => {
     expect(MAX_PROXY_PAYLOAD_BYTES).toBe(2 * 1024 * 1024);
-    const sanitized = redactSensitive('Upstream failed with Bearer sk-proj-secret123456 and x-api-key=ant-xyz999');
+    const sanitized = redactSensitive(
+      'Failed Bearer sk-proj-secret123456 x-api-key=ant-xyz999 key=AIzaSyDummyGeminiKey1234567890'
+    );
     expect(sanitized).not.toContain('sk-proj-secret123456');
     expect(sanitized).not.toContain('ant-xyz999');
+    expect(sanitized).not.toContain('AIzaSyDummyGeminiKey1234567890');
   });
 });

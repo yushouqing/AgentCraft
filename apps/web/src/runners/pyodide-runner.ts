@@ -22,7 +22,7 @@ export class PyodideWorkerRunner implements LabExecutionRunner {
   private readonly workerFactory: WorkerFactory;
   private worker: WorkerLike | null = null;
   private activeTimer: ReturnType<typeof setTimeout> | null = null;
-  private activeRejectOrResolve: (() => void) | null = null;
+  private activeFinish: (() => void) | null = null;
 
   constructor(workerFactory: WorkerFactory = defaultWorkerFactory) {
     this.workerFactory = workerFactory;
@@ -47,14 +47,18 @@ export class PyodideWorkerRunner implements LabExecutionRunner {
 
   async abort(_runId: string): Promise<void> {
     this.killWorker();
-    if (this.activeRejectOrResolve) {
-      const done = this.activeRejectOrResolve;
-      this.activeRejectOrResolve = null;
+    if (this.activeFinish) {
+      const done = this.activeFinish;
+      this.activeFinish = null;
       done();
     }
   }
 
   async run(req: LabRunRequest, onEvent: (e: AgentTraceEvent) => void): Promise<void> {
+    if (this.activeFinish) {
+      await this.abort(req.labId);
+    }
+
     const normalizedReq: LabRunRequest = {
       ...req,
       pyodideBackend: req.pyodideBackend ?? 'simulator',
@@ -75,11 +79,17 @@ export class PyodideWorkerRunner implements LabExecutionRunner {
           clearTimeout(this.activeTimer);
           this.activeTimer = null;
         }
-        this.activeRejectOrResolve = null;
+        if (this.worker === worker) {
+          worker.onmessage = null;
+          worker.onerror = null;
+        }
+        if (this.activeFinish === finish) {
+          this.activeFinish = null;
+        }
         resolve();
       };
 
-      this.activeRejectOrResolve = finish;
+      this.activeFinish = finish;
 
       this.activeTimer = setTimeout(() => {
         this.killWorker();
