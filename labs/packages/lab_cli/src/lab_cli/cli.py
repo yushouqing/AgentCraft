@@ -30,6 +30,26 @@ LAB_REGISTRY: dict[str, dict[str, str]] = {
         "title": "Stage 3 · 事件驱动异步 Agent（三策略路由与占位符恢复）",
         "path": "stage_03_tools_mcp_async/tests/test_lab_03_04_async_events.py",
     },
+    "lab-04-01": {
+        "title": "Stage 4 · 极简七工具 Coding Agent 文件系统内核",
+        "path": "stage_04_coding_harness/tests/test_lab_04_01_kernel.py",
+    },
+    "lab-04-03": {
+        "title": "Stage 4 · Shell AST 语义安全解析器与默认断网出口白名单",
+        "path": "stage_04_coding_harness/tests/test_lab_04_03_shell_ast.py",
+    },
+    "lab-04-04": {
+        "title": "Stage 4 · 服务端真值校验、SQL Artifact 与 A2UI 安全声明式卡片",
+        "path": "stage_04_coding_harness/tests/test_lab_04_04_meta_code.py",
+    },
+    "lab-05-03": {
+        "title": "Stage 5 · OpenTelemetry GenAI 追踪与消融/替换双决策评测矩阵",
+        "path": "stage_05_eval_evolution/tests/test_lab_05_03_otel_eval.py",
+    },
+    "lab-05-04": {
+        "title": "Stage 5 · 不可自改可信根（TCB）与受控双循环离线进化门控",
+        "path": "stage_05_eval_evolution/tests/test_lab_05_04_evolution.py",
+    },
 }
 
 PytestRunnerFn = Callable[[Path], tuple[bool, list[str]]]
