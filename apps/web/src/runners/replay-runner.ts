@@ -1,0 +1,60 @@
+import type { AgentTraceEvent, LabExecutionRunner, LabRunRequest } from '@/lib/types/runner';
+
+export type FixtureLoader = (labId: string) => Promise<AgentTraceEvent[]>;
+
+async function defaultFixtureLoader(labId: string): Promise<AgentTraceEvent[]> {
+  const res = await fetch(`/fixtures/${encodeURIComponent(labId)}-replay.json`);
+  if (!res.ok) {
+    throw new Error(`Failed to load replay fixture for ${labId} (HTTP ${res.status}).`);
+  }
+  return (await res.json()) as AgentTraceEvent[];
+}
+
+export class ReplayRunner implements LabExecutionRunner {
+  readonly mode = 'replay' as const;
+  private readonly fixtureLoader: FixtureLoader;
+  private readonly stepDelayMs: number;
+  private readonly abortedRuns = new Set<string>();
+
+  constructor(fixtureLoader: FixtureLoader = defaultFixtureLoader, stepDelayMs = 120) {
+    this.fixtureLoader = fixtureLoader;
+    this.stepDelayMs = stepDelayMs;
+  }
+
+  async isAvailable(): Promise<boolean> {
+    return true;
+  }
+
+  async abort(runId: string): Promise<void> {
+    this.abortedRuns.add(runId);
+  }
+
+  async run(req: LabRunRequest, onEvent: (e: AgentTraceEvent) => void): Promise<void> {
+    this.abortedRuns.delete(req.labId);
+
+    try {
+      const events = await this.fixtureLoader(req.labId);
+      for (const ev of events) {
+        if (this.abortedRuns.has(req.labId)) {
+          return;
+        }
+        onEvent(ev);
+        if (this.stepDelayMs > 0 && ev.kind !== 'run_complete') {
+          await new Promise((resolve) => setTimeout(resolve, this.stepDelayMs));
+        }
+      }
+    } catch (err) {
+      onEvent({
+        eventId: `replay-err-${Date.now()}`,
+        timestampMs: Date.now(),
+        kind: 'run_complete',
+        payload: {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Replay fixture playback failed',
+        },
+      });
+    } finally {
+      this.abortedRuns.delete(req.labId);
+    }
+  }
+}
