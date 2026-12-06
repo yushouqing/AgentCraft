@@ -1,0 +1,98 @@
+---
+id: ch-02-01
+stageSlug: stage-02
+masteryLevel: L2
+stage: 2
+order: 1
+title: 用户记忆三层次与四代存储演进（到 Advanced JSON Cards）
+subtitle: 'ShopPilot v0.3a：解决跨会话“张冠李戴”，从纯文本笔记进化到带实体关系消歧的结构化记忆卡片'
+estimatedMinutes: 30
+maturity: production
+shopPilotVersion: v0.3a
+runtimeBadges:
+  - T2 网页 Python（零 Key 可编程模拟）
+prerequisites:
+  - ch-01-05
+csharpAnalogies:
+  - agentConcept: Advanced JSON Cards（entity / person / relationship / backstory）
+    csharpEquivalent: 规范化的领域实体聚合根（Aggregate Root），而非一坨无结构文本日志
+    explanation: 就像你不会把客户的订单、旧地址和作废合同混写成一条 string 备注，结构化记忆卡片通过实体与生效状态字段彻底消除跨周对话歧义。
+caseIds:
+  - case-02-01
+  - case-02-02
+labIds:
+  - lab-02-01
+labKind: pyodide
+starterCode: |
+  import json
+  from agent_lab_sdk import AgentLabClient, LabAssertions, TraceEmitter
+
+  # ShopPilot v0.3a：Advanced JSON Cards 解决多设备/新旧合同跨会话消歧
+  ADVANCED_CARDS = [
+      {
+          "entity": "MacBook Pro 16",
+          "serial": "MBP-2025-A",
+          "person": "陈晨",
+          "status": "已退货作废",
+          "backstory": "2026-01 购买后因屏幕亮点在 7 天内退货。",
+      },
+      {
+          "entity": "MacBook Pro 14",
+          "serial": "MBP-2026-B",
+          "person": "陈晨",
+          "status": "在保生效中",
+          "warranty_until": "2029-03-15",
+          "backstory": "2026-03 重新下单并加购 3 年延保服务。",
+      },
+  ]
+
+  def pick_active_cards(cards: list[dict], person: str) -> list[dict]:
+      return [c for c in cards if c.get("person") == person and c.get("status") == "在保生效中"]
+
+  def run_lab(client: AgentLabClient, assertions: LabAssertions, emitter: TraceEmitter):
+      active = pick_active_cards(ADVANCED_CARDS, "陈晨")
+      emitter.emit("state_snapshot", {
+          "label": "实体消歧过滤结果",
+          "state": {"total_cards": len(ADVANCED_CARDS), "active_serial": active[0]["serial"] if active else None},
+      })
+
+      messages = [
+          {
+              "role": "system",
+              "content": f"你是 ShopPilot 专属客服。当前生效记忆卡片：\n{json.dumps(active, ensure_ascii=False)}",
+          },
+          {"role": "user", "content": "帮我查一下我现在手头这台电脑的保修截止日期。"},
+      ]
+      res = client.chat_completions(messages=messages)
+      answer = (res.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+      print("ShopPilot 回复:", answer)
+
+      assertions.check("disambiguated_active_device", len(active) == 1 and active[0]["serial"] == "MBP-2026-B", "必须精准筛出在保生效设备 MBP-2026-B 并排除作废退货件")
+      assertions.check("grounded_warranty_date", "2029-03-15" in answer, "回复必须引用当前在保设备的真实截止日期 2029-03-15")
+extensionTiers:
+  l1Ids:
+    - ext-02-l1
+  l2Ids:
+    - ext-02-l2
+  l3Ids:
+    - ext-02-l3
+quizId: quiz-02-01
+references:
+  - title: LoCoMo — Evaluating Very Long-Term Conversational Memory
+    source: Snap Research, ACL 2024
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. 衡量用户记忆的三重台阶
+
+真正专业的长期记忆系统按能力分为三层：
+1. **基础回忆**：记住单条明确事实（如“客户偏好顺丰发货”）；
+2. **多会话消歧**：跨时间、跨实体分辨状态演进（如客户退掉了旧设备、买了一台新设备，绝不张冠李戴）；
+3. **主动服务**：跨数月历史发现隐性冲突并主动提醒（如发现延保/证件即将到期早于新下单行程）。
+
+## 2. 记忆存储格式的四代演进
+
+`Simple Notes（碎片难联） → Enhanced Notes（冗余难更） → JSON Cards（结构刚性） → Advanced JSON Cards（引入 person / status / relationship / backstory 彻底消歧）`
+
+## 3. 动手实践（Lab 2.1）
+点击 **「零Key模拟」**，观察 `Advanced JSON Cards` 如何把已退货的旧电脑与在保新电脑精准剥离！

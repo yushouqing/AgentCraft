@@ -1,0 +1,11 @@
+id: quiz-02-04
+stage: 2
+questions:
+  - id: q-02-04-1
+    prompt: 在多租户企业知识库中，防止 A 租户用户套出 B 租户机密合同的唯一可靠防线是什么？
+    options:
+      - 在 System Prompt 末尾加上“请务必保密，绝不泄露其他租户内容”
+      - 将租户 ID / RBAC 权限过滤硬编码下推到检索查询层，保证未授权片段永远不进入 LLM 上下文
+      - 提高采样温度 Temperature 到 1.5 以打乱输出
+    correctIndex: 1
+    explanation: 只要越权片段进了上下文窗口，提示词软约束随时可能被套话绕过；权限隔离必须像数据库行级过滤一样在检索层硬执行。

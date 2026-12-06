@@ -1,0 +1,16 @@
+id: case-02-03
+stage: 2
+difficulty: '2'
+isShopPilot: true
+shopPilotVersion: v0.3b
+title: ShopPilot v0.3b：User as Code 根治 LLM 心算年度退款总额翻车
+maturity: production
+context: >
+  ShopPilot 需执行企业风控规则：单个会员自然年内自动退款累计超过 1000 元后，后续退款必须拦截并转人工复核。早期版本把历史退款聊天记录摘要丢给 LLM 自行加总判断。
+failurePattern: >
+  客户 1 月、5 月、11 月分别退款 320、450、380 元（合计 1150 元），LLM 在上下文较长时频繁漏算或算错总和，直接放行了超额自动退款导致资损。
+rootCause: >
+  大模型擅长语义理解，但并不适合充当精确财务状态机与累加计数器；用自然语言摘要替代不可变事件流还会丢失审计精度。
+productionFix: >
+  引入 User as Code 范式（对应 C# Event Sourcing + CQRS 投影）：所有审批事实以只增 WAL 日志持久化，每次对话前由确定性 Python/Pydantic 投影代码精确累加并触发强校验预警，准确率直达 100%。
+lastReviewedAt: '2026-12-06'
