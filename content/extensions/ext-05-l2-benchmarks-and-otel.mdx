@@ -1,0 +1,19 @@
+---
+id: ext-05-l2
+stage: 5
+tier: L2
+title: 2026 主流公开 Benchmark 剖析与 OpenTelemetry GenAI 实战速查
+summary: 对比 SWE-bench-Live、GAIA、τ²-bench、OSWorld-Verified 与 Terminal-Bench 的防泄漏设计，并给出 OTel GenAI 核心语义字段清单。
+maturity: production
+readingMinutes: 8
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. 公开 Benchmark 选型与防污染演进
+静态题库很快会被纳入下一代模型预训练数据导致刷榜失真。2026 主流权威评测集全面转向**动态活题 + 真实容器执行验证**：
+* **SWE-bench-Live / Terminal-Bench**：持续采集新 PR 与真实终端排障，验证真实代码修复与命令执行；
+* **τ²-bench**：带双控用户模拟器与严格数据库终态断言的客服/业务策略多轮评测；
+* **OSWorld-Verified**：基于真实桌面环境验证 GUI 与多应用端到端任务。
+
+## 2. OpenTelemetry GenAI 核心语义属性
+在生产链路中统一记录 `gen_ai.system`、`gen_ai.request.model`、`gen_ai.usage.input_tokens`、`gen_ai.usage.output_tokens`、`gen_ai.usage.cached_tokens` 与单 Span `gen_ai.cost.usd`，即可无缝对接 Grafana / Langfuse / Arize 等任意可观测平台。

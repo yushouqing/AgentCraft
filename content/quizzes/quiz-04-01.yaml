@@ -1,0 +1,11 @@
+id: quiz-04-01
+stage: 4
+questions:
+  - id: q-04-01-1
+    prompt: 在 Coding Agent 的 edit_file(old_str, new_str) 工具设计中，如果 old_str 在目标文件里命中了 2 次以上，正确的工程行为是什么？
+    options:
+      - 静默替换第一次出现的位置以加快速度
+      - 直接拒绝编辑并返回 AMBIGUOUS_MATCH 与可行动提示，要求模型补充更多上下文确保唯一匹配
+      - 自动把整个文件清空重写
+    correctIndex: 1
+    explanation: 静默盲改第一处极易破坏错误函数或重复配置；强制唯一匹配配合写入后自动语法/单测检查，是 Coding Agent 高可靠编辑的核心守则。

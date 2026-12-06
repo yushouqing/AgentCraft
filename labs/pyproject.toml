@@ -34,4 +34,6 @@ testpaths = [
     "packages/lab_cli/tests",
     "stage_02_memory_rag/tests",
     "stage_03_tools_mcp_async/tests",
+    "stage_04_coding_harness/tests",
+    "stage_05_eval_evolution/tests",
 ]

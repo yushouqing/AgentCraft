@@ -1,0 +1,11 @@
+id: quiz-05-03
+stage: 5
+questions:
+  - id: q-05-03-1
+    prompt: 在 OpenTelemetry 可观测性与生产评估中，为什么需要严格区分“组件消融实验”和“模型替换实验”？
+    options:
+      - 消融实验（固定模型、开关组件）验证 Harness 工程组件是否真正有效；模型替换实验（固定中性 Harness、对比模型）验证是否值得切换底层模型，避免把两者收益混为一谈
+      - 因为 OpenTelemetry 一次只能记录一个 Span
+      - 因为模型替换实验不需要任何统计检验
+    correctIndex: 0
+    explanation: 只有将模型变量与 Harness 变量正交解耦并辅以配对统计检验，才能做出既不盲目换贵模型、又不留冗余脚手架的科学决策。

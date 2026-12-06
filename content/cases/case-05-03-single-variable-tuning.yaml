@@ -1,0 +1,15 @@
+id: case-05-03
+stage: 5
+difficulty: '2'
+isShopPilot: false
+title: 三轮单变量对照调优示范：先修评测环境 Bug → 再改接口 → 再剪冗余 Token
+maturity: production
+context: >
+  某工程 Agent 在 40 题自动化评测集上卡在 58% 成功率，团队一度怀疑模型智力不足并准备换更贵的旗舰模型。
+failurePattern: >
+  仓促换贵 3 倍的模型后成功率仅涨到 61%，而账单暴涨。团队回溯 OpenTelemetry Trace 才发现多达 9 题失败是因为评测沙盒里的测试数据库未重置干净。
+rootCause: >
+  没有按“先排除评测环境自身噪声 → 再做单变量观察/工具接口优化 → 最后裁剪冗余节点降本”的科学顺序做消融诊断。
+productionFix: >
+  第一轮修复评测沙盒隔离 Bug（58%→78%），第二轮升级结构化观察返回（78%→92%），第三轮裁剪无语义日志节点把单题 Token 砍半而成功率保持 92%，全程零换模型。
+lastReviewedAt: '2026-12-06'

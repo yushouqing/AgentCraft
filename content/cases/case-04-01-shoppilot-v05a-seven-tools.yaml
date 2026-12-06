@@ -1,0 +1,16 @@
+id: case-04-01
+stage: 4
+difficulty: '1'
+isShopPilot: true
+shopPilotVersion: v0.5a
+title: ShopPilot v0.5a：固定 API 捉襟见肘，7 工具文件系统内核搞定非标日志排查
+maturity: production
+context: >
+  大促凌晨出现一批跨渠道异常退单，需要临时比对 20 万行支付回调日志与订单 CSV 差异。旧版 ShopPilot 只封装了 6 个窄查询 API，完全无法应对这类一次性非标运维排查。
+failurePattern: >
+  团队每次遇到新排查场景都要排队找后端开发补新工具接口，动辄延期数天；若强行把原始日志塞进 Prompt，上下文瞬间爆窗并产生严重幻觉。
+rootCause: >
+  试图用静态列举的窄工具覆盖开放世界的长尾组合需求，缺少通用的文件系统操作与脚本执行元能力。
+productionFix: >
+  升级为极简七工具 Coding Agent 内核（Read/Write/Edit/Glob/Grep/Bash/Code），配以行号头尾截断、唯一匹配编辑与写入自动语法/测试检查，让 Agent 自主编写分析脚本并在隔离工作区跑通验证。
+lastReviewedAt: '2026-12-06'

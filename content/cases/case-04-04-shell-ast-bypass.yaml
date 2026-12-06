@@ -1,0 +1,15 @@
+id: case-04-04
+stage: 4
+difficulty: '2'
+isShopPilot: false
+title: Shell 正则黑名单遭 find -exec 与 curl -o 轻松绕过，升级 AST 语义防线
+maturity: production
+context: >
+  某代码助手为了安全，使用正则黑名单拦截包含 "rm -rf" 和 "wget" 的 Shell 命令，允许其余常用 Linux 工具在宿主机直接执行。
+failurePattern: >
+  红队测试利用 "find . -name '*.py' -exec rm {} ;"、"python -c '...'"、"cat $(whoami)" 与 "curl -o" 瞬间绕过所有正则规则，成功读取环境变量并外传宿主机密钥。
+rootCause: >
+  正则无法理解 Shell 词法结构、命令替换、管道链接与白名单工具的危险子参数（如 find -exec、git push），且缺乏容器级默认断网隔离。
+productionFix: >
+  改用基于词法/AST 的语义命令解析器（严格命令白名单 + 禁止链接符/命令替换/find -exec/父目录穿越），叠加默认断网 + 白名单出口代理的隔离沙盒，彻底斩断致命四要素攻击链。
+lastReviewedAt: '2026-12-06'

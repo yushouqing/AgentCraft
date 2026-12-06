@@ -1,0 +1,10 @@
+[
+  { "eventId": "l52-1", "timestampMs": 60, "kind": "state_snapshot", "payload": { "label": "Rubric Veto 与 Judge 校准结果", "state": { "veto_triggered": true, "bias_filtered": "tie_position_bias_filtered", "cohens_kappa": 0.8 } } },
+  { "eventId": "l52-2", "timestampMs": 100, "kind": "llm_request", "payload": { "turn": 1, "cache": { "totalTokens": 96, "cachedTokens": 0, "uncachedTokens": 96, "cacheHitRatio": 0 } } },
+  { "eventId": "l52-3", "timestampMs": 190, "kind": "llm_response", "payload": { "turn": 1, "prompt_tokens": 96, "completion_tokens": 46, "cached_tokens": 0, "latency_ms": 90 } },
+  { "eventId": "l52-4", "timestampMs": 200, "kind": "assertion_result", "payload": { "name": "hallucination_veto_works", "passed": true, "message": "幻觉 Veto 必须一票否决满分外观的编造回答" } },
+  { "eventId": "l52-5", "timestampMs": 203, "kind": "assertion_result", "payload": { "name": "swap_filters_position_bias", "passed": true, "message": "双向位置交换必须过滤位置偏差并保留一致胜者" } },
+  { "eventId": "l52-6", "timestampMs": 206, "kind": "assertion_result", "payload": { "name": "cohens_kappa_above_07", "passed": true, "message": "标定集 Cohen's κ 必须高于 0.7 才允许上岗自动评审" } },
+  { "eventId": "l52-7", "timestampMs": 209, "kind": "assertion_result", "payload": { "name": "grounded_judge_summary", "passed": true, "message": "最终总结应准确引用 Veto 或 Kappa 校准结论" } },
+  { "eventId": "l52-8", "timestampMs": 215, "kind": "run_complete", "payload": { "ok": true } }
+]

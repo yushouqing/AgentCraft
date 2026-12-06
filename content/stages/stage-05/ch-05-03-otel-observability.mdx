@@ -1,0 +1,49 @@
+---
+id: ch-05-03
+stageSlug: stage-05
+masteryLevel: L3
+stage: 5
+order: 3
+title: OpenTelemetry 全链路可观测性与生产内部评估五件套
+subtitle: 用 OTel GenAI 语义规范追踪每一笔 Token 与延迟，打造消融总开关、多臂 AB 与失败轨迹回流活评估集
+estimatedMinutes: 35
+maturity: production
+runtimeBadges:
+  - T3 本地 / Codespaces 离线验收
+prerequisites:
+  - ch-05-02
+csharpAnalogies:
+  - agentConcept: OpenTelemetry GenAI Spans + 消融总开关 + 失败轨迹回流活评估集
+    csharpEquivalent: .NET ActivitySource / OpenTelemetry Metrics + FeatureManagement 特性开关 + 线上异常自动转回归单测
+    explanation: 与 ASP.NET Core 用 OpenTelemetry 追踪微服务调用链完全同构，Agent 只是把每次 LLM 推理与工具调用标注为带 Token/成本/缓存属性的 GenAI Span，并把线上差评轨迹沉淀为永不退化的活回归集。
+caseIds:
+  - case-05-03
+labIds:
+  - lab-05-03
+labKind: t3_cli
+cliCommand: 'uv --directory labs run agent-lab verify lab-05-03'
+extensionTiers:
+  l1Ids:
+    - ext-05-l1
+  l2Ids:
+    - ext-05-l2
+  l3Ids:
+    - ext-05-l3
+quizId: quiz-05-03
+references:
+  - title: OpenTelemetry Semantic Conventions for GenAI
+    source: OpenTelemetry Official Specification (2025–2026)
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. 生产内部评估五件套
+
+真正成熟的 AI 团队不会只靠外部公开排行榜，而是在生产系统中内置五件套：
+1. **组件消融总开关**：每个 Harness 优化（状态栏、压缩、重排、缓存切分）都可一键开关做受控对照；
+2. **多臂线上 AB 与联合成本分解**：同时观测成功率、P95 延迟与单任务总美元成本（警惕优化组合的非线性交互）；
+3. **双层特性开关**：静态配置 + 按租户灰度，随时秒级回滚；
+4. **提示词敏感性 CI**：在 PR 阶段自动跑核心黄金集防回归；
+5. **失败轨迹回流活评估集**：线上每出现一次真实 Bad Case，脱敏后固化为回归用例，让评测集随业务一起生长。
+
+## 2. 动手实践（Lab 5.3 [T3]）
+阅读 `labs/stage_05_eval_evolution/otel_eval_runner.py`，运行右侧 CLI 命令验收 OpenTelemetry GenAI Span 采集与“组件消融 vs 模型替换”双矩阵统计决策报告，并导入收据！

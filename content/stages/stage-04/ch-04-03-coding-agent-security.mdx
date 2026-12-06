@@ -1,0 +1,53 @@
+---
+id: ch-04-03
+stageSlug: stage-04
+masteryLevel: L3
+stage: 4
+order: 3
+title: Coding Agent 完整安全防线与委托方忠诚
+subtitle: 'ShopPilot v0.5b：为什么正则黑名单挡不住 find -exec 与 curl -o？用 Shell AST 语义解析 + 默认断网沙盒彻底封堵致命四要素'
+estimatedMinutes: 35
+maturity: production
+shopPilotVersion: v0.5b
+runtimeBadges:
+  - T3 本地 / Codespaces 离线验收
+  - 需本地 Docker（离线单测自带 AST 与出口策略确定性校验）
+prerequisites:
+  - ch-04-02
+csharpAnalogies:
+  - agentConcept: Shell AST 语义解析 + 默认断网白名单出口 + 委托方忠诚
+    csharpEquivalent: SQL 参数化/语法树白名单（而非正则防注入）+ Kubernetes NetworkPolicy 默认拒绝出口
+    explanation: 就像你绝不会靠正则拦 "DROP TABLE" 来防 SQL 注入一样，防御恶意 Shell 必须先做词法/AST 语义拆解，再配合容器级默认断网与白名单出口代理切断数据外泄通道。
+caseIds:
+  - case-04-03
+  - case-04-04
+labIds:
+  - lab-04-03
+labKind: t3_cli
+cliCommand: 'uv --directory labs run agent-lab verify lab-04-03'
+extensionTiers:
+  l1Ids:
+    - ext-04-l1
+  l2Ids:
+    - ext-04-l2
+  l3Ids:
+    - ext-04-l3
+quizId: quiz-04-03
+references:
+  - title: The Lethal Trifecta / Quadruplet for AI Agents
+    source: Simon Willison & Production AI Security Engineering (2025–2026)
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. 致命四要素（Lethal Quadruplet）与断链思路
+
+当一个 Agent 同时拥有以下四项能力时，一次间接提示注入即可演变为完整 RCE 与数据窃取链：
+1. **读取私有敏感数据**（源码、密钥、订单库）；
+2. **暴露于不可信外部内容**（工单备注、网页、第三方仓库）；
+3. **具备任意代码/Shell 执行权限**；
+4. **拥有自由外网出口**（能把窃取数据通过 HTTP/DNS 发出去）。
+
+安全工程的核心就是**物理切断至少两环**：用**默认断网 + 白名单出口代理**斩断第 4 环，用**词法/AST 语义解析器 + 最小权限沙盒**锁死第 3 环，并在系统设计中死守**委托方忠诚（Principal Loyalty）**——外部数据永远不能凌驾于系统所有者权限之上。
+
+## 2. 动手实践（Lab 4.3 [T3]）
+打开 `labs/stage_04_coding_harness/shell_ast_sandbox.py`，运行右侧 CLI 命令执行离线验收（覆盖 13 种经典绕过攻击向量与默认断网白名单出口策略），导入 SHA-256 收据！

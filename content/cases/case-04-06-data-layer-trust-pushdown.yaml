@@ -1,0 +1,15 @@
+id: case-04-06
+stage: 4
+difficulty: '3'
+isShopPilot: false
+title: AI 动态生成业务小工具的安全底线：将权限校验下沉至数据对象访问层
+maturity: production
+context: >
+  企业平台允许业务分析师让 Coding Agent 现场生成 Python 过滤脚本查询各自租户的售后看板数据。
+failurePattern: >
+  AI 生成的查询代码偶尔漏写 tenant_id == current_tenant 过滤条件（甚至直接写 return True），导致 A 租户分析师意外看到 B 租户的全量订单数据。
+rootCause: >
+  指望 AI 生成代码每次都自觉遵守多租户安全约束，属于把安全信任放在不可靠的应用生成层。
+productionFix: >
+  将租户鉴权与行级隔离彻底下沉到不可绕过的数据访问层（TenantScopedDataAccess / DB RLS），AI 生成的谓词函数只能在已按当前租户硬过滤的子集上运行，即使生成代码存在严重 Bug 也零越权风险。
+lastReviewedAt: '2026-12-06'

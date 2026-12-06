@@ -1,0 +1,16 @@
+id: case-04-03
+stage: 4
+difficulty: '2'
+isShopPilot: true
+shopPilotVersion: v0.5b
+title: ShopPilot v0.5b：绝不相信模型自报的订单金额与退货天数
+maturity: production
+context: >
+  退款工具原本接受模型传入的 refund_amount 和 days_since_purchase 参数，让模型读完订单摘要后自行计算并提交。
+failurePattern: >
+  面对超期 15 天的订单或经提示注入篡改的留言备注，模型错误上报“仍在 7 天内且实付 9999 元”，后端直接照单打款导致资损。
+rootCause: >
+  把权威业务真值与风控边界建立在概率模型的参数复述之上，而非服务端权威数据源。
+productionFix: >
+  部署确定性服务端真值校验层（ServerTruthRefundVerifier）：模型仅传递 order_id，实际退款金额与 7 天退货窗口一律由服务端直查订单库与服务端时钟核算，忽略模型自报金额并记录异常偏差告警。
+lastReviewedAt: '2026-12-06'

@@ -1,0 +1,21 @@
+---
+id: ext-04-l2
+stage: 4
+tier: L2
+title: 沙盒隔离谱系、LSP 符号导航与 .NET Polly 容错同构
+summary: 横向对比进程、chroot、Docker、gVisor 与 Firecracker microVM 的隔离强度与冷启动耗时，并对照 C# Polly 断路器与 Agent Harness 四层容错。
+maturity: production
+readingMinutes: 8
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. 沙盒隔离谱系选型速查
+| 隔离级别 | 启动延迟 | 内核隔离 | 典型适用场景 |
+| --- | --- | --- | --- |
+| 进程 / venv | ~10ms | 无 | 仅限 100% 可信自研脚本 |
+| Docker（默认断网 + 非 root + 只读根） | ~200ms | 共享宿主机内核 | 企业内部可信团队 Coding Agent |
+| gVisor / Kata / Firecracker microVM | ~150ms–1s | 独立用户态内核/虚拟内核 | 面向公网多租户执行不可信 AI 代码（如 E2B / Vercel Sandbox） |
+
+## 2. LSP 与 .NET Polly 精确映射
+* **LSP（Language Server Protocol）**：大型代码库中单靠 `grep` 容易漏掉跨文件重载与接口实现；接入 LSP 的 `goToDefinition` / `findReferences` 可让 Coding Agent 像 IDE 一样精准导航。
+* **.NET Polly ↔ Agent Harness**：Polly 的 `AddRetry`（指数退避）、`AddTimeout`（空闲看门狗）、`AddCircuitBreaker`（连续 3 次压缩失败跳闸）与 Saga 补偿，在 Agent 生产运行时中一一对应。

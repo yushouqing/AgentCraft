@@ -1,0 +1,18 @@
+---
+id: ext-04-l3
+stage: 4
+tier: L3
+title: 2026 生成式界面双协议全景：A2UI 声明式组件 vs AG-UI 事件传输
+summary: 前沿架构追踪：如何把自由度极高的 Agent 动态 UI 收敛到企业安全可控的声明式组件树与标准化流式状态协议中。
+maturity: frontier
+readingMinutes: 6
+lastReviewedAt: '2026-12-06'
+---
+
+> ⚠️ 本篇属于 **L3 前沿生态追踪**，相关协议仍在快速演进中，但核心安全思想（组件白名单 + 数据旁路）已可直接用于生产。
+
+## 1. A2UI 与 AG-UI 的正交分工
+* **A2UI（Agent-to-UI Declarative Spec）**：解决“画什么”——Agent 不再吐出危险的原始 HTML/JS，而是输出强 Schema 校验的声明式组件树 JSON，由宿主前端映射到已审计的设计系统组件；
+* **AG-UI（Agent-User Interaction Protocol）**：解决“怎么实时同步”——标准化 Agent 思考状态、工具调用进度、增量状态补丁（State Delta）与人工审批卡片的双向事件流传输。
+
+两者叠加，配合服务端 SQL Artifact 旁路大数据通道，构成了 2026+ 企业级智能工作台的主流范式。
