@@ -16,18 +16,23 @@ export function ProgressDashboard() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [importText, setImportText] = useState('');
 
-  const refresh = async () => {
+  const refresh = async (isCancelled?: () => boolean) => {
     const db = getAgentCraftDb();
     const [chapterProgress, labSubmissions, quizAttempts] = await Promise.all([
       db.chapterProgress.toArray(),
       db.labSubmissions.toArray(),
       db.quizAttempts.toArray(),
     ]);
+    if (isCancelled?.()) return;
     setRadar(computeSkillRadar({ chapterProgress, labSubmissions, quizAttempts }));
   };
 
   useEffect(() => {
-    void refresh();
+    let cancelled = false;
+    void refresh(() => cancelled);
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const triggerDownload = (filename: string, content: string, mime: string) => {
