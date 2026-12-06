@@ -1,0 +1,15 @@
+id: case-03-06
+stage: 3
+difficulty: '3'
+isShopPilot: false
+title: 跨生态落地：ASP.NET Core 订单系统通过官方 MCP C# SDK 零重写接入 Python Agent
+maturity: production
+context: >
+  某传统零售企业核心 ERP 与订单风控系统全部基于 ASP.NET Core 9 和 SQL Server 构建，但 AI 团队选用 Python 生态快速迭代智能客服 Agent。
+failurePattern: >
+  如果把复杂订单计价与风控逻辑用 Python 重写一遍，既面临巨额工期又必然出现双份逻辑不一致；若手写临时 HTTP 胶水脚本则难以统一鉴权、文档与版本演进。
+rootCause: >
+  把“编排语言选择”与“领域业务托管语言”混为一谈，未利用跨语言标准协议解耦 Agent 运行时与业务系统。
+productionFix: >
+  在现有 ASP.NET Core 项目中引入官方 ModelContextProtocol C# SDK，用声明式特性将受权限保护的订单查询与预检退款方法暴露为 Streamable HTTP MCP Server，Python Agent 零重写即插即用。
+lastReviewedAt: '2026-12-06'

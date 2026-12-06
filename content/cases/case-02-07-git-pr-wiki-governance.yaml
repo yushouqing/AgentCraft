@@ -1,0 +1,15 @@
+id: case-02-07
+stage: 2
+difficulty: '3'
+isShopPilot: false
+title: Git PR 三层知识治理与异源双 Agent 互审防摘要代际失真
+maturity: production
+context: >
+  企业售后 Wiki 每天由客服工单自动总结更新。三个月后，团队发现知识库里多条退款时效规则被多次“摘要再摘要”悄悄改歪，且出现大量死链孤岛页。
+failurePattern: >
+  同一模型既负责提炼新知识又负责自审合并，出现系统性盲区；旧文档被反复覆盖后丢失原始工单依据，导致错误规则持续污染线上回答。
+rootCause: >
+  混淆了“原始证据”与“人工/AI 整理后的知识视图”，缺乏不可变证据回溯、双向 Wiki 链接完整性审计，以及同源模型自审带来的相关性盲点。
+productionFix: >
+  建立三层严格分离（只增原始证据 / Git PR 知识库 / 可重建索引），通过自动化门禁强制校验双向 [[Wiki 链接]]，并要求 Proposer 与 Reviewer Agent 来自不同模型家族且权限分离，冲突时做场景限定而非粗暴覆盖。
+lastReviewedAt: '2026-12-06'

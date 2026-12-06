@@ -1,0 +1,11 @@
+id: quiz-02-01
+stage: 2
+questions:
+  - id: q-02-01-1
+    prompt: 面对同一位客户“买过旧设备已退货、又新买一台在保设备”的跨周对话，为什么 Advanced JSON Cards 显著优于纯文本笔记？
+    options:
+      - 纯文本笔记无法被 UTF-8 编码保存
+      - Advanced JSON Cards 通过 entity / person / status / backstory 等结构化字段明确隔离当前生效实体与历史作废实体，消除张冠李戴
+      - JSON 卡片会自动让模型完全不需要系统提示词
+    correctIndex: 1
+    explanation: 显式实体键与生效状态字段使多会话消歧从“靠模型猜文本”变为确定性过滤，大幅降低跨时间实体混淆。

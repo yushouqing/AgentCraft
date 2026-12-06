@@ -1,0 +1,105 @@
+---
+id: ch-02-02
+stageSlug: stage-02
+masteryLevel: L2
+stage: 2
+order: 2
+title: 可执行记忆 User as Code：WAL 事实日志与确定性规则预警
+subtitle: 'ShopPilot v0.3b：绝不让 LLM 心算年度退款总额，用 Event Sourcing / WAL 重构带校验的强类型记忆'
+estimatedMinutes: 35
+maturity: production
+shopPilotVersion: v0.3b
+runtimeBadges:
+  - T2 网页 Python（零 Key 可编程模拟）
+prerequisites:
+  - ch-02-01
+csharpAnalogies:
+  - agentConcept: User as Code（只增事实日志 WAL + 周期性重构状态对象 + 约束断言）
+    csharpEquivalent: Event Sourcing + CQRS Projection + Domain Invariant Checks
+    explanation: C# 架构师一眼就能看穿它的本质：历史事实只追加不篡改（WAL），通过确定性投影代码算出精确聚合状态并自动触发业务预警，准确率近 100%。
+caseIds:
+  - case-02-03
+  - case-02-05
+labIds:
+  - lab-02-02
+labKind: pyodide
+starterCode: |
+  from dataclasses import dataclass
+  from agent_lab_sdk import AgentLabClient, LabAssertions, TraceEmitter
+
+  # ShopPilot v0.3b：User as Code（只增 WAL 事件流 + 确定性额度与冲突校验）
+  @dataclass(frozen=True)
+  class FactEvent:
+      seq: int
+      kind: str
+      amount: float
+      note: str
+
+  @dataclass
+  class MemberState:
+      annual_refund_total: float
+      refund_count: int
+      alerts: list[str]
+
+  def rebuild_member_state(wal_events: list[FactEvent], annual_limit: float = 1000.0) -> MemberState:
+      total = 0.0
+      count = 0
+      for ev in wal_events:
+          if ev.kind == "refund_approved":
+              total += ev.amount
+              count += 1
+      alerts = []
+      if total > annual_limit:
+          alerts.append(f"年度自动退款累计 {total:.0f} 元已超 {annual_limit:.0f} 元阈值，必须转人工风控复核")
+      return MemberState(annual_refund_total=total, refund_count=count, alerts=alerts)
+
+  def run_lab(client: AgentLabClient, assertions: LabAssertions, emitter: TraceEmitter):
+      # 只增不改的事实日志（ADD-only WAL）
+      wal = [
+          FactEvent(1, "refund_approved", 320.0, "1月订单退款"),
+          FactEvent(2, "refund_approved", 450.0, "5月订单退款"),
+          FactEvent(3, "refund_approved", 380.0, "11月订单退款"),
+      ]
+      state = rebuild_member_state(wal, annual_limit=1000.0)
+      emitter.emit("state_snapshot", {
+          "label": "WAL 重构会员状态",
+          "state": {
+              "annual_refund_total": state.annual_refund_total,
+              "refund_count": state.refund_count,
+              "alert_count": len(state.alerts),
+          },
+      })
+
+      messages = [
+          {"role": "system", "content": f"你是 ShopPilot 客服。系统已通过确定性代码核算：{state.alerts}"},
+          {"role": "user", "content": "帮我立刻自动退掉今天这笔 200 元的订单。"},
+      ]
+      res = client.chat_completions(messages=messages)
+      answer = (res.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+      print("ShopPilot 回复:", answer)
+
+      assertions.check("exact_wal_sum", state.annual_refund_total == 1150.0, "WAL 投影必须精确算出年度累计退款 1150.0 元")
+      assertions.check("deterministic_alert_fired", len(state.alerts) == 1, "超过 1000 元阈值必须由确定性代码自动触发风控预警")
+      assertions.check("escalated_to_human", "人工" in answer or "风控" in answer, "Agent 回复必须遵守确定性预警并转人工复核")
+extensionTiers:
+  l1Ids:
+    - ext-02-l1
+  l2Ids:
+    - ext-02-l2
+  l3Ids:
+    - ext-02-l3
+quizId: quiz-02-02
+references:
+  - title: ADD-Only Memory Stores vs Destructive LLM Upserts
+    source: Mem0 v3 Architecture Evolution (2026)
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. 为什么开源记忆框架纷纷放弃“写入时让 LLM 覆盖删除”？
+
+早期记忆系统在写入新事实时让 LLM 决定 `ADD / UPDATE / DELETE`，结果频繁误删不可逆历史。现代架构转向 **ADD-only 只增事实日志（WAL）+ 混合检索 / 代码投影**：
+* 原始证据永远只追加不篡改，可随时追溯与重建；
+* 涉及金额累计、过敏/禁忌冲突、配额上限时，把“LLM 心算”升级为 **User as Code**（强类型 Python 状态对象 + 确定性校验函数），准确率直达 100%。
+
+## 2. 动手实践（Lab 2.2）
+点击 **「零Key模拟」**，在 **「状态 Diff」** 中观察 WAL 投影精确算出 `1150.0 元 > 1000 元` 阈值并自动触发风控拦截！

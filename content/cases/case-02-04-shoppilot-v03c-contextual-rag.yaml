@@ -1,0 +1,16 @@
+id: case-02-04
+stage: 2
+difficulty: '2'
+isShopPilot: true
+shopPilotVersion: v0.3c
+title: ShopPilot v0.3c：扁平分块丢上下文导致阶梯满减规则漏召回
+maturity: production
+context: >
+  电商售后与促销手册超过 300 页，包含按活动码（如 PROMO-BF26）和会员等级细分的满减叠加规则。团队按固定 500 字符切分文档并只做纯向量检索。
+failurePattern: >
+  客户咨询“黑五活动码 PROMO-BF26 的 VIP 满减能和生鲜直降券叠加吗”，关键片段“满 1000 减 150，且不支持与生鲜直降券叠加”因为脱离了章节标题与活动码，在向量与关键词检索中全部落榜。
+rootCause: >
+  扁平机械分块割裂了段落与文档级上下文的关联，同时纯稠密向量对精确活动码、型号 SKU 的字面匹配天生薄弱。
+productionFix: >
+  在索引期引入 Contextual Retrieval，为每个分块补全 1–2 句锚定来源、活动码与适用对象的上下文前缀，再使用 BM25 稀疏检索 + 稠密向量双路召回并经 RRF 融合，Top-1 命中率大幅跃升。
+lastReviewedAt: '2026-12-06'

@@ -6,7 +6,8 @@ export interface ChapterRefCheck {
   title: string;
   maturity: 'production' | 'frontier' | 'mixed';
   lastReviewedAt: string;
-  labKind?: 'pyodide' | 't1_token_sim';
+  labKind?: 'pyodide' | 't1_token_sim' | 't3_cli';
+  cliCommand?: string;
   caseIds: string[];
   labIds: string[];
   extensionTiers: {
@@ -32,6 +33,7 @@ export interface ContentBundle {
   extensions: Array<{ id: string; tier: 'L1' | 'L2' | 'L3'; lastReviewedAt?: string }>;
   quizzes: QuizRefCheck[];
   fixtures: string[];
+  t3LabIds?: string[];
 }
 
 export interface ContentValidationResult {
@@ -104,6 +106,7 @@ export function validateContentIntegrity(bundle: ContentBundle): ContentValidati
   const extById = new Map(bundle.extensions.map((e) => [e.id, e]));
   const quizIds = new Set(bundle.quizzes.map((q) => q.id));
   const fixtureIds = new Set(bundle.fixtures);
+  const t3LabIds = bundle.t3LabIds ? new Set(bundle.t3LabIds) : null;
   const stageOrders = new Set<string>();
 
   for (const ch of bundle.chapters) {
@@ -126,12 +129,32 @@ export function validateContentIntegrity(bundle: ContentBundle): ContentValidati
       }
     }
 
-    if ((ch.labKind ?? 'pyodide') === 'pyodide' && ch.labIds.length === 0) {
-      errors.push(`Chapter ${ch.id}: pyodide chapter must specify at least one labId in labIds.`);
+    const kind = ch.labKind ?? 'pyodide';
+    if ((kind === 'pyodide' || kind === 't3_cli') && ch.labIds.length === 0) {
+      errors.push(`Chapter ${ch.id}: ${kind} chapter must specify at least one labId in labIds.`);
     }
-    for (const lid of ch.labIds) {
-      if (!fixtureIds.has(lid)) {
-        errors.push(`Chapter ${ch.id}: missing referenced labId fixture "${lid}".`);
+    if (kind === 'pyodide') {
+      for (const lid of ch.labIds) {
+        if (!fixtureIds.has(lid)) {
+          errors.push(`Chapter ${ch.id}: missing referenced labId fixture "${lid}".`);
+        }
+      }
+    }
+    if (kind === 't3_cli') {
+      const primaryLabId = ch.labIds[0];
+      if (!ch.cliCommand || !ch.cliCommand.trim()) {
+        errors.push(`Chapter ${ch.id}: t3_cli chapter must specify a non-empty cliCommand.`);
+      } else if (primaryLabId && !ch.cliCommand.includes(primaryLabId)) {
+        errors.push(
+          `Chapter ${ch.id}: cliCommand ("${ch.cliCommand}") must reference primary labId "${primaryLabId}".`
+        );
+      }
+      if (t3LabIds) {
+        for (const lid of ch.labIds) {
+          if (!t3LabIds.has(lid)) {
+            errors.push(`Chapter ${ch.id}: t3_cli labId "${lid}" is not registered in labs/packages/lab_cli.`);
+          }
+        }
       }
     }
 

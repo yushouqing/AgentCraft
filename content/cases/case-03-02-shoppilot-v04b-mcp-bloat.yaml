@@ -1,0 +1,16 @@
+id: case-03-02
+stage: 3
+difficulty: '2'
+isShopPilot: true
+shopPilotVersion: v0.4b
+title: ShopPilot v0.4b：挂载 5 个业务 MCP Server 吃掉 50K+ Token 的上下文减肥战
+maturity: production
+context: >
+  ShopPilot 同时接入了订单、仓储、物流、工单与财务 5 个企业 MCP Server，共计暴露 118 个工具的完整 JSON Schema，启动时全量塞进系统上下文。
+failurePattern: >
+  用户只问一句“查一下我的快递到哪了”，首轮请求就白烧 52,000 个输入 Token，不仅成本飙升，工具选错率还从 2% 恶化到 19%。
+rootCause: >
+  全量暴露海量工具 Schema 引发严重的上下文膨胀与注意力干扰，违背了渐进式能力披露原则。
+productionFix: >
+  在 MCP 网关层改为仅常驻 1 个轻量的 tool_search 目录发现工具，按需按关键词/语义召回 Top-K 目标工具 Schema，输入开销直降一半以上且选型准确率反超基线。
+lastReviewedAt: '2026-12-06'

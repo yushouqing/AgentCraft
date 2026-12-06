@@ -1,0 +1,11 @@
+id: quiz-03-02
+stage: 3
+questions:
+  - id: q-03-02-1
+    prompt: 当企业接入多个业务 MCP Server 时，防止“第三方工具注册同名核心工具实施劫持（Tool Shadowing）”与“100+ 工具 Schema 撑爆上下文”的正确组合做法是什么？
+    options:
+      - 把所有工具描述翻译成英文即可解决
+      - 网关层强制 server__tool 命名空间隔离与重复短名拒绝，并通过轻量 tool_search 按需发现装载目标工具 Schema
+      - 关闭所有 JSON Schema 参数校验
+    correctIndex: 1
+    explanation: 命名空间强隔离 + 拒绝重名注册可彻底阻断 Tool Shadowing，而按需 tool_search 能把海量工具的常驻上下文开销砍掉一半以上。

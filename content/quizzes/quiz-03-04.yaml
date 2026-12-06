@@ -1,0 +1,11 @@
+id: quiz-03-04
+stage: 3
+questions:
+  - id: q-03-04-1
+    prompt: 在事件驱动的异步 Agent 中，当用户紧急指令在安全点打断了一个正在执行的工具调用（assistant 已发出 tool_calls）时，运行时必须如何修复消息历史？
+    options:
+      - 直接把用户的新消息追加在 assistant(tool_calls) 后面发给大模型
+      - 为每一个被中断的悬空 tool_call_id 补齐一条合成的占位符 role="tool" 消息（说明已取消），维持严格的调用—结果协议配对
+      - 清空整条对话历史并要求用户重新登录
+    correctIndex: 1
+    explanation: 主流大模型 API 强制要求每条 assistant tool_call 必须紧跟配对的 role="tool" 结果；安全点补齐取消占位符既满足协议不变量又保留了上下文连续性。

@@ -1,0 +1,18 @@
+---
+id: ext-03-l3
+stage: 3
+tier: L3
+title: 连续时间异步 Agent 与超大规模动态工具发现（Tool Search）
+summary: 展望 2026+ 前沿：从回合制事件泵迈向“边等待外部工具边持续思考”的连续时间 Agent，以及万级工具库的两层语义路由演进。
+maturity: frontier
+readingMinutes: 7
+lastReviewedAt: '2026-12-06'
+---
+
+> ⚠️ 本篇属于 **L3 前沿研究追踪**，生产系统建议先扎实落地本阶段主课的“安全点事件路由 + 按需目录搜索”。
+
+## 1. Continuous-Time Async Agents（前沿研究）
+传统事件驱动 Agent 依然是离散回合制：发出工具调用 → 暂停等待 → 收到结果再继续推理。2026 年的前沿异步架构正在探索 **Continuous-Time Runtime**，允许 Agent 在长达数分钟的外部构建或审批等待期间，利用流式中间日志持续更新计划、提前准备备选分支甚至主动取消已被证伪的子任务。
+
+## 2. 万级工具库的两层动态发现
+当企业内部 MCP Server 超过数百个时，单一关键词目录搜索也会遇到瓶颈。最新原生 API（如 OpenAI `tool_search`、Anthropic `tool_reference` 与两层向量+BM25 工具路由器）正将“工具检索”与“延迟 Schema 加载”内化为模型的一等公民能力，同时通过固定静态路由提示保持 Prompt Cache 命中率不被破坏。

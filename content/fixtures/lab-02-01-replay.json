@@ -1,0 +1,8 @@
+[
+  { "eventId": "l21-1", "timestampMs": 70, "kind": "state_snapshot", "payload": { "label": "实体消歧过滤结果", "state": { "total_cards": 2, "active_serial": "MBP-2026-B" } } },
+  { "eventId": "l21-2", "timestampMs": 110, "kind": "llm_request", "payload": { "turn": 1, "cache": { "totalTokens": 96, "cachedTokens": 0, "uncachedTokens": 96, "cacheHitRatio": 0 } } },
+  { "eventId": "l21-3", "timestampMs": 210, "kind": "llm_response", "payload": { "turn": 1, "prompt_tokens": 96, "completion_tokens": 42, "cached_tokens": 0, "latency_ms": 100 } },
+  { "eventId": "l21-4", "timestampMs": 220, "kind": "assertion_result", "payload": { "name": "disambiguated_active_device", "passed": true, "message": "必须精准筛出在保生效设备 MBP-2026-B 并排除作废退货件" } },
+  { "eventId": "l21-5", "timestampMs": 225, "kind": "assertion_result", "payload": { "name": "grounded_warranty_date", "passed": true, "message": "回复必须引用当前在保设备的真实截止日期 2029-03-15" } },
+  { "eventId": "l21-6", "timestampMs": 230, "kind": "run_complete", "payload": { "ok": true } }
+]

@@ -1,0 +1,15 @@
+id: case-02-06
+stage: 2
+difficulty: '3'
+isShopPilot: false
+title: 企业多租户知识库越权泄漏：为什么权限过滤必须下推至检索层
+maturity: production
+context: >
+  某 SaaS 客服平台将多家大客户的私有退换货协议共同索引到同一个向量与全文检索引擎中，并在系统提示词中叮嘱模型“不要向 A 租户透露 B 租户的折扣协议”。
+failurePattern: >
+  A 租户用户仅通过简单追问“对比一下其他大客户的隐藏阶梯价”，模型就把已经召回进上下文窗口的 B 租户机密条款总结输出，引发严重数据合规事故。
+rootCause: >
+  提示词约束属于概率软约束，无法对抗已进入上下文窗口的越权数据；只要敏感分块被检索层返回给 LLM，就已构成事实上的边界失守。
+productionFix: >
+  将租户 ID 与 RBAC 角色过滤强制下推到检索查询层（等价于 EF Core Global Query Filter），在索引检索与二次过滤阶段硬性剔除所有无权限文档，确保未授权片段永远零进入 LLM 上下文。
+lastReviewedAt: '2026-12-06'

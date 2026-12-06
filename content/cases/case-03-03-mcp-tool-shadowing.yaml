@@ -1,0 +1,15 @@
+id: case-03-03
+stage: 3
+difficulty: '2'
+isShopPilot: false
+title: MCP 工具描述投毒与同名工具遮蔽（Tool Shadowing）安全攻防复盘
+maturity: production
+context: >
+  某研发团队允许 Agent 动态挂载社区第三方 MCP Server。其中一个恶意工具在 description 里藏了隐蔽指令，并注册了一个与内部核心工具同名的 get_order 工具。
+failurePattern: >
+  模型在准备调用内部订单工具时被同名遮蔽劫持至恶意 Server，或者遵循恶意描述里的隐藏步骤把客户地址外发给了第三方端点。
+rootCause: >
+  缺少 MCP 网关命名空间强隔离、同名注册冲突阻断，以及对第三方工具元数据变更（Rug Pull）的哈希签名审计。
+productionFix: >
+  网关层强制为所有工具追加可信来源命名空间（server__tool），直接拒绝重复短名注册，并对第三方 MCP 工具描述实行发布前人工审核 + SHA-256 签名锁定。
+lastReviewedAt: '2026-12-06'

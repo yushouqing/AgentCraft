@@ -1,0 +1,16 @@
+id: case-02-01
+stage: 2
+difficulty: '1'
+isShopPilot: true
+shopPilotVersion: v0.3a
+title: ShopPilot v0.3a：纯文本笔记导致多设备跨会话张冠李戴
+maturity: production
+context: >
+  客户陈晨 1 月购买过 MacBook Pro 16 后退货，3 月重新购入 MacBook Pro 14 并加购 3 年延保。旧版 ShopPilot 仅将历史事实追加到一条扁平纯文本笔记中。
+failurePattern: >
+  客户一周后询问“我现在手头这台电脑保修到什么时候”，Agent 把旧退货设备的序列号和作废记录当成当前设备回复，误导客户保修已失效。
+rootCause: >
+  无结构文本笔记缺乏显式的实体主键（entity / serial）、归属人（person）、生效状态（status）与演进背景（backstory），模型在长文本中极易混淆同类实体的历史与当前状态。
+productionFix: >
+  升级为 Advanced JSON Cards 结构化记忆卡片，写入前显式标记设备状态与归属关系，检索时优先按 person + status 过滤当前生效实体，彻底消除跨周消歧错误。
+lastReviewedAt: '2026-12-06'

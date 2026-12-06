@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChapterLabClient } from '@/components/workbench/ChapterLabClient';
 import { ChapterQuizClient } from '@/components/workbench/ChapterQuizClient';
+import { ChapterT3LabClient } from '@/components/workbench/ChapterT3LabClient';
 import { CSharpAnalogyCard } from '@/components/workbench/CSharpAnalogyCard';
 import { ExtensionHub } from '@/components/workbench/ExtensionHub';
 import { MaturityBadge } from '@/components/workbench/MaturityBadge';
@@ -197,6 +198,17 @@ export default async function ChapterWorkbenchPage({
   const labPanel =
     chapter.labKind === 't1_token_sim' ? (
       <TokenTemperatureSimulator key={`sim-${chapter.id}`} />
+    ) : chapter.labKind === 't3_cli' ? (
+      <ChapterT3LabClient
+        key={`t3-${chapter.id}`}
+        chapterId={chapter.id}
+        labId={chapter.labIds[0] ?? 'lab-02-04'}
+        cliCommand={
+          chapter.cliCommand ??
+          `uv --directory labs run agent-lab verify ${chapter.labIds[0] ?? 'lab-02-04'}`
+        }
+        runtimeBadges={chapter.runtimeBadges}
+      />
     ) : (
       <ChapterLabClient
         key={chapter.id}

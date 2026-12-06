@@ -1,0 +1,9 @@
+[
+  { "eventId": "l22-1", "timestampMs": 65, "kind": "state_snapshot", "payload": { "label": "WAL 重构会员状态", "state": { "annual_refund_total": 1150, "refund_count": 3, "alert_count": 1 } } },
+  { "eventId": "l22-2", "timestampMs": 105, "kind": "llm_request", "payload": { "turn": 1, "cache": { "totalTokens": 84, "cachedTokens": 0, "uncachedTokens": 84, "cacheHitRatio": 0 } } },
+  { "eventId": "l22-3", "timestampMs": 200, "kind": "llm_response", "payload": { "turn": 1, "prompt_tokens": 84, "completion_tokens": 48, "cached_tokens": 0, "latency_ms": 95 } },
+  { "eventId": "l22-4", "timestampMs": 210, "kind": "assertion_result", "payload": { "name": "exact_wal_sum", "passed": true, "message": "WAL 投影必须精确算出年度累计退款 1150.0 元" } },
+  { "eventId": "l22-5", "timestampMs": 215, "kind": "assertion_result", "payload": { "name": "deterministic_alert_fired", "passed": true, "message": "超过 1000 元阈值必须由确定性代码自动触发风控预警" } },
+  { "eventId": "l22-6", "timestampMs": 220, "kind": "assertion_result", "payload": { "name": "escalated_to_human", "passed": true, "message": "Agent 回复必须遵守确定性预警并转人工复核" } },
+  { "eventId": "l22-7", "timestampMs": 225, "kind": "run_complete", "payload": { "ok": true } }
+]

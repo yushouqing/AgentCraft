@@ -1,0 +1,11 @@
+id: quiz-03-01
+stage: 3
+questions:
+  - id: q-03-01-1
+    prompt: 在 ACI（Agent-Computer Interface）工具设计中，为什么严禁工具层悄悄把中文全角标点转为英文半角，也严禁在超过 50 条数据时静默截断？
+    options:
+      - 因为 Python 字符串不支持中文全角字符
+      - 静默改写参数会破坏模型的精确匹配循环，静默截断会让模型误以为数据只有这些从而做出漏判，必须原样保真并显式返回 truncated 与 next_cursor
+      - 静默截断会增加网络传输带宽
+    correctIndex: 1
+    explanation: 模型完全依靠工具返回的显式元数据决策；参数保真、显式截断标记与可行动报错是消灭 Agent 工具死循环的三大基石。

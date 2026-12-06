@@ -1,0 +1,15 @@
+{
+  "labId": "lab-03-03",
+  "rules": [
+    {
+      "when_last_role": "user",
+      "when_user_contains": "ORD-2026",
+      "response": {
+        "content": "已确认：订单 ORD-2026 的 180 元退款已通过 Sidecar 两段式预检确认安全执行；系统同时绑定了唯一幂等键，即便发生网络抖动重试也只会幂等重放，绝不会重复退两次。"
+      }
+    }
+  ],
+  "fallback": {
+    "content": "该笔合规退款已受两段式确认与幂等键保护，不会重复扣款。"
+  }
+}

@@ -112,4 +112,25 @@ describe('validateContentIntegrity', () => {
     expect(joined).toContain('Duplicate question');
     expect(joined).toContain('correctIndex');
   });
+
+  it('validates t3_cli chapters require cliCommand referencing labId and registered t3LabIds', () => {
+    const brokenT3 = {
+      ...structuredClone(validBundle),
+      chapters: [
+        {
+          ...structuredClone(validBundle.chapters[0]),
+          id: 'ch-02-04',
+          labKind: 't3_cli' as const,
+          labIds: ['lab-02-99'],
+          cliCommand: 'uv --directory labs run agent-lab verify lab-02-04',
+        },
+      ],
+      t3LabIds: ['lab-02-04'],
+    };
+    const res = validateContentIntegrity(brokenT3);
+    expect(res.ok).toBe(false);
+    const joined = res.errors.join(' ');
+    expect(joined).toContain('lab-02-99');
+    expect(joined).toContain('cliCommand');
+  });
 });

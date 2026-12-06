@@ -1,0 +1,57 @@
+---
+id: ch-02-05
+stageSlug: stage-02
+masteryLevel: L2
+stage: 2
+order: 5
+title: 双层记忆架构与本地小模型隐私脱敏（Capstone 2）
+subtitle: 'ShopPilot v0.3 终局：常驻结构化画像 + 按需上下文 RAG 打通“主动服务”，叠加本地 PII 隐私脱敏防线'
+estimatedMinutes: 35
+maturity: production
+shopPilotVersion: v0.3
+runtimeBadges:
+  - T3 本地 / Codespaces 离线验收
+  - 需本地 Ollama 或云端替代（离线自带确定性 Stub）
+prerequisites:
+  - ch-02-04
+csharpAnalogies:
+  - agentConcept: 双层记忆（常驻卡片 + 按需 RAG）+ 本地 PII 脱敏中间件
+    csharpEquivalent: 内存 L1 热缓存 + 数据库 L2 精确回源 + 出站日志脱敏 DelegatingHandler
+    explanation: 把未脱敏的客户手机号与身份证发给公网云端大模型做脱敏本身就违背隐私初衷——必须用“正则粗滤 + 本地小模型精析”在出站前完成净化。
+caseIds:
+  - case-02-02
+labIds:
+  - lab-02-05
+labKind: t3_cli
+cliCommand: 'uv --directory labs run agent-lab verify lab-02-05'
+capstoneTitle: 'Capstone 2：ShopPilot v0.3（懂记忆、能主动预警的企业知识助手）'
+capstoneChecklist:
+  - 通过 Lab 2.1–2.3 掌握 Advanced JSON Cards 消歧、User as Code WAL 投影与 Contextual RRF 混合检索
+  - 通过 Lab 2.4 跑通双向 Wiki 链接审计、租户权限下推与异源 PR 互审并导入收据
+  - 通过本页 Lab 2.5 跑通混合 PII 本地脱敏与双层记忆主动预警并导入收据
+extensionTiers:
+  l1Ids:
+    - ext-02-l1
+  l2Ids:
+    - ext-02-l2
+  l3Ids:
+    - ext-02-l3
+quizId: quiz-02-05
+references:
+  - title: Dual-Layer Memory & Local PII Redaction Engineering Patterns
+    source: Enterprise AI Privacy & Memory Practice (2025–2026)
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. 汇合点：打通第三层“主动服务”的双层记忆架构
+
+单一 RAG 只能“你问我才搜”，单一摘要卡片又会丢失原始合同细节。生产级解法是**双层记忆架构**：
+* **热层（常驻上下文）**：轻量 `Advanced JSON Cards` 始终可见，让模型一眼扫到“客户护照/延保即将过期”并主动发起预警；
+* **冷层（按需检索）**：当需要核对具体条款或原始聊天记录时，经 Agentic RAG + Contextual Retrieval 精准捞取高保真细节。
+
+## 2. 隐私脱敏底线：绝不把明文 PII 发给云端做脱敏
+
+超高吞吐生产系统通常采用**“确定性正则粗滤（手机号/邮箱/身份证）+ 本地小模型（如 Ollama Qwen3-0.6B）精析人名与地址”**两段式出站脱敏中间件。
+
+## 3. 动手实践（Lab 2.5 + Capstone 2 [T3]）
+查看 `labs/stage_02_memory_rag/dual_memory_pii.py`，运行右侧 CLI 命令跑通离线验收并导入收据，点亮你的 Stage 2 完整能力雷达！

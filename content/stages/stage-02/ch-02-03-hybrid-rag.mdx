@@ -1,0 +1,109 @@
+---
+id: ch-02-03
+stageSlug: stage-02
+masteryLevel: L2
+stage: 2
+order: 3
+title: 现代混合 RAG 全链路：BM25 + 向量 + RRF 与 Contextual Retrieval
+subtitle: 'ShopPilot v0.3c：为什么纯向量检索搜不到精准政策条款？亲手实现混合检索与索引期上下文前缀补全'
+estimatedMinutes: 35
+maturity: production
+shopPilotVersion: v0.3c
+runtimeBadges:
+  - T2 网页 Python（零 Key 可编程模拟）
+prerequisites:
+  - ch-02-02
+csharpAnalogies:
+  - agentConcept: 混合检索（BM25 稀疏精确词匹配 + 向量语义召回 + RRF 倒数秩融合）
+    csharpEquivalent: Elasticsearch 全文倒排索引 + 语义向量检索的双路归并排序
+    explanation: 纯向量检索对订单号、SKU 编码和专有错误码经常失灵；BM25 与稠密向量经 RRF 融合后优势互补，再通过索引期补全背景前缀（Contextual Retrieval）彻底消灭孤立断章分块。
+caseIds:
+  - case-02-04
+labIds:
+  - lab-02-03
+labKind: pyodide
+starterCode: |
+  from agent_lab_sdk import AgentLabClient, LabAssertions, TraceEmitter
+
+  # ShopPilot v0.3c：对比扁平分块 vs 上下文感知前缀 + RRF 混合检索
+  DOCS = [
+      {
+          "id": "doc_vip_promo",
+          "context_prefix": "2026 黑五 VIP 专享阶梯满减规则（适用订单码 PROMO-BF26）",
+          "raw_chunk": "满 1000 减 150，且不支持与生鲜直降券叠加使用。",
+      },
+      {
+          "id": "doc_normal_shipping",
+          "context_prefix": "常规物流与偏远地区运费说明",
+          "raw_chunk": "默认满 99 元包邮，新疆西藏需补 12 元运费。",
+      },
+      {
+          "id": "doc_invoice",
+          "context_prefix": "企业增值税专用发票开具指南",
+          "raw_chunk": "需在订单完成后 30 日内提交纳税人识别号。",
+      },
+  ]
+
+  def score_overlap(query_terms: list[str], text: str) -> int:
+      return sum(1 for t in query_terms if t.lower() in text.lower())
+
+  def rrf_fuse(rank_lists: list[list[str]], k: int = 60) -> list[tuple[str, float]]:
+      scores: dict[str, float] = {}
+      for ranking in rank_lists:
+          for idx, doc_id in enumerate(ranking, start=1):
+              scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (k + idx)
+      return sorted(scores.items(), key=lambda x: x[1], reverse=True)
+
+  def run_lab(client: AgentLabClient, assertions: LabAssertions, emitter: TraceEmitter):
+      query_terms = ["PROMO-BF26", "VIP", "叠加"]
+
+      # 1. 扁平分块仅搜 raw_chunk：因为缺失上下文前缀，PROMO-BF26 和 VIP 全部漏匹配
+      flat_hits = [d["id"] for d in DOCS if score_overlap(query_terms, d["raw_chunk"]) >= 2]
+
+      # 2. Contextual Retrieval：索引期为每个分块补上锚定背景前缀，再做 BM25 + 语义双路 RRF 融合
+      bm25_rank = [d["id"] for d in sorted(DOCS, key=lambda d: score_overlap(query_terms, d["context_prefix"] + " " + d["raw_chunk"]), reverse=True)]
+      dense_rank = ["doc_vip_promo", "doc_invoice", "doc_normal_shipping"]
+      fused = rrf_fuse([bm25_rank, dense_rank])
+      top_doc = next(d for d in DOCS if d["id"] == fused[0][0])
+
+      emitter.emit("state_snapshot", {
+          "label": "混合检索 + Contextual Retrieval 召回对比",
+          "state": {"flat_hit_count": len(flat_hits), "contextual_top1": top_doc["id"], "rrf_top_score": round(fused[0][1], 4)},
+      })
+
+      messages = [
+          {"role": "system", "content": f"你是 ShopPilot 客服。已检索到权威条款：[{top_doc['context_prefix']}] {top_doc['raw_chunk']}"},
+          {"role": "user", "content": "黑五活动码 PROMO-BF26 的 VIP 满减能和生鲜直降券叠加吗？"},
+      ]
+      res = client.chat_completions(messages=messages)
+      answer = (res.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+      print("ShopPilot 回复:", answer)
+
+      assertions.check("flat_chunk_missed_context", len(flat_hits) == 0, "纯扁平分块丢失了活动码与 VIP 背景前缀，无法精准命中")
+      assertions.check("contextual_rrf_hits_top1", top_doc["id"] == "doc_vip_promo", "上下文感知前缀 + RRF 融合应将 doc_vip_promo 召回至 Top-1")
+      assertions.check("grounded_policy_answer", "不支持" in answer or "不能" in answer, "最终回复应准确告知不支持叠加")
+extensionTiers:
+  l1Ids:
+    - ext-02-l1
+  l2Ids:
+    - ext-02-l2
+  l3Ids:
+    - ext-02-l3
+quizId: quiz-02-03
+references:
+  - title: Introducing Contextual Retrieval
+    source: Anthropic Engineering Blog
+    url: https://www.anthropic.com/news/contextual-retrieval
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. 现代生产级 RAG 的完整流水线
+
+`结构感知分块 → 索引期 Contextual Retrieval 补全背景前缀 → 双路召回（稠密向量 + BM25/SPLADE 稀疏） → RRF 融合 → Cross-Encoder 神经重排 → Recall@k / MRR / nDCG 量化评测`
+
+## 2. 为什么 Contextual Retrieval 能直接砍掉一半检索失败率？
+
+普通分块会把一段“满 1000 减 150，不支持与生鲜券叠加”从整篇文档里孤立切出来，切完后连它属于哪个活动、哪类会员都丢了！在**索引期**利用低成本 LLM（配合 Prompt Cache）给每个分块补上 1–2 句锚定上下文的前缀，就能同时大幅提升 BM25 精确匹配与向量语义检索的命中率。
+
+## 3. 动手实践（Lab 2.3）
+点击 **「零Key模拟」**，亲眼对比“裸分块漏召回”与“上下文前缀 + RRF 融合 Top-1 精准命中”！

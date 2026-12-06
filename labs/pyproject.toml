@@ -5,6 +5,7 @@ description = "AgentCraft Python production labs and deterministic SDK workspace
 requires-python = ">=3.12"
 dependencies = [
     "agent-lab-sdk",
+    "agent-lab-cli",
 ]
 
 [dependency-groups]
@@ -15,12 +16,22 @@ dev = [
 [tool.uv.workspace]
 members = [
     "packages/agent_lab_sdk",
+    "packages/lab_cli",
 ]
 
 [tool.uv.sources]
 agent-lab-sdk = { workspace = true }
+agent-lab-cli = { workspace = true }
 
 [tool.pytest.ini_options]
+pythonpath = [
+    "packages/agent_lab_sdk/src",
+    "packages/lab_cli/src",
+    ".",
+]
 testpaths = [
     "packages/agent_lab_sdk/tests",
+    "packages/lab_cli/tests",
+    "stage_02_memory_rag/tests",
+    "stage_03_tools_mcp_async/tests",
 ]

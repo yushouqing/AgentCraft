@@ -1,0 +1,16 @@
+id: case-03-01
+stage: 3
+difficulty: '1'
+isShopPilot: true
+shopPilotVersion: v0.4a
+title: ShopPilot v0.4a：工具层静默转换标点导致模板修改陷入无限死循环
+maturity: production
+context: >
+  ShopPilot 售后运营助手通过 edit_template(old_str, new_str) 更新中文公告模板。工具底层为了“规范格式”偷偷将所有中文全角冒号“：”转换为英文半角“:”。
+failurePattern: >
+  模型先读取模板看到中文冒号，按原文构造 old_str 发起替换，却反复收到“匹配失败”的模糊报错，连续重试 12 轮直到耗尽步数上限。
+rootCause: >
+  工具层违反了 ACI 参数传递保真性底线，静默篡改入参或返回值，且错误信息未指明失配原因与合法修复方向。
+productionFix: >
+  彻底移除工具层的隐式字符转换，强制原样保真透传，同时对未命中错误返回带候选 ID 与全角/半角排查指引的结构化 actionable_hint，一次调用即可自愈。
+lastReviewedAt: '2026-12-06'

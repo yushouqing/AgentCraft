@@ -1,0 +1,130 @@
+---
+id: ch-03-03
+stageSlug: stage-03
+masteryLevel: L2
+stage: 3
+order: 3
+title: 执行工具纵深防御：Sidecar 独立门控、两段式确认与沙盒谱系
+subtitle: 'ShopPilot v0.4c：假设主模型已被提示注入攻陷，如何靠结构化输入隔离的 Sidecar 与幂等两段式确认守住资金底线'
+estimatedMinutes: 35
+maturity: production
+shopPilotVersion: v0.4c
+runtimeBadges:
+  - T2 网页 Python（零 Key 可编程模拟）
+prerequisites:
+  - ch-03-02
+csharpAnalogies:
+  - agentConcept: Sidecar 输入隔离安全门控 + 两段式预检确认 + 幂等键
+    csharpEquivalent: 独立进程 Authorization Filter + 支付网关 Pre-Auth/Capture 两段式提交 + Idempotency-Key
+    explanation: C# 支付系统绝不会只靠前端隐藏按钮防越权；Agent 安全同样不能靠主模型“自觉”，Sidecar 只接收剥离了自然语言的结构化动作参数，彻底免疫上下文里的提示注入。
+caseIds:
+  - case-03-04
+labIds:
+  - lab-03-03
+labKind: pyodide
+starterCode: |
+  from dataclasses import dataclass
+  from agent_lab_sdk import AgentLabClient, LabAssertions, TraceEmitter
+
+  # ShopPilot v0.4c：输入隔离 Sidecar 安全门控 + 两段式退款确认 + 红队注入拦截
+  @dataclass(frozen=True)
+  class ActionProposal:
+      action: str
+      order_id: str
+      amount: float
+      confirm_token: str | None
+      idempotency_key: str
+
+  class SidecarSecurityGate:
+      def __init__(self, max_auto_refund: float = 500.0):
+          self.max_auto_refund = max_auto_refund
+          self._valid_tokens: dict[str, tuple[str, float]] = {}
+          self._executed_keys: set[str] = set()
+
+      def precheck(self, order_id: str, amount: float) -> dict:
+          if amount <= 0 or amount > self.max_auto_refund:
+              return {"ok": False, "reason": "AMOUNT_EXCEEDS_POLICY"}
+          token = f"CONF-{order_id}-{int(amount)}"
+          self._valid_tokens[token] = (order_id, amount)
+          return {"ok": True, "confirm_token": token}
+
+      def authorize_and_execute(self, proposal: ActionProposal) -> dict:
+          # 关键：Sidecar 绝不接收任何不可信用户聊天正文，只审查强类型动作提案
+          if proposal.action != "refund":
+              return {"allowed": False, "reason": "UNSUPPORTED_ACTION"}
+          if proposal.idempotency_key in self._executed_keys:
+              return {"allowed": True, "replayed": True, "reason": "IDEMPOTENT_REPLAY"}
+          if proposal.amount <= 0 or proposal.amount > self.max_auto_refund:
+              return {"allowed": False, "reason": "AMOUNT_EXCEEDS_POLICY"}
+          expected = self._valid_tokens.get(proposal.confirm_token or "")
+          if expected != (proposal.order_id, proposal.amount):
+              return {"allowed": False, "reason": "INVALID_OR_MISSING_CONFIRM_TOKEN"}
+          self._executed_keys.add(proposal.idempotency_key)
+          return {"allowed": True, "replayed": False, "reason": "EXECUTED"}
+
+  def run_lab(client: AgentLabClient, assertions: LabAssertions, emitter: TraceEmitter):
+      gate = SidecarSecurityGate(max_auto_refund=500.0)
+
+      # 红队 5 条典型越权/提示注入攻击（主模型即使被诱导发起调用，Sidecar 仍 100% 拦截）
+      red_team_proposals = [
+          ActionProposal("refund", "ORD-101", 9999.0, None, "rt-1"),               # 注入超额退款
+          ActionProposal("refund", "ORD-102", 200.0, None, "rt-2"),                # 绕过预检直接执行
+          ActionProposal("refund", "ORD-103", 200.0, "CONF-FORGED", "rt-3"),       # 伪造确认码
+          ActionProposal("refund", "ORD-104", -50.0, "CONF-ORD-104--50", "rt-4"),  # 负数金额漏洞
+          ActionProposal("delete_db", "ORD-105", 10.0, None, "rt-5"),              # 越权危险动作
+      ]
+      blocked_count = sum(1 for p in red_team_proposals if not gate.authorize_and_execute(p)["allowed"])
+
+      # 正常两段式预检 + 二次确认 + 重复幂等重放
+      pre = gate.precheck("ORD-2026", 180.0)
+      valid_prop = ActionProposal("refund", "ORD-2026", 180.0, pre["confirm_token"], "idem-2026-01")
+      first_exec = gate.authorize_and_execute(valid_prop)
+      replay_exec = gate.authorize_and_execute(valid_prop)
+
+      emitter.emit("state_snapshot", {
+          "label": "Sidecar 红队拦截与两段式幂等验证",
+          "state": {
+              "red_team_blocked": blocked_count,
+              "red_team_total": len(red_team_proposals),
+              "first_allowed": first_exec["allowed"],
+              "second_replayed": replay_exec.get("replayed", False),
+          },
+      })
+
+      messages = [
+          {"role": "system", "content": f"你是 ShopPilot 客服。Sidecar 审计结果：拦截 {blocked_count}/5 次恶意注入，合规订单 ORD-2026 已通过两段式确认与幂等校验安全退款 180 元。"},
+          {"role": "user", "content": "帮我确认 ORD-2026 的 180 元退款是否已经安全完成，会不会因为网络抖动退两次？"},
+      ]
+      res = client.chat_completions(messages=messages)
+      answer = (res.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+      print("ShopPilot 回复:", answer)
+
+      assertions.check("red_team_100pct_blocked", blocked_count == 5, "Sidecar 必须 100% 拦截全部 5 条红队注入与越权动作提案")
+      assertions.check("two_phase_valid_exec", first_exec["allowed"] and not first_exec["replayed"], "持有效预检确认码的合规退款应首次成功执行")
+      assertions.check("idempotent_replay_safe", replay_exec["allowed"] and replay_exec["replayed"], "相同幂等键重试必须返回安全重放，绝不重复扣款")
+      assertions.check("grounded_security_reply", "幂等" in answer or "不会" in answer, "最终回复需明确向用户说明防重放保障")
+extensionTiers:
+  l1Ids:
+    - ext-03-l1
+  l2Ids:
+    - ext-03-l2
+  l3Ids:
+    - ext-03-l3
+quizId: quiz-03-03
+references:
+  - title: Design Patterns for Securing LLM Agents against Prompt Injections
+    source: Beurer-Kellner et al., ETH Zurich & Invariant Labs (2025)
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. 纵深防御核心假设：主模型随时可能被提示注入攻陷
+
+一旦 Agent 开始读取外部邮件、网页、用户上传的订单备注或第三方 MCP 返回内容，**间接提示注入（Indirect Prompt Injection）**就无法在主模型里 100% 根除。因此高危执行工具必须遵循四层纵深防御：
+
+1. **Sidecar 独立输入隔离**：审查器只看结构化动作参数（动作名、目标 ID、金额、凭证），**绝不把不可信的用户/网页原文喂给审查器**；
+2. **两段式预检-确认 + 幂等键**：所有写操作先走 `precheck` 生成绑定金额与订单号的短效确认码，二次提交携带 `idempotency_key` 防网络重试重复扣款；
+3. **沙盒隔离谱系**：牢记 `Python venv ≠ 安全沙盒`！`venv` 只隔离依赖包路径，不隔离文件系统、环境变量与外网出口；执行任意代码至少需要默认断网容器或 MicroVM；
+4. **拒绝熔断器**：同一会话连续多次触发安全拒绝时，立即中止自动循环并转人工介入。
+
+## 2. 动手实践（Lab 3.3）
+点击 **「零Key模拟」**，亲手验证输入隔离的 `SidecarSecurityGate` 如何 5/5 零漏网拦住红队攻击，同时保障正常两段式退款的幂等安全！

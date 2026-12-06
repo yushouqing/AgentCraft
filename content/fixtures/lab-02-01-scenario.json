@@ -1,0 +1,15 @@
+{
+  "labId": "lab-02-01",
+  "rules": [
+    {
+      "when_last_role": "user",
+      "when_user_contains": "保修",
+      "response": {
+        "content": "已通过您的生效设备记忆卡片核实：您当前在保的 MacBook Pro 14（序列号 MBP-2026-B）延保截止日期为 2029-03-15（已自动排除您 1 月退货作废的旧设备记录）。"
+      }
+    }
+  ],
+  "fallback": {
+    "content": "请提供您要查询保修期的设备信息。"
+  }
+}

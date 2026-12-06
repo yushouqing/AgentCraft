@@ -1,0 +1,9 @@
+[
+  { "eventId": "l23-1", "timestampMs": 70, "kind": "state_snapshot", "payload": { "label": "混合检索 + Contextual Retrieval 召回对比", "state": { "flat_hit_count": 0, "contextual_top1": "doc_vip_promo", "rrf_top_score": 0.0328 } } },
+  { "eventId": "l23-2", "timestampMs": 115, "kind": "llm_request", "payload": { "turn": 1, "cache": { "totalTokens": 92, "cachedTokens": 0, "uncachedTokens": 92, "cacheHitRatio": 0 } } },
+  { "eventId": "l23-3", "timestampMs": 215, "kind": "llm_response", "payload": { "turn": 1, "prompt_tokens": 92, "completion_tokens": 36, "cached_tokens": 0, "latency_ms": 100 } },
+  { "eventId": "l23-4", "timestampMs": 225, "kind": "assertion_result", "payload": { "name": "flat_chunk_missed_context", "passed": true, "message": "纯扁平分块丢失了活动码与 VIP 背景前缀，无法精准命中" } },
+  { "eventId": "l23-5", "timestampMs": 230, "kind": "assertion_result", "payload": { "name": "contextual_rrf_hits_top1", "passed": true, "message": "上下文感知前缀 + RRF 融合应将 doc_vip_promo 召回至 Top-1" } },
+  { "eventId": "l23-6", "timestampMs": 235, "kind": "assertion_result", "payload": { "name": "grounded_policy_answer", "passed": true, "message": "最终回复应准确告知不支持叠加" } },
+  { "eventId": "l23-7", "timestampMs": 240, "kind": "run_complete", "payload": { "ok": true } }
+]

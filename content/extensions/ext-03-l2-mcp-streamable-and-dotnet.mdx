@@ -1,0 +1,19 @@
+---
+id: ext-03-l2
+stage: 3
+tier: L2
+title: MCP 2026 Streamable HTTP、零信任企业网关与 .NET 官方 SDK 互操作
+summary: 深入企业生产部署：为什么远程微服务弃用旧版双端点 SSE 转向 Streamable HTTP，如何用代码编排降低两数量级工具调用成本，以及 C#/.NET 官方 MCP SDK 落地路线。
+maturity: production
+readingMinutes: 8
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. Streamable HTTP 与零信任 MCP 网关
+早期远程 MCP 需要维护独立的长连接 SSE 端点 + POST 发送端点，在 Kubernetes 负载均衡和无服务器环境下极难扩展。MCP 2025/2026 规范统一演进为 **Streamable HTTP**：单个 HTTP 端点按需返回普通 JSON 或升级为 SSE 流，天然兼容标准企业网关、OAuth 2.1 令牌透传与水平扩缩容。
+
+## 2. 代码编排工具链降本原理
+当任务需要连续过滤 500 条记录再聚合计算时，让 LLM 通过工具循环逐条来回传 JSON 既慢又烧 Token。将高频批量数据管道收拢进代码沙盒或 MCP 聚合工具（Code-orchestrated Tooling），往往能把中间 Token 消耗直接压低 1–2 个数量级。
+
+## 3. C#/.NET 工程师的黄金捷径
+借助微软与 MCP 社区联合维护的 **ModelContextProtocol C# SDK**，你可以直接在现有 ASP.NET Core 9 服务上通过 `[McpServerTool]` 特性把内部订单与风控方法安全暴露成 Streamable HTTP MCP Server，无需把整套 .NET 业务重写成 Python！

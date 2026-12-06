@@ -1,0 +1,56 @@
+---
+id: ch-03-02
+stageSlug: stage-03
+masteryLevel: L2
+stage: 3
+order: 2
+title: MCP 协议全栈开发、按需工具发现与安全治理
+subtitle: 'ShopPilot v0.4b：用 MCP 标准化连接订单/工单/ERP 系统，破解 50K+ Token 上下文膨胀与工具遮蔽投毒攻击'
+estimatedMinutes: 35
+maturity: production
+shopPilotVersion: v0.4b
+runtimeBadges:
+  - T3 本地 / Codespaces 离线验收
+prerequisites:
+  - ch-03-01
+csharpAnalogies:
+  - agentConcept: MCP（Model Context Protocol：Tools / Resources / Prompts + 按需发现网关）
+    csharpEquivalent: 跨进程/HTTP 的标准化微服务契约（类似 gRPC/OpenAPI + API Gateway 命名空间治理）
+    explanation: 就像企业用统一 API 网关整合多个 ASP.NET Core 微服务一样，MCP 让 Python Agent 可以零胶水直连 C#/.NET 官方 MCP SDK 暴露的内部订单服务，同时在网关层阻断同名工具遮蔽与上下文爆炸。
+caseIds:
+  - case-03-02
+  - case-03-03
+  - case-03-06
+labIds:
+  - lab-03-02
+labKind: t3_cli
+cliCommand: 'uv --directory labs run agent-lab verify lab-03-02'
+extensionTiers:
+  l1Ids:
+    - ext-03-l1
+  l2Ids:
+    - ext-03-l2
+  l3Ids:
+    - ext-03-l3
+quizId: quiz-03-02
+references:
+  - title: Model Context Protocol (MCP) Specification & Streamable HTTP Transport
+    source: Model Context Protocol Official Spec (2025–2026)
+    url: https://modelcontextprotocol.io/specification
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. MCP 三大原语与双传输模式
+
+* **Tools（模型控执行）**：供 LLM 主动调用的函数，带 JSON Schema 校验；
+* **Resources（应用控读取）**：通过 URI 暴露只读上下文数据（如 `order://ORD-9001/invoice`）；
+* **Prompts（用户控模板）**：可复用的标准化任务指令模板。
+* **传输层**：本地工具推荐 `stdio`，企业远程微服务统一演进至 **Streamable HTTP**（单端点支持流式 SSE 推送与无状态水平扩展）。
+
+## 2. 规模化落地的两大拦路虎与解法
+
+1. **工具上下文膨胀**：一口气挂载 5 个业务 MCP Server 的 100+ 工具定义会瞬间吃掉 50K+ Token，既烧钱又显著拉低工具选择准确率。生产方案是在网关层只暴露轻量目录摘要 + `tool_search`，按需动态装载目标工具 Schema；
+2. **四大 MCP 安全攻击**：工具描述投毒（Tool Poisoning）、**同名工具遮蔽（Tool Shadowing）**、Rug Pull（审核后热改描述）、跨 Server 凭证窃取。网关层必须强制命名空间隔离（`server__tool`）、拒绝重复短名劫持并对第三方描述做签名锁定。
+
+## 3. 动手实践（Lab 3.2 [T3]）
+在本地或 Codespaces 中打开 `labs/stage_03_tools_mcp_async/mcp_server_harness.py`，运行右侧命令执行离线确定性验收（覆盖反遮蔽注册、游标分页、显式截断与按需 `tool_search`），并将生成的 SHA-256 收据粘贴导入！
