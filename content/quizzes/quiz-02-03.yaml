@@ -9,3 +9,20 @@ questions:
       - 把所有文档压缩成 10 个字以节省存储
     correctIndex: 0
     explanation: 机械切分常让段落丢失归属活动码或适用群体；索引期补上 1–2 句上下文前缀再结合 BM25 + 向量 RRF 融合，可显著降低检索失败率。
+
+  - id: q-02-03-2
+    prompt: 为什么在混合检索中，倒数秩融合（RRF）通常比直接把 BM25 原始分与余弦相似度线性相加更稳健？
+    options:
+      - BM25 与向量相似度量纲完全不同且随语料剧烈波动；RRF 仅依赖各路排名 rank 计算 1/(k+rank)，天然免调参且抗异常值
+      - RRF 不需要计算任何排名
+      - 线性相加在 Python 里会报错
+    correctIndex: 0
+    explanation: RRF 用排名倒数统一异构检索源尺度，使同时在精确词匹配与语义召回中靠前的文档稳居 Top-1。
+  - id: q-02-03-3
+    prompt: 在索引期使用 LLM 为数万个文档分块生成 Contextual Retrieval 上下文前缀时，如何把索引成本压低一个数量级？
+    options:
+      - 把整篇原文档固定在 Prompt Cache 静态前缀中，循环为该文档下各个分块生成 1–2 句锚定前缀，最大化缓存读取折扣
+      - 把所有分块删掉只留标题
+      - 把 Temperature 调到 1.8
+    correctIndex: 0
+    explanation: 同一文档的多个分块共享同一篇全文前缀，结合 Prompt Cache 读取单价（1/10）即可极低成本大幅提升检索召回率。

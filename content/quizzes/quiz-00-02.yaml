@@ -9,3 +9,20 @@ questions:
       - 把所有业务逻辑写进超长系统提示词替代代码
     correctIndex: 1
     explanation: 强类型数据模型与自动化断言能将字段拼写错误、参数畸形等低级故障消灭在提交前。
+
+  - id: q-00-02-2
+    prompt: 在 Python 中把含中文字段的字典序列化为 JSON 发给大模型时，为什么要显式加上 ensure_ascii=False？
+    options:
+      - 否则 Python 会抛出语法错误
+      - 默认 ensure_ascii=True 会把汉字转义为 \uXXXX 序列，白白浪费约 3 倍输入 Token 且降低语义可读性
+      - 加上后可以绕过 HTTPS 加密
+    correctIndex: 1
+    explanation: 保留原生 UTF-8 中文不仅大幅节省 Token 账单，也更贴近模型训练时的中文 Token 分布。
+  - id: q-00-02-3
+    prompt: C# 工程师迁移到 Python 写 Agent 时，以下哪种默认参数写法隐藏着跨请求数据串扰 Bug？
+    options:
+      - "def add_msg(history: list | None = None):"
+      - "def add_msg(history: list = []):"
+      - "@dataclass class ChatTurn: role: str; content: str"
+    correctIndex: 1
+    explanation: Python 的可变默认参数在函数定义时只创建一次，多次调用会共享同一个列表对象，必须改为 None 并在函数体内初始化。

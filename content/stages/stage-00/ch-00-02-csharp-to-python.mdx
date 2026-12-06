@@ -75,18 +75,64 @@ references:
 lastReviewedAt: '2026-12-06'
 ---
 
-## 1. C# 工程师只需掌握这 20% Python
+## 1. 为什么选择 Python 写 Agent？C# 工程师只需掌握这 20%
 
-你完全不需要从头刷一遍 40 小时的 Python 基础课。写生产级 AI Agent，90% 的代码只会用到以下 5 个一一对应的特性：
+你完全不需要从头刷一遍 40 小时的 Python 语法课，也无需丢掉你在 C# / .NET 积累多年的强类型与分层架构思维。在 AI Agent 工程中，Python 占据了最新 SDK、评测框架、向量库与开源研究的首发阵地，而在 Stage 6 我们还会用 **MCP + A2A 标准协议** 把你熟悉的 **C# .NET 9 中台**与 Python Agent 无缝融合。
 
-| C# 写法 | Python 3.12 等价写法 | 在 Agent 中的用途 |
+写生产级 AI Agent，90% 的代码只围绕以下 5 个一一对应的工程特性展开：
+
+| C# / .NET 写法 | Python 3.12 等价写法 | 在 Agent 工程中的高频用途 |
 | :--- | :--- | :--- |
-| `record Order(string Id, double Amount)` | `@dataclass class Order: id: str; amount: float` | 结构化消息、状态与工具参数 |
-| `List<Dictionary<string, object>>` | `list[dict[str, Any]]` | `messages` 与 `tools` JSON 载荷 |
-| `JsonSerializer.Deserialize<T>(s)` | `json.loads(s)` / `json.dumps(obj)` | 解析大模型返回的 `tool_calls` 参数 |
-| `async Task<T>` + `IAsyncEnumerable<T>` | `async def` + `async for` | 流式 Token 渲染与并发多工具执行 |
-| `xUnit [Fact]` + `Assert.Equal` | `pytest` + `assert` | Agent 确定性契约测试与离线评测 |
+| `public record ChatTurn(string Role, string Content);` | `@dataclass class ChatTurn: role: str; content: str` | 强类型消息体、状态快照、工具入参契约 |
+| `List<Dictionary<string, object>>` | `list[dict[str, Any]]` | 构造发给 LLM API 的 `messages` 与 `tools` 载荷 |
+| `JsonSerializer.Deserialize<T>(s)` | `json.loads(s)` / `json.dumps(obj, ensure_ascii=False)` | 解析大模型返回的 `tool_calls` 参数与回传结果 |
+| `async Task<T>` + `IAsyncEnumerable<T>` | `async def` + `async for` | 流式 Token 渲染与多工具并发异步执行 |
+| `dotnet CLI` + `xUnit [Fact]` | `uv` + `pytest` + `assert` | 毫秒级依赖环境管理与确定性契约回归测试 |
 
-## 2. 动手实践（Lab 0.2）：跑通你的第一个多轮 Python 对话客户端
+## 2. 一眼看懂：同一个 LLM 调用在 C# 与 Python 中的对照
 
-右侧代码用类似 C# `record` 的 `@dataclass` 封装了 `ChatTurn`，并连续发起两轮多轮对话。点击 **「零Key模拟」** 运行后，切换 **「KV Cache X光」** 和 **「状态 Diff」** 标签页，观察第二轮是如何自动复用第一轮前缀的！
+对比下面的最小调用代码，你会发现两者的核心逻辑几乎一模一样——都是构造强类型数据结构、组装 `messages` 数组、发起无状态请求并取出 `choices[0].message.content`：
+
+```csharp
+// C# 习惯写法：强类型 record + 列表投影
+public record ChatTurn(string Role, string Content);
+
+var history = new List<ChatTurn>
+{
+    new("system", "你是 ShopPilot 技术支持助手。"),
+    new("user", "退货时效是几天？")
+};
+var payload = history.Select(m => new { role = m.Role, content = m.Content }).ToList();
+```
+
+```python
+# Python 3.12 等价写法：@dataclass + 列表推导式（List Comprehension）
+from dataclasses import dataclass
+
+@dataclass
+class ChatTurn:
+    role: str
+    content: str
+
+    def to_api_dict(self) -> dict[str, str]:
+        return {"role": self.role, "content": self.content}
+
+history: list[ChatTurn] = [
+    ChatTurn("system", "你是 ShopPilot 技术支持助手。"),
+    ChatTurn("user", "退货时效是几天？"),
+]
+payload = [m.to_api_dict() for m in history]
+```
+
+> **C# 工程师最容易踩的 3 个 Python 小坑**：
+> 1. **默认参数可变陷阱**：严禁写 `def fn(items: list = []):`，列表会被所有调用共享！正确写法是 `items: list | None = None`；
+> 2. **JSON 中文转义**：Python `json.dumps()` 默认会把中文转成 `\u4e2d\u6587`，浪费 3 倍 Token！发给大模型前**务必加 `ensure_ascii=False`**；
+> 3. **安全嵌套取值**：`res["choices"][0]["message"]` 在异常返回时会抛 `KeyError`，工程代码应习惯使用 `(res.get("choices") or [{}])[0].get("message", {})`。
+
+## 3. 动手实践（Lab 0.2）：在浏览器跑通你的首个多轮 Python 对话
+
+右侧编辑器已经内置了零依赖的浏览器 Python 3.12 沙箱（Pyodide）：
+
+1. 点击 **「零Key模拟」**，无需配置 API Key 即可真实执行右侧 Python 代码并跑通 3 项确定性断言；
+2. 运行完成后，依次切换下方的 **「KV Cache X光」** 和 **「状态 Diff」** 标签页，观察 Turn 2 携带完整 `history`（4 条消息）时，如何自动复用 Turn 1 的前缀 Token；
+3. **进阶小挑战**：试着把右侧第 53 行 `history.append(ChatTurn("assistant", reply1))` 注释掉再点「零Key模拟」，观察断言如何立刻报警，然后点击工具栏 **「重置」** 恢复原代码！（你的修改会自动保存为草稿。）

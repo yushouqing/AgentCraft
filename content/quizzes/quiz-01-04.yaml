@@ -9,3 +9,20 @@ questions:
       - 只要有了状态栏就可以立刻删除全部历史消息
     correctIndex: 1
     explanation: 注意力不擅长精确计数，状态栏必须由代码维护；且状态栏是有损投影，不能盲目删光原始上下文。
+
+  - id: q-01-04-2
+    prompt: 代码维护的 <agent_status> 状态栏应当放在消息数组的什么位置，才能既保住静态前缀缓存又吃满位置注意力红利？
+    options:
+      - 直接覆写到 system prompt 第 1 行
+      - 追加在最末尾的最新 user 消息中，绝不修改前面的静态系统提示前缀
+      - 放在一个独立的未发送局部变量里
+    correctIndex: 1
+    explanation: 尾部追加既保持静态前缀逐字节不变（高缓存命中），又紧贴模型最敏感的近期注意力焦点。
+  - id: q-01-04-3
+    prompt: 在三层渐进式 Agent Skills 架构中，常驻第 1 层 YAML 元数据的 description 最容易写错的是什么？
+    options:
+      - 只写模糊的“处理售后问题”，缺少明确的“何时触发 + 何时严禁触发（反例）”边界，导致频繁误加载无关 Skill
+      - 描述文字太准确太清晰
+      - 使用了 Markdown 列表
+    correctIndex: 0
+    explanation: 第 1 层元数据承担路由分类职责，清晰的正反例描述是防误触发和防上下文污染的关键。

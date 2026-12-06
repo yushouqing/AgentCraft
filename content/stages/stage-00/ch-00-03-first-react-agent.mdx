@@ -106,19 +106,62 @@ references:
 lastReviewedAt: '2026-12-06'
 ---
 
-## 1. Agent 最小公式的真相
+## 1. 剥开所有框架包装：AI Agent 的最小心脏
 
-去掉所有令人眼花缭乱的框架包装，一切 AI Agent 的最小心脏只有一句话：
+无论市面上有多少花哨的 Agent 开发框架，剥掉全部抽象层后，一切 AI Agent 的最小心脏只有一条公式：
 
-`Agent = LLM（大脑） + 上下文（眼睛） + 工具（手脚）`
+```text
+Agent = LLM（大脑） + 上下文（眼睛） + 工具（手脚） + 运行时循环（心脏）
+```
 
-执行过程就是一个标准的 `while` 循环（ReAct）：
-1. 把 `system + user + tools` 发给 LLM；
-2. 如果模型返回 `tool_calls`，**你的宿主程序**去查库或调接口，再把结果作为 `role: "tool"` 追加回 `messages`；
-3. 再次调用 LLM，循环往复，直到模型输出普通文本回复（`finish_reason: "stop"`）。
+很多初学者有一个致命误解：“大模型自己连上了我的数据库！”——**完全不对！** 大模型永远运行在无状态的文本推理端，它**不能直接执行任何代码**。Function Calling 的真实通信协议如下：
 
-## 2. 动手实践（Lab 0.3）：亲手跑通并透视 ShopPilot v0.1b
+```text
+用户: "查一下 ORD-1001 到哪了"
+  │
+  ▼  [Turn 1 请求: system + user + tools JSON Schema]
+LLM 大脑推理 ──► 不直接猜答案，而是返回结构化调用意图:
+                 tool_calls = [{ id: "call_1", name: "get_order_status", arguments: '{"order_id":"ORD-1001"}' }]
+  │
+  ▼  [你的确定性宿主程序拦截并执行本地函数]
+get_order_status("ORD-1001") ──► '{"order_id":"ORD-1001","status":"已发货","carrier":"顺丰速运"}'
+  │
+  ▼  [Turn 2 请求: 原 messages + assistant(tool_calls) + role:"tool"(tool_call_id:"call_1")]
+LLM 看到真实观察结果 ──► 生成有据可查的最终回复: "订单 ORD-1001 已由顺丰速运发货！"
+```
 
-点击 **「零Key模拟」**，然后依次点开 **「执行瀑布树」** 和 **「KV Cache X光」**：
-* 你能清楚看见 `LLM Turn 1 → Tool: get_order_status → LLM Turn 2` 的完整 Span 瀑布；
-* 试试把右侧代码中 `tools=TOOLS` 删掉再运行一次，亲眼见证失去工具定义后 Agent 如何立刻退化成无能的纯聊天机器人！
+## 2. Function Calling 协议的 3 条铁律（写错必报 400）
+
+对于熟悉 ASP.NET Core Controller 路由分发的 C# 工程师，你可以把 `TOOLS` 数组看成一份**给模型读的 OpenAPI / Swagger 契约**。但与普通 REST 接口不同，调用大模型工具循环时必须严格死守以下三条协议不变量：
+
+1. **必须先追加 `assistant` 消息再追加 `role: "tool"`**：每一次 `role: "tool"` 消息里的 `tool_call_id` 必须与紧邻的前一条 `assistant` 消息中的 `tool_calls[].id` 一一对应，否则 OpenAI / Claude / Gemini 都会直接返回 `400 Bad Request`；
+2. **工具描述 `description` 就是写给模型的“代码注释 + 路由规则”**：模型看不见你函数体内部怎么写，只靠 `name`、`description` 和 `parameters` 的 JSON Schema 决定何时调用、传什么格式；
+3. **永远把工具返回的业务错误当成正常文本塞回 `role: "tool"`**：比如查不到订单号时，不要让整个进程崩溃，而是返回 `{"error": "未找到订单 ORD-9999，请向用户核实订单号"}`，让模型自己礼貌追问客户。
+
+## 3. ReAct 循环的 C# 思维映射
+
+把右侧的 30 行 Python ReAct 循环翻译成 C# 思维，就是一个清晰的 `while` 状态机：
+
+```csharp
+// 概念对照：Agent 运行时循环本质是“推理 -> 派发 -> 观察”状态机
+while (step < maxSteps)
+{
+    var response = await llmClient.CompleteAsync(messages, tools);
+    messages.Add(response.AssistantMessage);
+
+    if (response.ToolCalls.Count == 0)
+        return response.Content; // 模型决定结束思考，输出最终答案
+
+    foreach (var call in response.ToolCalls)
+    {
+        var toolOutput = await toolDispatcher.ExecuteAsync(call.Name, call.ArgumentsJson);
+        messages.Add(Message.ToolResult(call.Id, toolOutput));
+    }
+}
+```
+
+## 4. 动手实践（Lab 0.3）：亲手跑通并破坏测试 ShopPilot v0.1b
+
+1. 点击右侧 **「零Key模拟」**，观察 3 条核心断言全绿通过；
+2. 切到 **「执行瀑布树」**，直观查看 `LLM Turn 1 -> Tool: get_order_status -> LLM Turn 2` 完整 Span 链路；再切到 **「KV Cache X光」**，验证 Turn 2 为何天然命中了 Turn 1 的静态前缀缓存；
+3. **破坏性对比实验**：尝试把右侧第 66 行的 `tools=TOOLS` 删掉再运行一次，亲眼见证失去工具定义后，模型如何瞬间退化回无法查单的纯聊天机器人；也可以配置你自己的 API Key 点击 **「真实模型」** 体验真 LLM 调工具！
