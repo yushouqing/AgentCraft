@@ -1,0 +1,16 @@
+id: case-04-05
+stage: 4
+difficulty: '3'
+isShopPilot: true
+shopPilotVersion: v0.5c
+title: ShopPilot v0.5c：10 万行复盘报表采用 SQL Artifact 旁路 + A2UI 安全卡片渲染
+maturity: production
+context: >
+  运营总监要求 ShopPilot 实时拉取近 90 天 10 万行退货明细并生成带指标摘要与交互表格的复盘面板。
+failurePattern: >
+  旧方案把 SQL 查出的上万行 JSON 全量塞回工具返回体交给 LLM 再让 LLM 拼 HTML 表格，不仅撑爆上下文烧掉数十美元，还因 AI 输出未转义脚本触发前端 XSS 漏洞。
+rootCause: >
+  让大语言模型充当海量数据搬运工与原始 HTML 拼接器，既破坏成本与延迟又打开客户端注入风险。
+productionFix: >
+  引入只读 SQL Artifact 旁路机制（10 万行数据直出前端 uiPayload，仅向 LLM 返回 artifactId 与 5 行预览摘要），并采用强 Schema 白名单校验的 A2UI 声明式组件树安全渲染，彻底消灭 XSS 与上下文爆炸。
+lastReviewedAt: '2026-12-06'

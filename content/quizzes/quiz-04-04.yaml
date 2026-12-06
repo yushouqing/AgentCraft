@@ -1,0 +1,11 @@
+id: quiz-04-04
+stage: 4
+questions:
+  - id: q-04-04-1
+    prompt: 面对 10 万行售后复盘报表需求，为什么生产系统采用“只读 SQL Artifact 旁路 + A2UI 声明式组件白名单”而不是把全量行塞给 LLM 拼接 HTML？
+    options:
+      - 因为 LLM 不能输出大于 100 字的文本
+      - SQL Artifact 将海量行直出前端而只向 LLM 传小摘要以防爆窗降本，A2UI 强组件白名单则彻底阻断 AI 生成原始 HTML/script 带来的 XSS 风险
+      - 因为 SQL 无法按日期排序
+    correctIndex: 1
+    explanation: 数据走旁路大通道、控制走 LLM 小摘要、展示走强白名单声明式组件、权限下沉数据层，是“代码作为元能力”落地企业的标准范式。

@@ -1,0 +1,11 @@
+[
+  { "eventId": "l42-1", "timestampMs": 60, "kind": "state_snapshot", "payload": { "label": "四层故障混沌注入与熔断状态", "state": { "api_recovered_attempt": 3, "watchdog_triggered": true, "compression_circuit_open": true, "error_path_llm_hooks_disabled": true } } },
+  { "eventId": "l42-2", "timestampMs": 100, "kind": "llm_request", "payload": { "turn": 1, "cache": { "totalTokens": 104, "cachedTokens": 0, "uncachedTokens": 104, "cacheHitRatio": 0 } } },
+  { "eventId": "l42-3", "timestampMs": 195, "kind": "llm_response", "payload": { "turn": 1, "prompt_tokens": 104, "completion_tokens": 52, "cached_tokens": 0, "latency_ms": 95 } },
+  { "eventId": "l42-4", "timestampMs": 205, "kind": "assertion_result", "payload": { "name": "api_backoff_recovered", "passed": true, "message": "API 层 429 应经指数退避在第 3 次恢复" } },
+  { "eventId": "l42-5", "timestampMs": 208, "kind": "assertion_result", "payload": { "name": "idle_watchdog_fired", "passed": true, "message": "流式空闲超 30s 必须触发看门狗中断" } },
+  { "eventId": "l42-6", "timestampMs": 211, "kind": "assertion_result", "payload": { "name": "compress_3x_circuit_breaker", "passed": true, "message": "上下文压缩连续失败 3 次必须熔断" } },
+  { "eventId": "l42-7", "timestampMs": 214, "kind": "assertion_result", "payload": { "name": "no_llm_hook_on_error_path", "passed": true, "message": "错误路径严禁再触发 LLM 钩子" } },
+  { "eventId": "l42-8", "timestampMs": 217, "kind": "assertion_result", "payload": { "name": "summary_mentions_circuit_breaker", "passed": true, "message": "最终报告必须准确阐述熔断防死亡螺旋机制" } },
+  { "eventId": "l42-9", "timestampMs": 220, "kind": "run_complete", "payload": { "ok": true } }
+]

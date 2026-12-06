@@ -1,0 +1,58 @@
+---
+id: ch-04-04
+stageSlug: stage-04
+masteryLevel: L3
+stage: 4
+order: 4
+title: 代码作为元能力：服务端真值校验、SQL Artifact 与 A2UI（Capstone 4）
+subtitle: 'ShopPilot v0.5 终局：绝不相信模型自报金额，用 SQL Artifact 绕过上下文直出十万行报表，用 A2UI 声明式卡片安全渲染动态 UI'
+estimatedMinutes: 40
+maturity: mixed
+shopPilotVersion: v0.5
+runtimeBadges:
+  - T3 本地 / Codespaces 离线验收
+  - 需本地 Docker（完整 Capstone 容器化运行；离线校验零 Docker 依赖）
+prerequisites:
+  - ch-04-03
+csharpAnalogies:
+  - agentConcept: 服务端真值校验 + SQL Artifact 旁路大表 + A2UI 声明式组件 + 数据层权限下沉
+    csharpEquivalent: 后端领域层二次核算价格 + 大文件流式导出旁路 + 强类型 Blazor/React 组件白名单 + Row-Level Security
+    explanation: 让 AI 生成任意前端 HTML/JS 或依赖模型传回的退款金额都是灾难；把真值核算与租户隔离下沉到服务端数据层，前端只按 A2UI 组件白名单安全渲染，才是企业级“代码元能力”正确打开方式。
+caseIds:
+  - case-04-05
+  - case-04-06
+labIds:
+  - lab-04-04
+labKind: t3_cli
+cliCommand: 'uv --directory labs run agent-lab verify lab-04-04'
+capstoneTitle: 'Capstone 4：ShopPilot v0.5（生产级通用自愈、安全沙盒与动态分析版）'
+capstoneChecklist:
+  - 通过 Lab 4.1 跑通 7 工具文件系统内核（行号截断、唯一编辑、自动语法检查、工作区隔离）并导入收据
+  - 通过 Lab 4.2 验证四层故障混沌注入（429 退避、空闲看门狗与 3 次压缩熔断）
+  - 通过 Lab 4.3 跑通 Shell AST 语义安全解析与默认断网白名单出口策略并导入收据
+  - 通过本页 Lab 4.4 跑通服务端真值退款守门、只读 SQL Artifact 大表旁路、A2UI 防 XSS 校验与数据层租户隔离并导入收据
+extensionTiers:
+  l1Ids:
+    - ext-04-l1
+  l2Ids:
+    - ext-04-l2
+  l3Ids:
+    - ext-04-l3
+quizId: quiz-04-04
+references:
+  - title: A2UI Declarative Agent UI & AG-UI Transport Protocols
+    source: Open Generative UI Standards (2025–2026)
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. 代码作为元能力的六大生产玩法
+
+1. **精确符号与数值求解**（Python / SymPy 替代 LLM 猜测复杂排班与运筹约束）；
+2. **服务端真值校验**：模型只提交 `order_id`，退款金额与 7 天退货窗口一律由服务端直查权威数据库与服务端时钟核算；
+3. **多媒体与视觉闭环**：写脚本渲染图表后让多模态模型自检排版与数据异常；
+4. **临时系统适配器**：无需提前开发 ETL 连接器，现场编写清洗脚本对接异构数据；
+5. **生成式 UI 与 SQL Artifact 旁路**：面对 10 万行售后报表，绝不把 10 万行 JSON 塞进 LLM 上下文！让只读 SQL Artifact 把全量结果直推前端渲染，仅给 LLM 返回 5 行摘要句柄；前端通过 **A2UI 声明式组件白名单**渲染交互卡片，严禁执行 AI 生成的任意 `<script>`；
+6. **数据层信任下沉**：即便 AI 动态生成的业务查询代码存在逻辑 Bug，底层 `TenantScopedDataAccess` 依然硬性锁死租户边界。
+
+## 2. 动手实践（Lab 4.4 + Capstone 4 [T3]）
+打开 `labs/stage_04_coding_harness/meta_code_artifacts.py`，运行右侧 CLI 命令跑通离线验收并导入收据，点亮 Stage 4 生产架构师徽章！

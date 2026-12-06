@@ -1,0 +1,16 @@
+---
+id: ext-04-l1
+stage: 4
+tier: L1
+title: 为什么“会写代码 + 操作文件”能成为通用内核？为什么 venv 根本不是沙盒？
+summary: 5 分钟直觉拆解：文件系统如何充当无限外部记忆与工作台，以及新手最常混淆的 Python venv 虚拟环境与安全沙盒的本质区别。
+maturity: production
+readingMinutes: 5
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. 为什么 Coding Agent 可以泛化成“万能助手”？
+几乎所有数字办公与运维任务（分析 CSV、对比合同差异、调用 API、生成报表）本质上都能归约为：**读文件 → 写一段短脚本精确处理 → 验证输出 → 写回结果**。文件系统既充当了不占上下文窗口的持久化工作台，又天然支持 Git 版本回溯。
+
+## 2. 血泪避坑：`venv` ≠ 安全沙盒！
+很多新手以为在 `python -m venv` 里跑 Agent 代码就安全了。事实是：`venv` 仅仅修改了 `PATH` 和 `site-packages` 查找路径，代码依然拥有你当前操作系统的**全部文件读写权限、环境变量密钥（如 `OPENAI_API_KEY`）与完整外网访问权**！真正隔离执行必须使用默认断网容器（Docker/gVisor）或 MicroVM（Firecracker）。

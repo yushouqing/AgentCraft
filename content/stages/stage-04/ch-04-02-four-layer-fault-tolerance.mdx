@@ -1,0 +1,125 @@
+---
+id: ch-04-02
+stageSlug: stage-04
+masteryLevel: L3
+stage: 4
+order: 2
+title: 生产级四层故障分类、检测、恢复与熔断体系
+subtitle: 从“Demo 能跑”到“99.9% 生产可用”：API 限流退避、空闲看门狗、工具自愈与连续 3 次压缩失败熔断器
+estimatedMinutes: 35
+maturity: production
+runtimeBadges:
+  - T2 网页 Python（零 Key 可编程模拟）
+prerequisites:
+  - ch-04-01
+csharpAnalogies:
+  - agentConcept: 四层故障恢复（API / 工具 / 上下文 / 控制流）+ 3 次失败熔断器 + 错误路径禁用 LLM 钩子
+    csharpEquivalent: .NET Polly Retry/CircuitBreaker + CancellationToken Watchdog + 禁止在 catch 块中递归调用远程服务
+    explanation: .NET 资深工程师都懂“绝不能在异常处理路径里触发新的不可靠网络调用”——Agent Harness 同样严禁在压缩失败错误路径里无限调用 LLM 钩子，防止单会话演变成千次重试风暴。
+caseIds:
+  - case-04-02
+labIds:
+  - lab-04-02
+labKind: pyodide
+starterCode: |
+  from dataclasses import dataclass
+  from agent_lab_sdk import AgentLabClient, LabAssertions, TraceEmitter
+
+  # Lab 4.2：混沌故障注入测试台（四层故障检测 + 空闲看门狗 + 3 次压缩失败熔断）
+  @dataclass
+  class FaultReport:
+      api_recovered_attempt: int
+      watchdog_triggered: bool
+      compression_circuit_open: bool
+      error_path_llm_hooks_disabled: bool
+
+  def run_chaos_harness() -> FaultReport:
+      # 1. API 层：前 2 次返回 429 限流，第 3 次退避重试成功
+      simulated_status = [429, 429, 200]
+      recovered_attempt = 0
+      for idx, code in enumerate(simulated_status, start=1):
+          if code == 200:
+              recovered_attempt = idx
+              break
+
+      # 2. 流式空闲看门狗：chunk 间隔 45s 超过 30s 阈值立刻判定卡死并中断
+      idle_gap_sec = 45.0
+      watchdog_limit_sec = 30.0
+      watchdog_triggered = idle_gap_sec > watchdog_limit_sec
+
+      # 3. 上下文层：连续 3 次压缩失败后强制跳闸熔断，严禁在错误路径调用 LLM 钩子
+      consecutive_compress_failures = 0
+      circuit_open = False
+      error_path_hooks = 0
+      for _ in range(5):
+          if circuit_open:
+              break
+          # 模拟上下文压缩持续失败
+          consecutive_compress_failures += 1
+          if consecutive_compress_failures >= 3:
+              circuit_open = True
+
+      return FaultReport(
+          api_recovered_attempt=recovered_attempt,
+          watchdog_triggered=watchdog_triggered,
+          compression_circuit_open=circuit_open,
+          error_path_llm_hooks_disabled=(error_path_hooks == 0),
+      )
+
+  def run_lab(client: AgentLabClient, assertions: LabAssertions, emitter: TraceEmitter):
+      report = run_chaos_harness()
+      emitter.emit("state_snapshot", {
+          "label": "四层故障混沌注入与熔断状态",
+          "state": {
+              "api_recovered_attempt": report.api_recovered_attempt,
+              "watchdog_triggered": report.watchdog_triggered,
+              "compression_circuit_open": report.compression_circuit_open,
+              "error_path_llm_hooks_disabled": report.error_path_llm_hooks_disabled,
+          },
+      })
+
+      messages = [
+          {
+              "role": "system",
+              "content": (
+                  "你是 ShopPilot 稳定性值班助手。当前故障注入报告："
+                  f"API 第 {report.api_recovered_attempt} 次退避恢复；"
+                  f"空闲看门狗触发={report.watchdog_triggered}；"
+                  f"连续 3 次压缩失败熔断={report.compression_circuit_open}。"
+              ),
+          },
+          {"role": "user", "content": "请总结本次混沌故障注入测试中，我们如何避免了单会话重试死亡螺旋？"},
+      ]
+      res = client.chat_completions(messages=messages)
+      answer = (res.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+      print("ShopPilot 故障总结:", answer)
+
+      assertions.check("api_backoff_recovered", report.api_recovered_attempt == 3, "API 层 429 应经指数退避在第 3 次恢复")
+      assertions.check("idle_watchdog_fired", report.watchdog_triggered is True, "流式空闲超 30s 必须触发看门狗中断")
+      assertions.check("compress_3x_circuit_breaker", report.compression_circuit_open is True, "上下文压缩连续失败 3 次必须熔断")
+      assertions.check("no_llm_hook_on_error_path", report.error_path_llm_hooks_disabled is True, "错误路径严禁再触发 LLM 钩子")
+      assertions.check("summary_mentions_circuit_breaker", "熔断" in answer, "最终报告必须准确阐述熔断防死亡螺旋机制")
+extensionTiers:
+  l1Ids:
+    - ext-04-l1
+  l2Ids:
+    - ext-04-l2
+  l3Ids:
+    - ext-04-l3
+quizId: quiz-04-02
+references:
+  - title: Release It! & Production Agent Harness Failure Modes
+    source: Distributed Systems & Agent Harness Engineering (2025–2026)
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. 生产级 Agent 的四层故障分类全景
+
+把线上事故归为一堆模糊的 `Exception` 是不可维护的，生产 Harness 必须严格划分四层故障与对应恢复策略：
+1. **API / 传输层**：429 限流、5xx 瞬断、流式 SSE 假死 → 指数退避 + 抖动 + **流式空闲看门狗（Idle Watchdog）** + 备选模型降级；
+2. **工具执行层**：畸形参数、超时、权限拒绝 → 返回可行动的结构化错误供自愈，区分可重试与不可重试；
+3. **上下文层**：窗口溢出、压缩摘要失败 → **连续失败 3 次强制熔断**，且**严禁在错误处理路径上再次触发依赖 LLM 的钩子**；
+4. **控制流层**：工具调用原地打转、无进展循环 → 步数预算上限 + 状态重复检测 + 优雅降级转人工。
+
+## 2. 动手实践（Lab 4.2）
+点击 **「零Key模拟」**，亲手跑通四层混沌故障注入测试台，在 **「状态 Diff」** 中核验 API 退避、看门狗与 3 次压缩熔断如何彻底掐灭死亡螺旋！

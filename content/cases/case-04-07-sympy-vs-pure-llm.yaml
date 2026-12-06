@@ -1,0 +1,15 @@
+id: case-04-07
+stage: 4
+difficulty: '3'
+isShopPilot: false
+title: 复杂排班与运筹约束对比：纯 LLM 推理 vs Python / SymPy 精确求解
+maturity: production
+context: >
+  某客服中心需为 18 名坐席安排覆盖 7 天三班倒的排班表，同时满足“连续工作不超 5 天、夜班后必休 1 天、高峰时段至少 6 人在岗”等 12 条硬约束。
+failurePattern: >
+  纯靠大模型长思考链直接输出排班表时，看似排版工整，一经校验却总有 2–3 条硬约束被悄悄违反，且反复提示修改会按下葫芦浮起瓢。
+rootCause: >
+  高维组合约束满足问题属于确定性搜索与符号求解领域，纯概率自回归解码难以保证全局零违约。
+productionFix: >
+  让 Agent 发挥自然语言到形式化建模的优势，自动编写 Python / SymPy 约束求解脚本并执行验证，实现 100% 硬约束满足，深刻诠释“代码作为元能力”与“模型-脚手架此消彼长”的工程边界。
+lastReviewedAt: '2026-12-06'
