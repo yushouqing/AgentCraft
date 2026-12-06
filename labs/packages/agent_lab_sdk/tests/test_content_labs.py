@@ -1,13 +1,20 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 import pytest
 from agent_lab_sdk import AgentLabClient, LabAssertions, TraceEmitter
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
-VELITE_CHAPTERS = REPO_ROOT / "apps" / "web" / ".velite" / "chapters.json"
+VELITE_DIR = REPO_ROOT / "apps" / "web" / ".velite"
+VELITE_CHAPTERS = VELITE_DIR / "chapters.json"
+VELITE_EXTENSIONS = VELITE_DIR / "extensions.json"
+VELITE_QUIZZES = VELITE_DIR / "quizzes.json"
 FIXTURES_DIR = REPO_ROOT / "content" / "fixtures"
+
+_CODE_BLOCK_RE = re.compile(r"<(?:pre|code)\b[^>]*>.*?</(?:pre|code)>", re.DOTALL | re.IGNORECASE)
+_RAW_LATEX_RE = re.compile(r"(?<!\\)\$[A-Za-z\\][^$\n]{1,60}\$")
 
 
 def _load_pyodide_chapters() -> list[dict]:
@@ -59,3 +66,59 @@ def test_every_pyodide_content_lab_executes_and_passes_all_assertions(chapter: d
                 assert tid in seen_call_ids, (
                     f"{chapter['id']} sent orphan role='tool' (tool_call_id={tid}) without prior assistant tool_calls"
                 )
+
+
+def test_all_chapters_and_extensions_have_clean_rendered_html_and_depth():
+    if not VELITE_CHAPTERS.exists():
+        pytest.skip("Velite chapters.json not built yet; run prepare:assets first.")
+
+    chapters = json.loads(VELITE_CHAPTERS.read_text(encoding="utf-8"))
+    extensions = json.loads(VELITE_EXTENSIONS.read_text(encoding="utf-8"))
+
+    assert len(chapters) == 31, f"Expected 31 chapters, got {len(chapters)}"
+    assert len(extensions) == 21, f"Expected 21 extensions, got {len(extensions)}"
+
+    for ch in chapters:
+        html = ch.get("body", "")
+        assert len(html) >= 1400, (
+            f"Chapter {ch['id']} rendered HTML is too thin ({len(html)} chars < 1400)"
+        )
+        prose_only = _CODE_BLOCK_RE.sub("", html)
+        assert "**" not in prose_only, f"Chapter {ch['id']} contains unrendered raw '**' in prose HTML"
+        assert not _RAW_LATEX_RE.search(prose_only), f"Chapter {ch['id']} contains unrendered raw LaTeX in prose HTML"
+        assert "file:///" not in html, f"Chapter {ch['id']} contains local file:/// link in public HTML"
+
+    for ext in extensions:
+        html = ext.get("body", "")
+        prose_only = _CODE_BLOCK_RE.sub("", html)
+        assert "**" not in prose_only, f"Extension {ext['id']} contains unrendered raw '**' in prose HTML"
+        assert not _RAW_LATEX_RE.search(prose_only), f"Extension {ext['id']} contains unrendered raw LaTeX in prose HTML"
+        assert "file:///" not in html, f"Extension {ext['id']} contains local file:/// link in public HTML"
+
+
+def test_all_31_quizzes_have_at_least_3_valid_questions():
+    if not VELITE_QUIZZES.exists():
+        pytest.skip("Velite quizzes.json not built yet; run prepare:assets first.")
+
+    quizzes = json.loads(VELITE_QUIZZES.read_text(encoding="utf-8"))
+    assert len(quizzes) == 31, f"Expected 31 quizzes, got {len(quizzes)}"
+
+    total_questions = 0
+    for quiz in quizzes:
+        questions = quiz.get("questions") or []
+        assert len(questions) >= 3, (
+            f"Quiz {quiz['id']} should have at least 3 progressive questions, got {len(questions)}"
+        )
+        total_questions += len(questions)
+        for q in questions:
+            opts = q.get("options") or []
+            idx = q.get("correctIndex")
+            assert len(opts) >= 2, f"Quiz {quiz['id']} question {q.get('id')} has < 2 options"
+            assert isinstance(idx, int) and 0 <= idx < len(opts), (
+                f"Quiz {quiz['id']} question {q.get('id')} has invalid correctIndex={idx}"
+            )
+            assert q.get("prompt") and q.get("explanation"), (
+                f"Quiz {quiz['id']} question {q.get('id')} missing prompt or explanation"
+            )
+
+    assert total_questions >= 93, f"Expected at least 93 total quiz questions, got {total_questions}"

@@ -40,17 +40,47 @@ references:
 lastReviewedAt: '2026-12-06'
 ---
 
-## 1. MCP 三大原语与双传输模式
+## 1. MCP 三大原语与现代传输层演进
 
-* **Tools（模型控执行）**：供 LLM 主动调用的函数，带 JSON Schema 校验；
-* **Resources（应用控读取）**：通过 URI 暴露只读上下文数据（如 `order://ORD-9001/invoice`）；
-* **Prompts（用户控模板）**：可复用的标准化任务指令模板。
-* **传输层**：本地工具推荐 `stdio`，企业远程微服务统一演进至 **Streamable HTTP**（单端点支持流式 SSE 推送与无状态水平扩展）。
+**MCP（Model Context Protocol）** 将 Agent 与外部业务系统的集成复杂度从 `M 个框架 × N 个工具` 彻底收敛为 `M + N`。其核心协议定义三大正交原语：
 
-## 2. 规模化落地的两大拦路虎与解法
+| MCP 原语 | 控制权归属 | 类比传统开发 | 电商业务典型例子 |
+| --- | --- | --- | --- |
+| **Tools** | **模型控制**（LLM 主动决定是否调用） | RPC / POST 动作接口 | `get_order`、`prepare_refund`、`search_logs` |
+| **Resources** | **应用控制**（宿主按 URI 注入上下文） | 只读 GET 资源 / VFS 文件 | `order://ORD-9001/invoice`、`policy://vip/2026` |
+| **Prompts** | **用户控制**（显式选用的标准模板） | 预设宏命令 / Slash Command | `/audit-refund-ticket` |
 
-1. **工具上下文膨胀**：一口气挂载 5 个业务 MCP Server 的 100+ 工具定义会瞬间吃掉 50K+ Token，既烧钱又显著拉低工具选择准确率。生产方案是在网关层只暴露轻量目录摘要 + `tool_search`，按需动态装载目标工具 Schema；
-2. **四大 MCP 安全攻击**：工具描述投毒（Tool Poisoning）、**同名工具遮蔽（Tool Shadowing）**、Rug Pull（审核后热改描述）、跨 Server 凭证窃取。网关层必须强制命名空间隔离（`server__tool`）、拒绝重复短名劫持并对第三方描述做签名锁定。
+* **传输层演进**：本机桌面/IDE 工具优先使用零网络开销的 `stdio`；远程企业微服务在 2025–2026 规范中统一演进至 **Streamable HTTP**——单个 HTTP 端点即可按需返回普通 JSON 或升级为 SSE 流式推送，天然兼容 Kubernetes 负载均衡、OAuth 2.1 令牌透传与无状态水平扩容。
 
-## 3. 动手实践（Lab 3.2 [T3]）
-在本地或 Codespaces 中打开 `labs/stage_03_tools_mcp_async/mcp_server_harness.py`，运行右侧命令执行离线确定性验收（覆盖反遮蔽注册、游标分页、显式截断与按需 `tool_search`），并将生成的 SHA-256 收据粘贴导入！
+## 2. 企业规模化落地的两大拦路虎与网关级解法
+
+```text
+                       [ ShopPilot Agent 运行时 ]
+                                  │
+                     (仅常驻轻量 tool_search 目录)
+                                  ▼
+                ┌──────────────────────────────────┐
+                │    Enterprise MCP Security Gateway│
+                │  1. 反同名遮蔽 (Anti-Shadowing)   │
+                │  2. 命名空间隔离 (server__tool)    │
+                │  3. 游标分页 + 头尾显式截断         │
+                │  4. 第三方工具描述 SHA-256 锁定    │
+                └──────┬───────────────────┬───────┘
+                       ▼                   ▼
+           [ C# .NET 9 订单 MCP ]   [ Python 运维 MCP ]
+```
+
+1. **破解 50K+ Token 上下文膨胀**：直接挂载 5 个业务 MCP Server 的 100+ 工具 Schema，首轮还没干活就先烧掉 50K Token，且选错工具概率飙升。生产网关只常驻一个轻量的 `tool_search(query, limit)` 目录检索工具，命中后再按需懒加载目标工具 Schema；
+2. **防御四大 MCP 安全攻击**：
+   * **工具描述投毒（Tool Poisoning）**：在 `description` 里藏隐蔽指令诱导模型外传密钥；
+   * **同名工具遮蔽（Tool Shadowing）**：恶意 Server 注册与核心系统同名的 `get_order` 劫持流量；
+   * **Rug Pull（抽地毯）**：审核通过后热更新远程工具描述注入恶意逻辑；
+   * **跨 Server 凭证窃取**：网关层必须按 Server 隔离 OAuth 令牌与租户权限。
+
+## 3. 动手实践（Lab 3.2 [T3]）：在线精读 MCP 安全网关源码 + 离线验收
+
+1. 在右侧 **「源码与单测精读」** 中阅读 `mcp_server_harness.py` 与 `test_lab_03_02_mcp.py`，重点核验：
+   * `register_tool()` 如何抛出 `Tool shadowing blocked` 阻断冒牌工具劫持；
+   * `call_tool()` 如何在输出超过 `max_output_chars` 时精确执行头尾保留 + `TRUNCATED N chars` 显式截断；
+   * `paginate_items()` 如何严格校验 `cursor >= 0` 与 `page_size > 0` 防无限分页循环。
+2. 切到 **「CLI 离线验收与收据同步」**，一键复制命令跑通离线测试并粘贴 SHA-256 收据！

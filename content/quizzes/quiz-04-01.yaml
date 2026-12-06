@@ -9,3 +9,19 @@ questions:
       - 自动把整个文件清空重写
     correctIndex: 1
     explanation: 静默盲改第一处极易破坏错误函数或重复配置；强制唯一匹配配合写入后自动语法/单测检查，是 Coding Agent 高可靠编辑的核心守则。
+  - id: q-04-01-2
+    prompt: 为什么生产级 Coding Agent 的核心工具集通常收敛在 7 个左右的基础原语（读、列目录、搜索、精确替换、写入、跑命令、查状态），而不是一开始塞 50 个花哨工具？
+    options:
+      - '精简正交的基础原语配合 Shell/代码执行具有图灵完备的组合表达力，既降低工具路由出错率，又让前缀缓存长期稳定'
+      - '因为操作系统只允许进程打开 7 个文件'
+      - '因为 Python 字典最多存 7 个键'
+    correctIndex: 0
+    explanation: 越少但越正交的高质量原语，模型越容易在多步任务里稳定组合，同时大幅降低维护与安全审计面。
+  - id: q-04-01-3
+    prompt: 在工作区文件读写工具中，校验路径必须在 workspace_root 内部时，为什么必须用 resolve() 规范化路径并检查相对归属，而不能只用 startswith 字符串判断？
+    options:
+      - '攻击者或幻觉路径可能包含 ../ 路径穿越、符号链接逃逸，甚至利用 /workspace_evil 绕过 /workspace 前缀匹配；必须规范化真实路径并用 is_relative_to 严格校验'
+      - '因为 startswith 方法在 Python 3.12 已被删除'
+      - '因为路径规范化可以压缩文件内容'
+    correctIndex: 0
+    explanation: 路径规范化 + 严格目录边界判断是所有 Coding Agent 与文件工具防止目录穿越攻击的基本功。

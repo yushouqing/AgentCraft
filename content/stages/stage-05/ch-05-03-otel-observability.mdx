@@ -36,14 +36,52 @@ references:
 lastReviewedAt: '2026-12-06'
 ---
 
-## 1. 生产内部评估五件套
+## 1. 为什么传统日志查不出 Agent 的“慢、贵、笨”？
 
-真正成熟的 AI 团队不会只靠外部公开排行榜，而是在生产系统中内置五件套：
-1. **组件消融总开关**：每个 Harness 优化（状态栏、压缩、重排、缓存切分）都可一键开关做受控对照；
-2. **多臂线上 AB 与联合成本分解**：同时观测成功率、P95 延迟与单任务总美元成本（警惕优化组合的非线性交互）；
-3. **双层特性开关**：静态配置 + 按租户灰度，随时秒级回滚；
-4. **提示词敏感性 CI**：在 PR 阶段自动跑核心黄金集防回归；
-5. **失败轨迹回流活评估集**：线上每出现一次真实 Bad Case，脱敏后固化为回归用例，让评测集随业务一起生长。
+在微服务架构里，你早就习惯了用 OpenTelemetry 追踪跨服务调用链；但一旦把 Agent 搬上生产，光打 `ILogger.LogInformation("LLM called")` 是远远不够的。因为一次看似简单的用户提问，背后往往藏着多轮 `思考 → 工具调用 → 重试 → 压缩 → 再思考` 的嵌套树：
 
-## 2. 动手实践（Lab 5.3 [T3]）
-阅读 `labs/stage_05_eval_evolution/otel_eval_runner.py`，运行右侧 CLI 命令验收 OpenTelemetry GenAI Span 采集与“组件消融 vs 模型替换”双矩阵统计决策报告，并导入收据！
+```text
+  Root Span: shoppilot.request (trace_id=9a4f..., total_cost=$0.0142, duration=3,420ms)
+   ├── Span 1: gen_ai.chat [gpt-4o-mini] (cached_tokens=2,400, input=2,800, output=120, 680ms)
+   ├── Span 2: gen_ai.execute_tool [lookup_order] (order_id=ORD-9001, latency=45ms, ok=true)
+   ├── Span 3: gen_ai.execute_tool [check_refund_policy] (latency=38ms, ok=true)
+   └── Span 4: gen_ai.chat [gpt-4o-mini] (cached_tokens=2,920, input=3,250, output=260, 910ms)
+```
+
+只有严格遵循 **OpenTelemetry GenAI Semantic Conventions**（`gen_ai.system`、`gen_ai.request.model`、`gen_ai.usage.input_tokens`、`gen_ai.usage.output_tokens`、`gen_ai.usage.cache_read_tokens`、`gen_ai.tool.name`），你才能在 Grafana / Jaeger / Azure Monitor 里一秒定位：
+* 是哪个工具拖垮了 P95 延迟？
+* 哪次 Prompt 改动悄悄破坏了前缀缓存命中率，让账单暴涨 3 倍？
+* 哪类用户在第 3 轮工具循环里频繁触发无限重试？
+
+## 2. 生产内部评估五件套（比公开排行榜重要十倍）
+
+公开榜单（如 SWE-bench、LiveBench）只能用于初筛模型，绝不能决定你的业务上线。真正成熟的 AI 团队会在生产架构里固化 **内部评估五件套**：
+
+| 组件 | 工程作用 | C# / .NET 9 对照实现 |
+| --- | --- | --- |
+| **1. 组件消融总开关** | 每个 Harness 优化（状态栏、压缩器、重排、缓存切分）均可按配置一键开关，支持严谨消融实验 | `Microsoft.FeatureManagement` 特性开关矩阵 |
+| **2. 多臂线上 AB 与联合成本分解** | 同时监控成功率、P95 延迟、单任务美元成本与缓存命中率，警惕组合优化产生负向非线性交互 | 实验分流中间件 + OpenTelemetry Metrics 聚合 |
+| **3. 双层特性开关** | 静态基线配置 + 按 `tenant_id` 动态灰度切流，指标异常时 10 秒内无发布回滚 | Azure App Configuration / Consul 动态配置下发 |
+| **4. 提示词敏感性 CI** | 每次修改 System Prompt 或 Tool Schema 的 PR 自动触发核心黄金集回归，阻断隐蔽退化 | GitHub Actions PR Check + 质量门禁 |
+| **5. 失败轨迹回流活评估集** | 线上每出现一次真实差评或工具报错，经 PII 脱敏后一键固化为永久回归用例 | 生产异常转单元测试（Bug-to-Regression-Test） |
+
+## 3. 消融实验 vs 模型替换：双矩阵统计决策
+
+在 `labs/stage_05_eval_evolution/otel_eval_runner.py` 中，我们将 OTel Span 采集与统计检验连成了一条完整流水线：
+1. **Trace 采集器**：为每次 LLM 推理与工具调用自动记录标准化 GenAI 属性并汇总单任务总成本与 P95；
+2. **消融矩阵（固定模型，开关组件）**：用配对 McNemar 检验判断新加的 Reranker 或压缩器是否“既显著提分，又不超成本红线”；
+3. **模型替换矩阵（固定中性 Harness，换模型）**：按不同步数预算切片对比候选模型，避免短预算误判长任务。
+
+```csharp
+// C# .NET 9 中与本实验完全同构的 ActivitySource 埋点写法
+using var span = AgentTelemetry.Source.StartActivity("gen_ai.chat");
+span?.SetTag("gen_ai.request.model", modelName);
+span?.SetTag("gen_ai.usage.input_tokens", usage.InputTokens);
+span?.SetTag("gen_ai.usage.cache_read_tokens", usage.CachedTokens);
+```
+
+## 4. 动手实践与源码研读（Lab 5.3 [T3]）
+
+1. 在右侧 **「实验源码与单测预览」** 直接阅读 `otel_eval_runner.py` 源码及对应测试，重点查看 OTel GenAI Span 属性结构与双矩阵统计判定逻辑；
+2. 复制并运行右侧 CLI 命令 `uv --directory labs run agent-lab verify lab-05-03` 完成离线验收；
+3. 将生成的签名验收收据 JSON 导入右侧面板，解锁本节 OTel 与内部评测能力徽章！

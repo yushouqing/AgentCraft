@@ -89,7 +89,7 @@ lastReviewedAt: '2026-12-06'
 
 为什么主流 API 都强制采用 `messages: [{ role, content, ... }]` 结构化数组，而不是让你把对话拼成一大段 `"USER: ...\nASSISTANT: ..."` 字符串？
 
-因为底层模型在微调对齐（Post-Training）阶段，是通过**特殊控制符（Chat Template）**来识别“谁在说话、哪句是系统铁律、哪句是外部不可信输入”的：
+因为底层模型在微调对齐（Post-Training）阶段，是通过 **特殊控制符（Chat Template）** 来识别“谁在说话、哪句是系统铁律、哪句是外部不可信输入”的：
 
 ```text
 标准结构化 messages 数组                     推理引擎渲染后的 Chat Template

@@ -9,3 +9,19 @@ questions:
       - 因为正则黑名单运行速度太慢
     correctIndex: 0
     explanation: 切断致命四要素攻击链需要语义级命令白名单解析 + 操作系统/容器级默认断网隔离，而非表层字符串过滤或 Python 虚拟环境。
+  - id: q-04-03-2
+    prompt: 所谓 Coding Agent 的“致命四要素（Lethal Trifecta + Unbounded Execution）”攻击链中，如果沙盒容器做到“默认断网（No Egress）+ 最小只读密钥隔离”，能直接切断哪一环？
+    options:
+      - '即便 Agent 被不可信代码里的间接提示注入诱导执行了恶意命令，也既读不到生产核心密钥，又无法把源码外传到攻击者服务器'
+      - '可以让 Python 代码运行速度提升 10 倍'
+      - '可以自动修复所有单元测试失败'
+    correctIndex: 0
+    explanation: 安全工程遵循纵深防御（Defense in Depth）：假设上游 Prompt 可能被攻破，在执行与网络出口层彻底封死外泄通道。
+  - id: q-04-03-3
+    prompt: 为什么针对 Agent 生成的 Shell 命令，词法/AST 语法解析（如检查命令替换、重定向、分号/管道拼接与危险子命令）远胜于简单正则黑名单？
+    options:
+      - '攻击载荷可以轻易通过引号拆分、变量拼接、反引号或 find -exec 绕过关键字正则，而 AST 级解析能看清每一条实际将被执行的子命令与参数结构'
+      - '因为正则表达式不能匹配英文字母'
+      - '因为 AST 解析不需要任何安全策略'
+    correctIndex: 0
+    explanation: 安全边界必须在与执行器等价的语法层级上做白名单校验，任何依赖子串黑名单的命令过滤都极易被绕过。

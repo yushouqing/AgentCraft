@@ -9,3 +9,19 @@ questions:
       - 遇到压缩失败就把所有历史消息全部删除后继续无限重试
     correctIndex: 1
     explanation: 分布式容错绝不允许在错误路径递归调用不可靠远程服务；3 次压缩熔断 + 错误路径禁用 LLM 钩子可直接掐断死亡螺旋。
+  - id: q-04-02-2
+    prompt: 面向大模型 API 的 429（限流）与 5xx（服务端抖动）瞬态故障，标准的重试退避策略是什么？
+    options:
+      - 'while True 毫秒级死循环立刻重发直到成功'
+      - '指数退避 + 随机抖动（Exponential Backoff with Jitter）+ 最大重试上限 + 尊重 Retry-After 响应头'
+      - '遇到 429 直接把用户账号注销'
+    correctIndex: 1
+    explanation: 固定间隔齐步重试会引发惊群效应（Thundering Herd），指数退避加随机抖动（等同 .NET Polly 经典策略）才能在恢复服务的同时保护上下游。
+  - id: q-04-02-3
+    prompt: 在四层容错体系中，除了接口重试与压缩熔断外，为什么必须为单次 Agent 任务设置“最大步数（max_steps）+ Token/美元总预算硬上限”？
+    options:
+      - '防止模型在遇到无法解决的环境 Bug 时陷入 100 轮无效尝试，把单次用户请求烧成失控账单'
+      - '为了让 Agent 在第 1 步就强制失败'
+      - '因为 OpenAI 协议不支持超过 2 轮对话'
+    correctIndex: 0
+    explanation: 预算与步数硬熔断是生产 Agent 的最后一道金融与 SLA 安全阀，到顶时应优雅降级并向用户返回已取得的阶段性进展。

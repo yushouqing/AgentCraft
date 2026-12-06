@@ -40,17 +40,49 @@ lastReviewedAt: '2026-12-06'
 
 ## 1. 何时才真的需要多 Agent？——信息增量黄金判据
 
-多 Agent 并非“越多越好”。如果你只是让两个同源模型在**没有任何新外部信息或新工具视角注入**的前提下纯文本互相“辩论审查”，结果往往是成本翻倍而准确率反降！
+在进入 Stage 6 之前，先记住一条反炒作铁律：**能用单 Agent + 好 Harness 解决的问题，绝不要硬拆多 Agent！**
 
-拆分多 Agent 的**信息增量黄金判据**只有三条：
-1. **上下文容量或专注度隔离**（如子进程吸收 100K 日志，只通过 `/artifacts` 返回 300 Token 结论）；
-2. **并行探索与独立工具权限**（如 10 路并行比价/风控核查 + 竞态首胜锁）；
-3. **消除确认偏误的独立评审视角**（剥离前序 `reasoning_content` / CoT，让异源评审者只看事实证据与产物）。
+如果你只是把同一个模型复制两份（比如“作家 Agent”和“编辑 Agent”），在 **没有任何新外部信息、新工具权限或隔离视角注入** 的前提下纯文本互相“辩论审查”，论文与生产实践都已反复证明：成本翻倍、延迟飙升，准确率反而可能因互相迎合（Sycophancy）而下降。
 
-## 2. 操作系统同构：数据平面 VFS 四区 + 控制平面级联取消
+真正值得拆成多 Agent 系统的 **信息增量黄金判据** 只有三条：
+1. **上下文容量或专注度隔离**：让子进程在私有沙盒里消化 100K 杂乱日志或 50 个源码文件，提炼后只通过 `/artifacts` 向上游返回 300 Token 精准结论，防止污染主控上下文；
+2. **并行探索与独立工具权限**：例如 10 路并行检索比价 / 多通道风控核查，或者将“高危退款工具”与“公网客服对话”隔离在不同权限进程中；
+3. **消除确认偏误的独立评审视角**：剥离前序执行者的 `reasoning_content` / CoT，让异源评审者只看事实证据与最终产物，彻底切断“顺着上文思路一起犯错”的认知锚定。
 
-* **数据平面 VFS 四区**：`/readonly`（全局不可变基线）、`/scratch/<worker>`（进程私有写时复制工作区）、`/ipc`（结构化轻量信封，只传句柄不拷大文本）、`/artifacts`（WORM 写一次归档）；
-* **控制平面级联取消**：并行竞态一旦有 Worker 抢到原子锁获胜，必须立即向其余分支广播 `SIGTERM`，超时未退出者升级 `SIGKILL`，保证 **0 孤儿任务**。
+## 2. 操作系统同构：用进程、线程与 VFS 彻底看穿多 Agent
 
-## 3. 动手实践（Lab 6.1）
-在右侧 **「多 Agent 操作系统同构与控制平面模拟器」** 切换三种拓扑模式，并触发 **「首胜锁 + 级联取消」** 观察控制平面 WAL 信号轨迹；你也可以在本地运行 `uv --directory labs run agent-lab verify lab-06-01` 验收离线 Python 引擎！
+很多多 Agent 框架造了一堆玄乎的名词（Crew、Swarm、Graph、Team），但如果你熟悉操作系统与 .NET 并发模型，它们本质上只有两套经典同构映射：
+
+| 多 Agent 架构概念 | 操作系统 / .NET 9 同构原语 | 适用场景 | 风险与治理要点 |
+| --- | --- | --- | --- |
+| **共享上下文子 Agent** | 同进程多线程 `Task`（共享内存） | 同一大任务内短平快的步骤切换 | 容易上下文串味与 Token 线性膨胀 |
+| **隔离上下文子 Agent** | 独立 OS 进程 / Docker 容器（隔离地址空间） | 日志排查、并行代码修改、高危工具执行 | 必须通过轻量 IPC 句柄传参，禁止把 50KB 原文塞进消息体 |
+| **数据平面 VFS 四区** | `/readonly` + `/scratch` + `/ipc` + `/artifacts` | 防止多 Worker 互相覆写文件与污染基线 | `/artifacts` 采用 WORM（写一次只读）归档 |
+| **控制平面级联取消** | `CancellationTokenSource.Cancel()` + `SIGTERM → SIGKILL` | 多路竞态探索（First-Wins Race） | 必须有原子首胜锁，否则产生 2 个冲突写入与孤儿计费任务 |
+
+### 数据平面 VFS 四区与控制平面级联取消全视图
+
+```text
+  Orchestrator (控制平面 · 维护 WAL 信号账本 + 原子 First-Wins Lock)
+    ├── Worker-A [pid:101] ──► 抢先写入 /artifacts/result.json ──► 拿到 First-Wins Lock!
+    ├── Worker-B [pid:102] ──◄ 立刻收到 SIGTERM ──► 优雅退出（释放工具连接）
+    └── Worker-C [pid:103] ──◄ 收到 SIGTERM 超时未响应 ──► 升级 SIGKILL 强杀（0 孤儿任务）
+
+  共享虚拟文件系统（VFS 四区职责隔离）：
+    /readonly/            只读基线配置与工单快照（所有 Worker 只读）
+    /scratch/<worker_id>/ 每个 Worker 私有写时复制临时目录（互不干扰）
+    /ipc/                 结构化轻量信封（只传 artifact_uri 与校验哈希，不传大文本）
+    /artifacts/           WORM 不可变成果归档区（原子提交，防半成品脏读）
+```
+
+## 3. C# 工程师最熟悉的代码直觉：防止“孤儿 Token 燃烧器”
+
+在 ASP.NET Core 中，如果你发起 `Task.WhenAny(workerA, workerB, workerC)` 却忘了把同一个 `CancellationTokenSource` 传进去并在首胜后调用 `cts.Cancel()`，剩下两个后台任务就会变成僵尸任务继续白白耗光数据库连接与算力。在多 Agent 里，一个孤儿 Worker 跑满 20 轮工具循环，一分钟就能烧掉几十美元！
+
+因此控制平面必须严格执行 **首胜原子锁 + 级联 `SIGTERM → SIGKILL` + WAL 审计日志**，把孤儿任务数量硬性压到 `0`。
+
+## 4. 动手实践与破坏性实验（Lab 6.1）
+
+1. 在右侧 **「多 Agent 操作系统同构与控制平面模拟器」** 中依次切换 **管理者 Plan-and-Act / 去中心化 Handoff / 并行竞态 First-Wins** 三种拓扑，对比各模式下的上下文隔离边界与 Token 开销；
+2. 点击触发 **「首胜锁 + 级联取消」**，仔细观察控制平面 WAL 日志如何记录 `LOCK_ACQUIRED → SIGTERM_SENT → SIGKILL_ESCALATED → ORPHANS=0` 的完整生命周期；
+3. 进阶验证：在本地或 Codespaces 运行 `uv --directory labs run agent-lab verify lab-06-01`，把确定性 Python 多 Agent 控制平面引擎的单元测试也一并跑通！

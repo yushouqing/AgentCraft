@@ -9,3 +9,19 @@ questions:
       - 所有子 Agent 必须共享同一个可变全局变量字典
     correctIndex: 1
     explanation: 拆分多 Agent 必须服从信息增量与操作系统隔离原则，避免无意义的多模型传话与共模偏误放大。
+  - id: q-06-01-2
+    prompt: 在多 Agent 数据平面 VFS 四区设计中，为什么 /ipc 信封只传递 /artifacts 句柄与哈希，而严禁把 50KB 原始日志直接拷贝进多条 Agent 消息？
+    options:
+      - '避免大文本在多个 Agent 上下文中反复复制造成 Token 账单指数膨胀和注意力稀释，同时保证 /artifacts 具备 WORM 不可变归档特性'
+      - '因为 JSON 无法传输超过 1KB 的字符串'
+      - '因为操作系统不允许在目录间读取文件'
+    correctIndex: 0
+    explanation: 传句柄（Pass-by-Reference）而不是传巨型上下文拷贝，是操作系统 IPC 与生产级多 Agent 降本提效的共同铁律。
+  - id: q-06-01-3
+    prompt: 在并行多路竞态（First-Wins Race）场景中，一旦 Worker-A 抢到原子首胜锁，控制平面应当如何处置仍在运行的 Worker-B 和 Worker-C？
+    options:
+      - '放任它们继续跑完 20 轮工具调用再丢弃结果'
+      - '立即广播 SIGTERM 优雅取消，对超时未退出者升级 SIGKILL 强杀并记录 WAL 账本，确保 0 孤儿计费任务'
+      - '立刻重启整个集群宿主机'
+    correctIndex: 1
+    explanation: 级联取消（类比 C# CancellationTokenSource.Cancel() + SIGTERM → SIGKILL）能彻底杜绝后台孤儿 Worker 持续烧 Token 与并发写冲突。

@@ -9,3 +9,19 @@ questions:
       - 关闭所有 JSON Schema 参数校验
     correctIndex: 1
     explanation: 命名空间强隔离 + 拒绝重名注册可彻底阻断 Tool Shadowing，而按需 tool_search 能把海量工具的常驻上下文开销砍掉一半以上。
+  - id: q-03-02-2
+    prompt: 在 MCP（Model Context Protocol）生态中，Tools、Resources 与 Prompts 三类原语的核心分工是什么？
+    options:
+      - '三者完全等价，只是起名不同'
+      - 'Tools 负责由模型主动触发的动作/计算，Resources 负责由应用/用户按 URI 挂载的只读数据，Prompts 负责可复用的标准任务模板'
+      - 'Resources 专门用来执行数据库 DROP TABLE 操作'
+    correctIndex: 1
+    explanation: 清晰区分“模型自主决策调用（Tools）”与“受控只读上下文供给（Resources）”，能大幅降低权限边界混乱与提示注入风险。
+  - id: q-03-02-3
+    prompt: 为什么大型企业不应在每次对话第 1 轮就把 200 个 MCP 工具的完整 JSON Schema 全部塞进系统请求？
+    options:
+      - '海量工具 Schema 会立刻吞噬数万 Token、拖慢首字延迟，还会引发工具选择混淆；应只常驻高频核心工具 + tool_search 按需装载'
+      - '因为 JSON 文件最多只能包含 10 个对象'
+      - '因为 MCP 协议规定每个服务只能暴露 1 个工具'
+    correctIndex: 0
+    explanation: 渐进式工具发现（Progressive Tool Discovery）既保护了静态前缀缓存稳定性，又显著提升了工具路由准确率。

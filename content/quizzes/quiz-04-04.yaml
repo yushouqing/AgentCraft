@@ -9,3 +9,19 @@ questions:
       - 因为 SQL 无法按日期排序
     correctIndex: 1
     explanation: 数据走旁路大通道、控制走 LLM 小摘要、展示走强白名单声明式组件、权限下沉数据层，是“代码作为元能力”落地企业的标准范式。
+  - id: q-04-04-2
+    prompt: 在 Text-to-SQL / 数据分析 Agent 场景里，为了防止大模型生成的 SQL 查出其他租户数据或执行写操作，正确的双层防线是什么？
+    options:
+      - '只在 System Prompt 里写“请你自觉不要查别人的数据”'
+      - '在只读数据库账号与 SQL AST 解析/参数化租户隔离层强制注入 tenant_id 过滤，并严禁多语句分号堆叠与任何 DML/DDL 写关键字'
+      - '把数据库密码直接写进前端页面'
+    correctIndex: 1
+    explanation: 权限与只读约束永远必须由确定性数据层和 AST 守卫强制执行，Prompt 提示词只能作为辅助体验优化，绝不可充当安全边界。
+  - id: q-04-04-3
+    prompt: '为什么在 A2UI（声明式 UI 协议）校验器里，即使白名单组件本身安全，也必须拒绝带有 javascript: URL 或未声明危险事件属性（如 onClick 注入代码）的节点？'
+    options:
+      - '防止攻击者借白名单链接/属性字段绕过标签过滤，在管理员浏览器上下文里触发存储型或反射型 XSS'
+      - '因为浏览器不支持 https 链接'
+      - '因为 JSON 不允许包含 URL 字符串'
+    correctIndex: 0
+    explanation: 白名单组件协议必须同时约束“组件类型 + 属性 Schema + URL 协议白名单（仅 https/相对路径）”，不留任何脚本执行缝隙。
