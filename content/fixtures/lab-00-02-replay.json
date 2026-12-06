@@ -1,0 +1,10 @@
+[
+  { "eventId": "l02-1", "timestampMs": 50, "kind": "state_snapshot", "payload": { "label": "Turn 1 发送前", "state": { "turns": 2 } } },
+  { "eventId": "l02-2", "timestampMs": 100, "kind": "llm_request", "payload": { "turn": 1, "cache": { "totalTokens": 38, "cachedTokens": 0, "uncachedTokens": 38, "cacheHitRatio": 0 } } },
+  { "eventId": "l02-3", "timestampMs": 180, "kind": "llm_response", "payload": { "turn": 1, "prompt_tokens": 38, "completion_tokens": 19, "cached_tokens": 0, "latency_ms": 80 } },
+  { "eventId": "l02-4", "timestampMs": 210, "kind": "state_snapshot", "payload": { "label": "Turn 2 发送前", "state": { "turns": 4 } } },
+  { "eventId": "l02-5", "timestampMs": 240, "kind": "llm_request", "payload": { "turn": 2, "cache": { "totalTokens": 74, "cachedTokens": 38, "uncachedTokens": 36, "cacheHitRatio": 0.5135 } } },
+  { "eventId": "l02-6", "timestampMs": 310, "kind": "llm_response", "payload": { "turn": 2, "prompt_tokens": 74, "completion_tokens": 30, "cached_tokens": 38, "latency_ms": 70 } },
+  { "eventId": "l02-7", "timestampMs": 320, "kind": "assertion_result", "payload": { "name": "two_turns_completed", "passed": true, "message": "完整保留 4 条结构化消息历史" } },
+  { "eventId": "l02-8", "timestampMs": 330, "kind": "run_complete", "payload": { "ok": true } }
+]

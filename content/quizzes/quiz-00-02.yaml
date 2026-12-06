@@ -1,0 +1,11 @@
+id: quiz-00-02
+stage: 0
+questions:
+  - id: q-00-02-1
+    prompt: 在 Python 中编写生产级 Agent 时，哪项最等价于 C# 的 record class + xUnit 工程习惯？
+    options:
+      - 全程用未校验的裸 dict 与 print 人工肉眼观察
+      - 用 @dataclass / Pydantic 定义结构化消息与工具载荷，并用 pytest 编写自动化断言
+      - 把所有业务逻辑写进超长系统提示词替代代码
+    correctIndex: 1
+    explanation: 强类型数据模型与自动化断言能将字段拼写错误、参数畸形等低级故障消灭在提交前。

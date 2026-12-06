@@ -1,0 +1,16 @@
+id: case-00-05
+stage: 0
+difficulty: '3'
+isShopPilot: true
+shopPilotVersion: v0.1
+title: '编排光谱抉择：同一笔售后退款在规则引擎、工作流与自主 Agent 中的边界'
+maturity: production
+context: >
+  产品经理希望“所有售后全交给一个超级自主 Agent 处理”，覆盖常规 7 天退货与复杂跨国破损理赔。
+failurePattern: >
+  全量上自主 Agent 后，简单的常规退货平均耗费 4 轮 LLM 调用（延迟 8 秒、成本翻 6 倍），还偶发跳过财务风控校验。
+rootCause: >
+  违背“从简到繁”编排原则，把本该确定性执行的合规流程交给了概率自由探索。
+productionFix: >
+  改为混合编排：80% 标准化退货走确定性工作流（单次意图分类 + 固定代码步骤，延迟 <1s、零越权）；仅将 20% 复杂疑难理赔路由给带步数与权限护栏的自主 Agent。
+lastReviewedAt: '2026-12-06'

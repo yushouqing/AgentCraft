@@ -1,0 +1,121 @@
+---
+id: ch-00-04
+stageSlug: stage-00
+masteryLevel: L1
+stage: 0
+order: 4
+title: 从玩具 Demo 到可靠系统：Harness 外壳、编排光谱与上下文消融
+subtitle: 为什么“能跑通 Demo”离上线还差十万八千里？亲手破坏 4 个上下文要素并完成 Capstone 0
+estimatedMinutes: 30
+maturity: production
+shopPilotVersion: v0.1
+runtimeBadges:
+  - T2 网页 Python（零 Key 可编程模拟）
+prerequisites:
+  - ch-00-03
+csharpAnalogies:
+  - agentConcept: Harness 五要素（上下文/工具/约束/验证/纠正）
+    csharpEquivalent: ASP.NET Core Middleware + FluentValidation + Polly 熔断重试
+    explanation: 模型决定能力上限，Harness 决定生产下限。把最大步数上限、参数校验与故障兜底写进确定性代码，绝不指望模型自觉遵守。
+  - agentConcept: 编排光谱（单次调用 → 工作流 → 自主 Agent）
+    csharpEquivalent: 纯函数 → 固定状态机/Saga → 动态规则编排引擎
+    explanation: 工程铁律：能用普通代码和确定性工作流解决的环节绝不滥用自主 Agent，生产系统大多是“工作流骨架 + 局部自主节点”的混合编排。
+caseIds:
+  - case-00-04
+  - case-00-05
+labIds:
+  - lab-00-04
+labKind: pyodide
+capstoneTitle: 'Capstone 0：ShopPilot v0.1 三态编排选型实战'
+capstoneChecklist:
+  - 跑通下方 Lab 0.4 上下文消融实验，并理解缺少 tool_result 为何会引发死循环
+  - 在代码中配置确定性 max_steps=3 步数熔断上限（Harness 约束要素）
+  - 完成本页底部的架构师编排光谱权衡自测并拿到 100 分
+starterCode: |
+  import json
+  from agent_lab_sdk import AgentLabClient, LabAssertions, TraceEmitter
+
+  # Lab 0.4：上下文消融破坏与 Harness 步数熔断实验
+  TOOLS = [
+      {
+          "type": "function",
+          "function": {
+              "name": "get_order_status",
+              "description": "查询订单状态",
+              "parameters": {"type": "object", "properties": {"order_id": {"type": "string"}}, "required": ["order_id"]},
+          },
+      }
+  ]
+
+  def run_agent(client: AgentLabClient, emitter: TraceEmitter, drop_tool_result: bool, max_steps: int = 3):
+      messages = [
+          {"role": "system", "content": "你是 ShopPilot 助手，查单必须先调用 get_order_status。"},
+          {"role": "user", "content": "查一下 ORD-1001"},
+      ]
+      steps = 0
+      final_answer = ""
+      while steps < max_steps:
+          steps += 1
+          res = client.chat_completions(messages=messages, tools=TOOLS)
+          msg = (res.get("choices") or [{}])[0].get("message", {})
+          messages.append(msg)
+          tool_calls = msg.get("tool_calls") or []
+          if not tool_calls:
+              final_answer = msg.get("content") or ""
+              break
+          if not drop_tool_result:
+              for tc in tool_calls:
+                  messages.append({"role": "tool", "tool_call_id": tc["id"], "content": '{"status":"已发货"}'})
+          emitter.emit("state_snapshot", {
+              "label": f"{'破坏组' if drop_tool_result else '正常组'} Step {steps}",
+              "state": {"drop_tool_result": drop_tool_result, "steps": steps, "msg_count": len(messages)}
+          })
+      return steps, final_answer
+
+  def run_lab(client: AgentLabClient, assertions: LabAssertions, emitter: TraceEmitter):
+      # 对照 1：故意丢失 tool_result，观察 Agent 盲目重试并被 Harness max_steps=3 兜底拦停
+      bad_steps, bad_ans = run_agent(client, emitter, drop_tool_result=True, max_steps=3)
+      print(f"[消融破坏组] 步数={bad_steps}, 最终回复='{bad_ans}' (被 max_steps 熔断)")
+
+      # 对照 2：完整回传 tool_result，两轮即干净收敛
+      ok_steps, ok_ans = run_agent(client, emitter, drop_tool_result=False, max_steps=3)
+      print(f"[完整正常组] 步数={ok_steps}, 最终回复='{ok_ans}'")
+
+      assertions.check("broken_hits_max_steps", bad_steps == 3 and bad_ans == "", "丢失 tool_result 时应陷入重复调用并由 max_steps=3 兜底熔断")
+      assertions.check("healthy_converges_fast", ok_steps == 2 and "已发货" in ok_ans, "完整上下文应在 2 轮内精准收敛")
+extensionTiers:
+  l1Ids:
+    - ext-00-l1
+  l2Ids:
+    - ext-00-l2
+  l3Ids:
+    - ext-00-l3
+quizId: quiz-00-04
+references:
+  - title: Building Effective Agents
+    source: Anthropic Engineering Blog
+    url: https://www.anthropic.com/engineering/building-effective-agents
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. 生产公式与五层工程演进
+
+走出 Demo 后，所有一线工程团队都会达成同一共识——决定系统稳定性的核心公式是：
+
+`生产级 Agent = Model + Harness（上下文 + 工具 + 约束 + 验证 + 纠正）`
+
+整个 AI 应用工程沿着层层包含的五波演进推进（后续 Stage 1–6 将逐层攻克）：
+
+`提示工程 ⊂ 上下文工程 ⊂ Harness 工程 ⊂ Loop 工程 ⊂ Graph 工程`
+
+## 2. 编排光谱：从简到繁的架构师铁律
+
+并非所有 AI 需求都需要自主 Agent：
+1. **单次 LLM 调用**：分类、摘要、结构化抽取；
+2. **确定性工作流（Workflow）**：强合规、步骤固定、攻击面限单节点（如财务审核流水线）；
+3. **自主 Agent**：探索路径开放、需根据中间观察动态决策（如复杂排障、深度调研），**必须配置最大步数与退出护栏**；
+4. **混合编排（生产主流）**：外层确定性代码/工作流控节奏，内层把开放子问题交给受控 Agent。
+
+## 3. 动手实践（Lab 0.4 + Capstone 0）：亲眼看消融崩溃与 Harness 熔断
+
+右侧代码同时运行“故意丢弃 `tool_result` 的破坏组”和“完整正常组”，点击 **「零Key模拟」**，在 **「执行瀑布树」** 和 **「状态 Diff」** 中亲眼见证为什么没有确定性 `max_steps` 约束的 Agent 会瞬间烧穿你的账单！

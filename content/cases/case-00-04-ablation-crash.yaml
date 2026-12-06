@@ -1,0 +1,15 @@
+id: case-00-04
+stage: 0
+difficulty: '2'
+isShopPilot: false
+title: '上下文四维消融复盘：漏传 tool_result 引发的无限查单死循环'
+maturity: production
+context: >
+  某团队在重构 Agent 消息队列时，为了“节省 Token”在工具执行后只打印了日志，没有把 tool_result 写回下一轮 messages。
+failurePattern: >
+  模型连续 47 次重复发出完全相同的 get_order_status("ORD-1001") 调用，直到触发上游速率限制才被迫中断。
+rootCause: >
+  上下文由静态前缀（系统提示+工具定义）和动态轨迹（用户消息+思考/回复+工具结果）构成；缺失工具结果会让模型误以为自己从未查过订单。
+productionFix: >
+  严格保持 tool_call 与 tool_result 成对回传，同时在 Harness 外壳强制设置 max_steps 与重复调用指纹熔断器，杜绝无界循环。
+lastReviewedAt: '2026-12-06'

@@ -1,0 +1,10 @@
+[
+  { "eventId": "l04-1", "timestampMs": 100, "kind": "llm_request", "payload": { "turn": 1, "cache": { "totalTokens": 45, "cachedTokens": 0, "uncachedTokens": 45, "cacheHitRatio": 0 } } },
+  { "eventId": "l04-2", "timestampMs": 180, "kind": "llm_response", "payload": { "turn": 1, "prompt_tokens": 45, "completion_tokens": 22, "cached_tokens": 0, "latency_ms": 80 } },
+  { "eventId": "l04-3", "timestampMs": 190, "kind": "state_snapshot", "payload": { "label": "破坏组 Step 1", "state": { "drop_tool_result": true, "steps": 1, "msg_count": 3 } } },
+  { "eventId": "l04-4", "timestampMs": 260, "kind": "state_snapshot", "payload": { "label": "破坏组 Step 3 (max_steps 熔断)", "state": { "drop_tool_result": true, "steps": 3, "msg_count": 5 } } },
+  { "eventId": "l04-5", "timestampMs": 320, "kind": "state_snapshot", "payload": { "label": "正常组 Step 2 (精准收敛)", "state": { "drop_tool_result": false, "steps": 2, "msg_count": 4 } } },
+  { "eventId": "l04-6", "timestampMs": 340, "kind": "assertion_result", "payload": { "name": "broken_hits_max_steps", "passed": true, "message": "丢失 tool_result 被 max_steps=3 拦停" } },
+  { "eventId": "l04-7", "timestampMs": 345, "kind": "assertion_result", "payload": { "name": "healthy_converges_fast", "passed": true, "message": "完整上下文 2 轮精准收敛" } },
+  { "eventId": "l04-8", "timestampMs": 350, "kind": "run_complete", "payload": { "ok": true } }
+]

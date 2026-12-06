@@ -1,0 +1,92 @@
+---
+id: ch-00-02
+stageSlug: stage-00
+masteryLevel: L1
+stage: 0
+order: 2
+title: C# 工程师 20% 极速入门 Python：类型标注与首个对话调用
+subtitle: 不背枯燥语法书，只学写 AI Agent 真正高频用到的 20% Python，全程 C# 思维精确对照
+estimatedMinutes: 25
+maturity: production
+shopPilotVersion: v0.1a
+runtimeBadges:
+  - T2 网页 Python（零 Key 可编程模拟）
+prerequisites:
+  - ch-00-01
+csharpAnalogies:
+  - agentConcept: Python dict / dataclass / Pydantic
+    csharpEquivalent: C# Dictionary<string, object> / record class
+    explanation: 构造发给大模型的 messages 列表和 tool_calls 参数时，几乎全部围绕字典、列表和类型化数据类展开。
+  - agentConcept: uv + pytest + asyncio
+    csharpEquivalent: dotnet CLI / NuGet + xUnit + async/await Task
+    explanation: 现代 Python 工程已高度规范化：uv 负责极速依赖管理，pytest 负责自动化断言，asyncio 负责并发流式调用。
+caseIds:
+  - case-00-02
+labIds:
+  - lab-00-02
+labKind: pyodide
+starterCode: |
+  from dataclasses import dataclass
+  from agent_lab_sdk import AgentLabClient, LabAssertions, TraceEmitter
+
+  # C# 工程师对照：类似 `public record ChatTurn(string Role, string Content);`
+  @dataclass
+  class ChatTurn:
+      role: str
+      content: str
+
+      def to_api_dict(self) -> dict[str, str]:
+          return {"role": self.role, "content": self.content}
+
+  def run_lab(client: AgentLabClient, assertions: LabAssertions, emitter: TraceEmitter):
+      # 用强类型列表组装多轮标准 messages 骨架
+      history: list[ChatTurn] = [
+          ChatTurn("system", "你是 ShopPilot 技术支持助手，回答简洁准确。"),
+          ChatTurn("user", "你好，帮我确认一下退货时效是几天？"),
+      ]
+
+      emitter.emit("state_snapshot", {"label": "Turn 1 发送前", "state": {"turns": len(history)}})
+      res1 = client.chat_completions(messages=[m.to_api_dict() for m in history])
+      reply1 = (res1.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+      print("Turn 1 回复:", reply1)
+
+      history.append(ChatTurn("assistant", reply1))
+      history.append(ChatTurn("user", "那如果是未拆封的电子产品呢？"))
+      emitter.emit("state_snapshot", {"label": "Turn 2 发送前", "state": {"turns": len(history)}})
+
+      res2 = client.chat_completions(messages=[m.to_api_dict() for m in history])
+      reply2 = (res2.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+      print("Turn 2 回复:", reply2)
+
+      assertions.check("two_turns_completed", len(history) == 4, "应完整保留 4 条结构化消息历史")
+      assertions.check("policy_grounded", "7" in reply1 or "七" in reply1, "首轮应准确回答 7 天无理由退货政策")
+      assertions.check("followup_answered", len(reply2) > 5, "第二轮追问应获得有效回复")
+extensionTiers:
+  l1Ids:
+    - ext-00-l1
+  l2Ids:
+    - ext-00-l2
+  l3Ids:
+    - ext-00-l3
+quizId: quiz-00-02
+references:
+  - title: OpenAI Chat Completions API Specification
+    source: OpenAI Platform Docs
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. C# 工程师只需掌握这 20% Python
+
+你完全不需要从头刷一遍 40 小时的 Python 基础课。写生产级 AI Agent，90% 的代码只会用到以下 5 个一一对应的特性：
+
+| C# 写法 | Python 3.12 等价写法 | 在 Agent 中的用途 |
+| :--- | :--- | :--- |
+| `record Order(string Id, double Amount)` | `@dataclass class Order: id: str; amount: float` | 结构化消息、状态与工具参数 |
+| `List<Dictionary<string, object>>` | `list[dict[str, Any]]` | `messages` 与 `tools` JSON 载荷 |
+| `JsonSerializer.Deserialize<T>(s)` | `json.loads(s)` / `json.dumps(obj)` | 解析大模型返回的 `tool_calls` 参数 |
+| `async Task<T>` + `IAsyncEnumerable<T>` | `async def` + `async for` | 流式 Token 渲染与并发多工具执行 |
+| `xUnit [Fact]` + `Assert.Equal` | `pytest` + `assert` | Agent 确定性契约测试与离线评测 |
+
+## 2. 动手实践（Lab 0.2）：跑通你的第一个多轮 Python 对话客户端
+
+右侧代码用类似 C# `record` 的 `@dataclass` 封装了 `ChatTurn`，并连续发起两轮多轮对话。点击 **「零Key模拟」** 运行后，切换 **「KV Cache X光」** 和 **「状态 Diff」** 标签页，观察第二轮是如何自动复用第一轮前缀的！

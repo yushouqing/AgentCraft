@@ -1,0 +1,11 @@
+id: quiz-00-03
+stage: 0
+questions:
+  - id: q-00-03-1
+    prompt: 关于大模型 Function Calling（工具调用），以下哪项理解是正确的？
+    options:
+      - 大模型在云端 GPU 内部直接连接你的公司数据库执行 SQL
+      - 大模型只输出结构化的工具调用意图（函数名与 JSON 参数），由你的宿主程序执行后将结果以 role="tool" 回传
+      - 一旦注册了工具，大模型就永远不会再产生幻觉
+    correctIndex: 1
+    explanation: 模型只负责决策与生成调用参数；真正执行代码、控制权限和回传观察结果的是你写的确定性宿主程序。

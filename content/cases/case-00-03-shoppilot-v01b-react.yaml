@@ -1,0 +1,16 @@
+id: case-00-03
+stage: 0
+difficulty: '1'
+isShopPilot: true
+shopPilotVersion: v0.1b
+title: 'ShopPilot v0.1b：装上只读工具后的首个可信 ReAct 查单循环'
+maturity: production
+context: >
+  ShopPilot v0.1a 因缺乏实时订单数据频繁编造物流状态。团队为其注册了只读工具 get_order_status(order_id)。
+failurePattern: >
+  初版虽然把工具传给了模型，但收到 tool_calls 后忘了把工具结果回传给模型，直接把原始 JSON 甩给了终端用户。
+rootCause: >
+  误以为 Function Calling 只需调一次 LLM；实际上工具结果必须作为 role="tool" 追加回上下文，由第二轮 LLM 消化后再生成自然语言回复。
+productionFix: >
+  补全标准 ReAct 两段闭环（模型提议 tool_calls → 宿主确定性查库 → 追加 role="tool" → 模型基于真值总结回复），客服幻觉率从 38% 降至 0%。
+lastReviewedAt: '2026-12-06'

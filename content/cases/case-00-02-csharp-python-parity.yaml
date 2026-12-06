@@ -1,0 +1,15 @@
+id: case-00-02
+stage: 0
+difficulty: '1'
+isShopPilot: false
+title: 'C# 后端转型实录：为什么用 @dataclass 强类型封装消息比裸拼 dict 更稳'
+maturity: production
+context: >
+  一名资深 .NET 工程师初次用 Python 写客服原型，全程用裸字典 dict 手写 role 和 content 字段。
+failurePattern: >
+  多轮循环中把 "assistant" 拼错成 "assitant"，且未做类型检查，上线后导致上下文角色错位、模型答非所问。
+rootCause: >
+  把 Python 当作“随便写脚本语言”而丢掉了 C# 工程师最宝贵的强类型契约与自动化单测素养。
+productionFix: >
+  使用 @dataclass / Pydantic + Literal 角色枚举封装消息与工具载荷，配合 pytest 自动化单测，把低级字段拼写错误在本地 1 秒内拦住。
+lastReviewedAt: '2026-12-06'

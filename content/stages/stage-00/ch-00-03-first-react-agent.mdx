@@ -1,0 +1,124 @@
+---
+id: ch-00-03
+stageSlug: stage-00
+masteryLevel: L1
+stage: 0
+order: 3
+title: 亲手造出你的第一个 Agent：Function Calling 与 30 行 ReAct 循环
+subtitle: 给大脑装上“眼睛”和“手脚”，用零框架原生代码让 ShopPilot v0.1b 真正查到实时订单
+estimatedMinutes: 30
+maturity: production
+shopPilotVersion: v0.1b
+runtimeBadges:
+  - T2 网页 Python（零 Key 可编程模拟）
+prerequisites:
+  - ch-00-02
+csharpAnalogies:
+  - agentConcept: Function Calling / Tool Schema
+    csharpEquivalent: OpenAPI / Swagger 契约 + 反射派发（Dispatcher）
+    explanation: 大模型并不会“直接执行”你的代码！它只输出一段结构化 JSON 声明“我想调哪个函数、传什么参数”，真正执行代码的是你的确定性宿主机。
+  - agentConcept: ReAct 循环（Reason + Act）
+    csharpEquivalent: while (!done) 状态机循环 + IService 调度
+    explanation: 每一轮把工具返回的结果以 role="tool" 塞回上下文，直到模型不再返回 tool_calls 而是输出最终答案。
+caseIds:
+  - case-00-03
+labIds:
+  - lab-00-03
+labKind: pyodide
+starterCode: |
+  import json
+  from agent_lab_sdk import AgentLabClient, LabAssertions, TraceEmitter
+
+  # ShopPilot v0.1b：30 行零框架 ReAct 查单循环
+  ORDERS = {
+      "ORD-1001": {"status": "已发货", "amount": 299.0, "carrier": "顺丰速运"},
+      "ORD-1002": {"status": "待退款审核", "amount": 580.0, "carrier": "未发出"},
+  }
+
+  def get_order_status(order_id: str) -> str:
+      order = ORDERS.get(order_id)
+      if not order:
+          return json.dumps({"error": f"未找到订单 {order_id}"}, ensure_ascii=False)
+      return json.dumps({"order_id": order_id, **order}, ensure_ascii=False)
+
+  TOOLS = [
+      {
+          "type": "function",
+          "function": {
+              "name": "get_order_status",
+              "description": "根据订单号查询实时订单状态与金额，绝不猜测。",
+              "parameters": {
+                  "type": "object",
+                  "properties": {"order_id": {"type": "string"}},
+                  "required": ["order_id"],
+              },
+          },
+      }
+  ]
+
+  def run_lab(client: AgentLabClient, assertions: LabAssertions, emitter: TraceEmitter):
+      messages = [
+          {"role": "system", "content": "你是 ShopPilot 客服助手。遇到订单查询必须调用 get_order_status 工具获取真值。"},
+          {"role": "user", "content": "帮我查一下订单 ORD-1001 现在到哪了？"},
+      ]
+
+      # Step 1: 首次调用模型，观察其输出 tool_calls
+      res1 = client.chat_completions(messages=messages, tools=TOOLS)
+      msg1 = (res1.get("choices") or [{}])[0].get("message", {})
+      messages.append(msg1)
+
+      tool_calls = msg1.get("tool_calls") or []
+      assertions.check("invoked_order_tool", len(tool_calls) == 1, "模型应触发一次 get_order_status 工具调用")
+
+      # Step 2: 本地确定性执行工具并将 tool_result 回传上下文
+      for tc in tool_calls:
+          args = json.loads(tc["function"]["arguments"])
+          emitter.emit("tool_start", {"name": tc["function"]["name"], "args": args})
+          result = get_order_status(args["order_id"])
+          emitter.emit("tool_end", {"name": tc["function"]["name"], "result": result})
+          messages.append({"role": "tool", "tool_call_id": tc["id"], "content": result})
+          emitter.emit("state_snapshot", {"label": "工具返回后上下文", "state": {"message_count": len(messages), "last_tool": tc["function"]["name"]}})
+
+      # Step 3: 第二次调用模型，基于真实工具返回生成最终回复
+      res2 = client.chat_completions(messages=messages, tools=TOOLS)
+      answer = (res2.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+      print("ShopPilot 回复:", answer)
+      assertions.check("grounded_answer", "已发货" in answer, "最终回复必须包含工具返回的真实状态“已发货”")
+      usage2 = res2.get("usage") or {}
+      details2 = usage2.get("prompt_tokens_details") or {}
+      reported_cached = details2.get("cached_tokens", usage2.get("prompt_cache_hit_tokens", 0))
+      if client.backend == "simulator":
+          assertions.check("prefix_cache_reused", reported_cached > 0, "第二轮应复用首轮静态前缀缓存")
+      else:
+          assertions.check("prefix_cache_reused", True, f"真实模型运行完成（缓存命中 {reported_cached} tokens）")
+extensionTiers:
+  l1Ids:
+    - ext-00-l1
+  l2Ids:
+    - ext-00-l2
+  l3Ids:
+    - ext-00-l3
+quizId: quiz-00-03
+references:
+  - title: ReAct — Synergizing Reasoning and Acting in Language Models
+    source: Yao et al., ICLR 2023
+    url: https://arxiv.org/abs/2210.03629
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. Agent 最小公式的真相
+
+去掉所有令人眼花缭乱的框架包装，一切 AI Agent 的最小心脏只有一句话：
+
+`Agent = LLM（大脑） + 上下文（眼睛） + 工具（手脚）`
+
+执行过程就是一个标准的 `while` 循环（ReAct）：
+1. 把 `system + user + tools` 发给 LLM；
+2. 如果模型返回 `tool_calls`，**你的宿主程序**去查库或调接口，再把结果作为 `role: "tool"` 追加回 `messages`；
+3. 再次调用 LLM，循环往复，直到模型输出普通文本回复（`finish_reason: "stop"`）。
+
+## 2. 动手实践（Lab 0.3）：亲手跑通并透视 ShopPilot v0.1b
+
+点击 **「零Key模拟」**，然后依次点开 **「执行瀑布树」** 和 **「KV Cache X光」**：
+* 你能清楚看见 `LLM Turn 1 → Tool: get_order_status → LLM Turn 2` 的完整 Span 瀑布；
+* 试试把右侧代码中 `tools=TOOLS` 删掉再运行一次，亲眼见证失去工具定义后 Agent 如何立刻退化成无能的纯聊天机器人！

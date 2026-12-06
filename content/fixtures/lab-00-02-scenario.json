@@ -1,0 +1,22 @@
+{
+  "labId": "lab-00-02",
+  "rules": [
+    {
+      "when_last_role": "user",
+      "when_user_contains": "未拆封",
+      "response": {
+        "content": "未拆封且完好不影响二次销售的电子产品，同样支持 7 天无理由退货，运费按平台标准执行。"
+      }
+    },
+    {
+      "when_last_role": "user",
+      "when_user_contains": "退货时效",
+      "response": {
+        "content": "ShopPilot 标准政策为签收起 7 天内支持无理由退货。"
+      }
+    }
+  ],
+  "fallback": {
+    "content": "您好，我是 ShopPilot 助手，请问有什么可以帮您？"
+  }
+}
