@@ -1,0 +1,18 @@
+[project]
+name = "agent-lab-cli"
+version = "0.1.0"
+description = "Offline deterministic verification CLI for AgentCraft T3 production labs"
+requires-python = ">=3.12"
+dependencies = [
+    "agent-lab-sdk",
+]
+
+[project.scripts]
+agent-lab = "lab_cli.cli:entry"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lab_cli"]
