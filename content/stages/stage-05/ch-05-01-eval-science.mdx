@@ -1,0 +1,50 @@
+---
+id: ch-05-01
+stageSlug: stage-05
+masteryLevel: L3
+stage: 5
+order: 1
+title: Model + Harness 评估科学：Pass@k、McNemar 检验与多重比较陷阱
+subtitle: 'ShopPilot v0.6a：告别“肉眼看 3 条好例子就上线”的炼金术，在右侧统计实验台亲手识破假提升与 26.5% 假阳性陷阱'
+estimatedMinutes: 35
+maturity: production
+shopPilotVersion: v0.6a
+runtimeBadges:
+  - T1 交互统计沙盒（零 Key 实时模拟）
+prerequisites:
+  - ch-04-04
+csharpAnalogies:
+  - agentConcept: Model + Harness 联合评测 + 配对 McNemar 检验 + 预算—能力曲线
+    csharpEquivalent: BenchmarkDotNet 受控对照基准测试 + 统计学假设检验（杜绝单次跑分噪声误导）
+    explanation: C# 性能优化绝不靠“我本地跑一次感觉快了”；Agent 属于概率软件，必须用配对统计检验区分真实提升与随机波动，并按任务步数预算绘制完整能力曲线。
+caseIds:
+  - case-05-01
+  - case-05-05
+labIds:
+  - lab-05-01
+labKind: t1_eval_sandbox
+extensionTiers:
+  l1Ids:
+    - ext-05-l1
+  l2Ids:
+    - ext-05-l2
+  l3Ids:
+    - ext-05-l3
+quizId: quiz-05-01
+references:
+  - title: τ-bench & Evaluating Agent Reliability via Pass^k
+    source: Yao et al., Sierra Research (2024–2025)
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. 评估 Agent 的两大科学原则
+
+1. **必须评估 `Model + Harness` 整体系统**：做**消融实验**（固定模型、开关某个组件）回答“该组件值不值得留”；做**模型替换实验**（固定中性 Harness、替换模型）回答“该不该换模型”。
+2. **用统计学纪律对抗肉眼幻觉**：
+   * **`Pass@k` vs `Pass^k`**：单次成功率 80% 时，连跑 5 次只要对 1 次（`Pass@5`）接近 100%，但要求 5 次全对（`Pass^5`）只有 **32.8%**！生产客服与财务场景必须盯紧 `Pass^k`；
+   * **配对 McNemar 检验**：只看同一题集上新旧两版“一胜一负”的分歧对 `(b, c)`。例如 50 题里新赢 8 题、旧赢 4 题，精确双侧 `p = 0.3877`，完全落入随机噪声；
+   * **多重比较陷阱（FWER）**：同时试 6 个 Prompt 变体并在 $\alpha=0.05$ 下挑最好看的一个，即便全无效果，撞出假显著的概率高达 **$1 - 0.95^6 \approx 26.5\%$**；
+   * **预算—能力曲线反转**：短预算下快模型领先不能外推到 10–20 步复杂排查任务。
+
+## 2. 动手实践（Lab 5.1 [T1]）
+在右侧 **「评估统计学交互实验台」** 切换三个标签页，亲手拖动滑块验证 `Pass@k` 与 `Pass^k` 的鸿沟、`b=8, c=4` 为什么统计不显著，以及 6 重比较 26.5% 假阳性陷阱！

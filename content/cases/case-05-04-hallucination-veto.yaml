@@ -1,0 +1,15 @@
+id: case-05-04
+stage: 5
+difficulty: '2'
+isShopPilot: false
+title: 反直觉实证：混合架构跑输单一方案，零容忍幻觉 Veto 拦下高分误判
+maturity: production
+context: >
+  团队把向量检索、图谱三元组和全量对话摘要一股脑塞进“豪华混合记忆架构”，并用普通加权平均 Rubric 自动打分，平均分高达 0.91。
+failurePattern: >
+  人工抽检却发现多条 0.92 高分回答礼貌且流畅，却在末尾编造了一条“VIP 客户可免单退货 90 天”的虚假条款，而单纯的 Contextual RAG 基线反而在真实准确率上显著更高。
+rootCause: >
+  冗余多路上下文注入反而增加了冲突噪声，且加权平均 Rubric 让“语气好、格式美、工具调用规范”的高分掩盖了致命政策幻觉。
+productionFix: >
+  在 Rubric 评测引擎中强制引入零容忍幻觉 Veto（命中编造政策直接 0 分否决），并采用异源双向交换 Judge + Cohen's κ > 0.7 标定，果断下线冗余记忆路径。
+lastReviewedAt: '2026-12-06'

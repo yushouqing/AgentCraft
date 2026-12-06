@@ -1,0 +1,60 @@
+---
+id: ch-05-04
+stageSlug: stage-05
+masteryLevel: L3
+stage: 5
+order: 4
+title: 双循环受控持续进化与不可自改可信根（Capstone 5）
+subtitle: 'ShopPilot v0.6 终局：从线上差评轨迹三层诊断 → 最小 diff 补丁 → 留出集零回归灰度发布，死守可信根（TCB）不可自改红线'
+estimatedMinutes: 40
+maturity: mixed
+shopPilotVersion: v0.6
+runtimeBadges:
+  - T3 本地 / Codespaces 离线验收
+prerequisites:
+  - ch-05-03
+csharpAnalogies:
+  - agentConcept: 在线执行 / 离线进化双循环 + 不可自改可信根（TCB）+ 留出集零回归自动回滚
+    csharpEquivalent: 生产只读运行面 + CI/CD 离线优化管线（受 Branch Protection 保护的测试/权限策略目录不可由 Bot 修改）
+    explanation: 如果允许自进化 Agent 修改自己的验收测试或安全策略，它只需把断言改成 assert True 就能“刷出 100% 满分”——死守 TCB 目录不可自改与留出集零回归门禁是工程底线。
+caseIds:
+  - case-05-06
+labIds:
+  - lab-05-04
+labKind: t3_cli
+cliCommand: 'uv --directory labs run agent-lab verify lab-05-04'
+capstoneTitle: 'Capstone 5：ShopPilot v0.6（科学评测、OTel 追踪与受控持续进化版）'
+capstoneChecklist:
+  - 在 Lab 5.1 交互统计实验台掌握 Pass@k vs Pass^k、McNemar 检验与 6 重比较 26.5% 假阳性陷阱
+  - 通过 Lab 5.2 完成零容忍幻觉 Veto、双向交换去偏与 Cohen κ > 0.7 校准
+  - 通过 Lab 5.3 跑通 OpenTelemetry GenAI 追踪与消融/替换双矩阵统计报告并导入收据
+  - 通过本页 Lab 5.4 跑通三层诊断、TCB 不可自改防线与留出集零回归自动回滚并导入收据
+extensionTiers:
+  l1Ids:
+    - ext-05-l1
+  l2Ids:
+    - ext-05-l2
+  l3Ids:
+    - ext-05-l3
+quizId: quiz-05-04
+references:
+  - title: GEPA, DSPy & Controlled Self-Improving Agent Harnesses
+    source: Stanford NLP & Production Agent Evolution Practice (2025–2026)
+lastReviewedAt: '2026-12-06'
+---
+
+## 1. 在线执行与离线进化的双循环解耦
+
+绝不要让线上正在服务客户的 Agent “边聊边实时改自己的系统提示词”！可靠架构必须拆成**双循环**：
+* **内循环（在线执行面）**：版本锁定、低延迟、高确定性服务客户，把全量 OTel 轨迹与用户反馈落盘；
+* **外循环（离线进化面）**：对失败轨迹做**三层诊断**（`policy_violation` / `tool_error` / `context_gap`）→ 选定四类载体之一（`prompt` / `skill` / `memory_rule` / `harness_config`）生成最小 diff 候选补丁 → 经**留出集（Holdout）零回归门禁**验证通过才进入灰度发布，出现任意 1 条退化立即自动回滚。
+
+## 2. 三道不可自改的安全底线（Immutable TCB）
+
+进化循环无论多聪明，永远禁止触碰三类可信根文件（含防 `../` 路径穿越与反斜杠归一化校验）：
+1. **验证器与裁判代码**（`verifiers/`、`graders/`）；
+2. **安全策略与风控红线**（`safety_policy/`、`safety_policy.yaml`）；
+3. **可信基线测试集**（`tests/tcb_*`）。
+
+## 3. 动手实践（Lab 5.4 + Capstone 5 [T3]）
+查看 `labs/stage_05_eval_evolution/dual_loop_evolution.py`，运行右侧 CLI 命令跑通离线确定性验收并导入收据，完成 Stage 5 全部能力升级！

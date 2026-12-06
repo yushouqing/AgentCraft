@@ -1,0 +1,18 @@
+---
+id: ext-05-l3
+stage: 5
+tier: L3
+title: 2026 自动提示与 Harness 优化前沿：DSPy、GEPA 与高频轨迹编译加速
+summary: 追踪从手工调 Prompt 到声明式优化器（DSPy / GEPA）与“高频成功轨迹编译成确定性脚本提速 8–13x”的前沿演进。
+maturity: frontier
+readingMinutes: 7
+lastReviewedAt: '2026-12-06'
+---
+
+> ⚠️ 本篇属于 **L3 前沿研究追踪**，落地生产时请务必叠加主课中的“不可自改 TCB + 留出集零回归门禁”。
+
+## 1. 从手工写 Prompt 到 DSPy / GEPA / Meta-Harness
+2025–2026 年的自动优化框架（如 DSPy、GEPA 帕累托反射优化与 Meta-Harness）能够基于失败轨迹自动提炼高质量 Prompt、Few-Shot 示例甚至工具编排策略，在多目标（准确率 × 成本 × 延迟）前沿上寻找更优解。
+
+## 2. 高频轨迹编译加速与“睡眠学习”
+当某类高频业务流程被 Agent 反复以相同工具序列成功执行数百次后，离线“睡眠学习”管线可将这些高频轨迹**编译成确定性 Python 宏工具/工作流**，把后续同类请求延迟与 Token 成本直接压缩 **8–13 倍**，让昂贵的大模型专注处理真正的新颖长尾问题。

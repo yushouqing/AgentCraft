@@ -1,0 +1,16 @@
+id: case-05-02
+stage: 5
+difficulty: '2'
+isShopPilot: true
+shopPilotVersion: v0.6b
+title: ShopPilot v0.6b：静态前缀缓存 + 积极压缩叠加仅省 30%——警惕优化的非线性交互
+maturity: production
+context: >
+  团队分别单独验证了“稳定静态前缀缓存（单测省费 45%）”与“每 6 轮积极摘要压缩（单测省费 35%）”，预期两者同时开启可省费 80%。
+failurePattern: >
+  全量联合上线后实测账单仅下降 30%，远低于线性相加预期，且部分长程工单还出现了关键细节丢失。
+rootCause: >
+  积极的历史压缩不断改写前序消息数组，频繁打断原本可以 90% 复用的前缀 KV Cache，两项优化存在强烈的负向非线性耦合。
+productionFix: >
+  建立联合成本分解评测矩阵，将前缀缓存命中率与压缩触发阈值联合寻优（改为长程高水位阈值触发 + 锚定前序缓存断点），最终稳定拿到 62% 真实净省费。
+lastReviewedAt: '2026-12-06'

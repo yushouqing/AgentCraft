@@ -1,0 +1,15 @@
+{
+  "labId": "lab-05-02",
+  "rules": [
+    {
+      "when_last_role": "user",
+      "when_user_contains": "Judge",
+      "response": {
+        "content": "本次 Judge 校准达标可上岗：零容忍幻觉 Veto 一票否决了编造条款的高分伪装回答；双向位置交换过滤了位置偏差；在 20 条黄金标定集上与人类专家一致性达到 Cohen's κ = 0.80（高于 0.7 门槛）。"
+      }
+    }
+  ],
+  "fallback": {
+    "content": "已通过零容忍幻觉 Veto、双向位置交换与 Cohen's κ 校准验证。"
+  }
+}

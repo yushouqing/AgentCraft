@@ -1,0 +1,11 @@
+id: quiz-05-02
+stage: 5
+questions:
+  - id: q-05-02-1
+    prompt: 使用 LLM-as-a-Judge 评测 Agent 回答时，如何系统性消除位置偏差（Position Bias）并防止高分指标掩盖致命政策幻觉？
+    options:
+      - 每次只评 1 次并按 4 项指标简单求算术平均即可
+      - 对两两比较实施双向位置交换（A/B 与 B/A 一致才判胜），给致命幻觉设置零容忍一票否决（Veto），并用黄金标定集验证 Cohen's κ > 0.7
+      - 让生成回答的同一个模型给自己打分以保持风格一致
+    correctIndex: 1
+    explanation: 双向位置交换抵消位置偏差，零容忍 Veto 阻断高分外观下的致命错误，异源裁判 + Cohen's κ > 0.7 校准确保评审可信。

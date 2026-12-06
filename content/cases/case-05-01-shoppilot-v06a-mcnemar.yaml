@@ -1,0 +1,16 @@
+id: case-05-01
+stage: 5
+difficulty: '1'
+isShopPilot: true
+shopPilotVersion: v0.6a
+title: ShopPilot v0.6a：新版 Prompt 肉眼看“更丝滑”，配对 McNemar 检验揭穿假提升
+maturity: production
+context: >
+  团队重构了 ShopPilot 系统提示词，在 50 题内部售后评测集上总通过率从 72% 升至 80%（其中仅新版通过 b=8 题，仅旧版通过 c=4 题），大家欢呼准备全量发布。
+failurePattern: >
+  上线一周后客服投诉率纹丝不动，甚至有几类老工单出现了退化。团队才发现这 8% 的表面差异完全是随机采样波动。
+rootCause: >
+  未在配对样本上执行统计学假设检验：当分歧样本仅 b=8、c=4 时，精确双侧 McNemar 检验 p = 0.3877（远大于 0.05），毫无统计显著性。
+productionFix: >
+  将配对 McNemar 检验与多重比较 Bonferroni 校正纳入发布门禁，要求扩大样本量并在真实显著提升（p < 0.05）后才放行上线。
+lastReviewedAt: '2026-12-06'

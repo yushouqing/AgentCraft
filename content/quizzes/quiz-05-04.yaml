@@ -1,0 +1,11 @@
+id: quiz-05-04
+stage: 5
+questions:
+  - id: q-05-04-1
+    prompt: 在离线双循环持续进化架构中，为什么必须把 verifiers/、graders/ 与 safety_policy/ 划为“不可自改可信根（Immutable TCB）”？
+    options:
+      - 因为这些目录文件太大导致 Git 提交太慢
+      - 若允许自进化循环修改验证器或安全策略，系统可能通过“放宽断言或绕过安全规则”来刷出虚假高分（Reward Hacking），彻底破坏演进可信度
+      - 因为 Python 不支持读写 yaml 文件
+    correctIndex: 1
+    explanation: 不可自改 TCB + 留出集零回归门禁是受控自进化的安全基石，确保任何提升都是真实能力进步而非篡改裁判。
