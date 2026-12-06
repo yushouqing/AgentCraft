@@ -1,12 +1,12 @@
 {
   "name": "AgentCraft Production Labs (Lean CPU ~30s Startup)",
-  "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bullseye",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bookworm",
   "features": {
     "ghcr.io/devcontainers/features/node:1": {
       "version": "22"
     }
   },
-  "postCreateCommand": "pip install --no-cache-dir uv && uv --directory labs sync",
+  "postCreateCommand": "python3 -m pip install --no-cache-dir uv && uv --directory labs sync",
   "customizations": {
     "vscode": {
       "extensions": [

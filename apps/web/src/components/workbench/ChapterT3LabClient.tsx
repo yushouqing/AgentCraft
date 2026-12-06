@@ -18,19 +18,21 @@ export function ChapterT3LabClient({
   const handleVerified = async (receipt: VerifiedCliReceipt) => {
     const db = getAgentCraftDb();
     const now = new Date().toISOString();
-    await db.labSubmissions.put({
-      labId: receipt.labId,
-      codeFiles: {},
-      passedAssertions: receipt.passed,
-      totalAssertions: receipt.total,
-      verifiedVia: 'cli_receipt',
-      receiptHash: receipt.receiptHash,
-      updatedAt: now,
-    });
-    await db.chapterProgress.put({
-      chapterId,
-      status: 'completed',
-      lastVisitedAt: now,
+    await db.transaction('rw', db.labSubmissions, db.chapterProgress, async () => {
+      await db.labSubmissions.put({
+        labId: receipt.labId,
+        codeFiles: {},
+        passedAssertions: receipt.passed,
+        totalAssertions: receipt.total,
+        verifiedVia: 'cli_receipt',
+        receiptHash: receipt.receiptHash,
+        updatedAt: now,
+      });
+      await db.chapterProgress.put({
+        chapterId,
+        status: 'completed',
+        lastVisitedAt: now,
+      });
     });
   };
 

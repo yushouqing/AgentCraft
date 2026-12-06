@@ -4,6 +4,8 @@ import argparse
 import json
 import subprocess
 import sys
+import tempfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Callable
 
@@ -25,7 +27,7 @@ LAB_REGISTRY: dict[str, dict[str, str]] = {
         "path": "stage_03_tools_mcp_async/tests/test_lab_03_02_mcp.py",
     },
     "lab-03-04": {
-        "title": "Stage 3 · asyncio 事件驱动异步 Agent（三策略路由与占位符恢复）",
+        "title": "Stage 3 · 事件驱动异步 Agent（三策略路由与占位符恢复）",
         "path": "stage_03_tools_mcp_async/tests/test_lab_03_04_async_events.py",
     },
 }
@@ -33,23 +35,84 @@ LAB_REGISTRY: dict[str, dict[str, str]] = {
 PytestRunnerFn = Callable[[Path], tuple[bool, list[str]]]
 
 
+def _parse_junit_xml(xml_path: Path) -> tuple[bool, list[str]]:
+    if not xml_path.exists():
+        return False, []
+    try:
+        root = ET.parse(xml_path).getroot()
+    except ET.ParseError:
+        return False, []
+
+    suites = [root] if root.tag == "testsuite" else list(root.findall("testsuite"))
+    if not suites:
+        return False, []
+
+    total_tests = 0
+    passed_names: list[str] = []
+    for suite in suites:
+        tests = int(suite.attrib.get("tests", "0"))
+        failures = int(suite.attrib.get("failures", "0"))
+        errors = int(suite.attrib.get("errors", "0"))
+        skipped = int(suite.attrib.get("skipped", "0"))
+        if failures > 0 or errors > 0 or skipped > 0:
+            return False, []
+        total_tests += tests
+        for tc in suite.findall("testcase"):
+            if (
+                tc.find("failure") is not None
+                or tc.find("error") is not None
+                or tc.find("skipped") is not None
+            ):
+                return False, []
+            classname = (tc.attrib.get("classname") or "").strip()
+            name = (tc.attrib.get("name") or "").strip()
+            if not name:
+                return False, []
+            node_id = f"{classname}::{name}" if classname else name
+            passed_names.append(node_id)
+
+    if total_tests <= 0 or len(passed_names) != total_tests or len(set(passed_names)) != total_tests:
+        return False, []
+    return True, sorted(passed_names)
+
+
 def _default_pytest_runner(test_file: Path) -> tuple[bool, list[str]]:
-    proc = subprocess.run(
-        [sys.executable, "-m", "pytest", "-v", "--tb=short", str(test_file)],
-        cwd=str(LABS_ROOT),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    passed_tests: list[str] = []
-    for line in proc.stdout.splitlines():
-        if " PASSED" in line:
-            node_id = line.split(" PASSED", 1)[0].strip()
-            passed_tests.append(node_id.split("::")[-1])
-    if proc.returncode != 0:
-        sys.stderr.write(proc.stdout + proc.stderr)
-        return False, passed_tests
-    return True, passed_tests
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        junit_path = Path(tmp_dir) / "report.xml"
+        try:
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "pytest",
+                    "-c",
+                    str(LABS_ROOT / "pyproject.toml"),
+                    "-v",
+                    "--tb=short",
+                    f"--junitxml={junit_path}",
+                    str(test_file),
+                ],
+                cwd=str(LABS_ROOT),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=120,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            sys.stderr.write(f"Error: pytest timed out after 120s for {test_file}\n")
+            return False, []
+
+        if proc.returncode != 0:
+            sys.stderr.write(proc.stdout + proc.stderr)
+            return False, []
+
+        ok, test_names = _parse_junit_xml(junit_path)
+        if not ok:
+            sys.stderr.write(proc.stdout + proc.stderr)
+            return False, []
+        return True, test_names
 
 
 def main(argv: list[str] | None = None, pytest_runner: PytestRunnerFn | None = None) -> int:

@@ -2,9 +2,10 @@ from stage_02_memory_rag.dual_memory_pii import DualLayerMemory, redact_pii_hybr
 
 
 def test_hybrid_pii_redaction_clears_phone_email_id_and_local_ner_name():
-    raw = "客户张伟手机 13812345678，邮箱 zhangwei@example.com，身份证 11010119900101123X 申请退款。"
-    clean, count = redact_pii_hybrid(raw, local_ner_fn=lambda s: ["张伟"] if "张伟" in s else [])
-    assert count == 4
+    # Crucial: no ASCII spaces between Chinese labels and phone/email/ID tokens
+    raw = "客户张伟手机13812345678，邮箱zhangwei@example.com，身份证11010119900101123X，联系人张伟申请退款。"
+    clean, count = redact_pii_hybrid(raw, local_ner_fn=lambda s: ["张", "张伟"] if "张伟" in s else [])
+    assert count == 5
     assert "13812345678" not in clean
     assert "zhangwei@example.com" not in clean
     assert "11010119900101123X" not in clean

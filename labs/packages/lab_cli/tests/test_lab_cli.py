@@ -39,3 +39,29 @@ def test_verify_returns_nonzero_and_writes_no_receipt_on_failure(tmp_path):
     )
     assert code == 1
     assert not out_file.exists()
+
+
+def test_junit_xml_parser_rejects_skipped_or_failed_and_accepts_full_pass(tmp_path):
+    from lab_cli.cli import _parse_junit_xml
+
+    skipped_xml = tmp_path / "skipped.xml"
+    skipped_xml.write_text(
+        '<testsuites><testsuite name="pytest" tests="2" errors="0" failures="0" skipped="1">'
+        '<testcase classname="mod.test_a" name="test_ok" />'
+        '<testcase classname="mod.test_a" name="test_skip"><skipped message="skip" /></testcase>'
+        '</testsuite></testsuites>',
+        encoding="utf-8",
+    )
+    assert _parse_junit_xml(skipped_xml) == (False, [])
+
+    passing_xml = tmp_path / "passing.xml"
+    passing_xml.write_text(
+        '<testsuites><testsuite name="pytest" tests="2" errors="0" failures="0" skipped="0">'
+        '<testcase classname="mod.test_a" name="test_b" />'
+        '<testcase classname="mod.test_a" name="test_a" />'
+        '</testsuite></testsuites>',
+        encoding="utf-8",
+    )
+    ok, names = _parse_junit_xml(passing_xml)
+    assert ok is True
+    assert names == ["mod.test_a::test_a", "mod.test_a::test_b"]

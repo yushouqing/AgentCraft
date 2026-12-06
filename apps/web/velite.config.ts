@@ -154,6 +154,15 @@ function discoverFixtureLabIds(contentRoot: string): string[] {
   return Array.from(replays).filter((id) => scenarios.has(id));
 }
 
+function discoverRegisteredT3LabIds(repoRoot: string): string[] {
+  const cliFile = path.join(repoRoot, 'labs', 'packages', 'lab_cli', 'src', 'lab_cli', 'cli.py');
+  if (!fs.existsSync(cliFile)) return [];
+  const src = fs.readFileSync(cliFile, 'utf-8');
+  const registryMatch = src.match(/LAB_REGISTRY[\s\S]*?=\s*\{([\s\S]*?)\n\}/);
+  if (!registryMatch) return [];
+  return Array.from(registryMatch[1].matchAll(/"(lab-\d{2}-\d{2})"\s*:/g), (m) => m[1]);
+}
+
 export default defineConfig({
   root: '../../content',
   output: {
@@ -165,14 +174,17 @@ export default defineConfig({
   },
   collections: { chapters, cases, extensions, quizzes, techRadar },
   complete(data) {
-    const contentRoot = path.resolve(process.cwd(), '../../content');
+    const repoRoot = path.resolve(process.cwd(), '../..');
+    const contentRoot = path.join(repoRoot, 'content');
     const fixtures = discoverFixtureLabIds(contentRoot);
+    const t3LabIds = discoverRegisteredT3LabIds(repoRoot);
     const result = validateContentIntegrity({
       chapters: data.chapters,
       cases: data.cases,
       extensions: data.extensions,
       quizzes: data.quizzes,
       fixtures,
+      t3LabIds,
     });
     if (!result.ok) {
       throw new Error(`Content integrity validation failed:\n- ${result.errors.join('\n- ')}`);

@@ -1,7 +1,7 @@
 'use client';
 
-import { CheckCircle2, Terminal, Upload, XCircle } from 'lucide-react';
-import { useState } from 'react';
+import { CheckCircle2, FileJson, Terminal, Upload, XCircle } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { verifyCliReceiptJson, type VerifiedCliReceipt } from '@/lib/receipt/verify-receipt';
 
 export function ReceiptImporterCard({
@@ -15,26 +15,68 @@ export function ReceiptImporterCard({
   runtimeBadges?: string[];
   onVerified?: (receipt: VerifiedCliReceipt) => void | Promise<void>;
 }) {
+  const inputId = useId();
+  const fileInputId = useId();
+  const mountedRef = useRef(true);
   const [rawJson, setRawJson] = useState('');
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      if (mountedRef.current) {
+        setRawJson(text);
+        setResult(null);
+      }
+    } catch (err) {
+      if (mountedRef.current) {
+        setResult({
+          ok: false,
+          message: `读取收据文件失败：${err instanceof Error ? err.message : String(err)}`,
+        });
+      }
+    } finally {
+      event.target.value = '';
+    }
+  };
 
   const handleVerify = async () => {
     setBusy(true);
     try {
       const check = await verifyCliReceiptJson(rawJson, expectedLabId);
+      if (!mountedRef.current) return;
       if (!check.ok) {
         setResult({ ok: false, message: check.error });
         return;
       }
       await onVerified?.(check.receipt);
+      if (!mountedRef.current) return;
       setResult({
         ok: true,
         message: `验签通过：${check.receipt.labId}（${check.receipt.passed}/${check.receipt.total} 项断言全部通过），已同步至本地进度与 7 维能力雷达！`,
       });
       setRawJson('');
+    } catch (err) {
+      if (mountedRef.current) {
+        setResult({
+          ok: false,
+          message: `同步进度失败：${err instanceof Error ? err.message : String(err)}`,
+        });
+      }
     } finally {
-      setBusy(false);
+      if (mountedRef.current) {
+        setBusy(false);
+      }
     }
   };
 
@@ -71,11 +113,27 @@ export function ReceiptImporterCard({
       )}
 
       <div className="space-y-2">
-        <label htmlFor="cli-receipt-input" className="block font-medium text-slate-200">
-          Step 2：粘贴 agent-lab verify 导出的 JSON 收据
-        </label>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label htmlFor={inputId} className="block font-medium text-slate-200">
+            Step 2：粘贴 agent-lab verify 导出的 JSON 收据（或选择 .json 文件）
+          </label>
+          <label
+            htmlFor={fileInputId}
+            className="inline-flex cursor-pointer items-center gap-1 rounded border border-slate-700 bg-slate-950 px-2.5 py-1 text-[11px] text-slate-300 hover:border-sky-500/50 hover:text-sky-200"
+          >
+            <FileJson className="h-3.5 w-3.5 text-sky-400" />
+            导入 .json 文件
+            <input
+              id={fileInputId}
+              type="file"
+              accept=".json,application/json"
+              onChange={(e) => void handleFileChange(e)}
+              className="sr-only"
+            />
+          </label>
+        </div>
         <textarea
-          id="cli-receipt-input"
+          id={inputId}
           value={rawJson}
           onChange={(e) => setRawJson(e.target.value)}
           rows={7}

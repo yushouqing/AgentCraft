@@ -4,9 +4,12 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable
 
-_PHONE_RE = re.compile(r"\b1[3-9]\d{9}\b")
-_EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b")
-_ID_CARD_RE = re.compile(r"\b\d{17}[\dXx]\b")
+# Unicode-safe lookarounds (avoid \b which fails when CJK characters touch digits/ASCII)
+_ID_CARD_RE = re.compile(r"(?<!\d)\d{17}[\dXx](?![\dA-Za-z])")
+_PHONE_RE = re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)")
+_EMAIL_RE = re.compile(
+    r"(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}(?![A-Za-z0-9.\-])"
+)
 
 
 def redact_pii_hybrid(
@@ -15,19 +18,23 @@ def redact_pii_hybrid(
 ) -> tuple[str, int]:
     """Two-stage local PII redaction: deterministic regex coarse pass + local small-model NER pass."""
     count = 0
+    # Match 18-digit ID card before 11-digit phone to prevent partial overlap
     for pattern, token in (
+        (_ID_CARD_RE, "[PII_ID]"),
         (_PHONE_RE, "[PII_PHONE]"),
         (_EMAIL_RE, "[PII_EMAIL]"),
-        (_ID_CARD_RE, "[PII_ID]"),
     ):
         text, n = pattern.subn(token, text)
         count += n
 
     if local_ner_fn is not None:
-        for entity in local_ner_fn(text):
-            if entity and entity in text:
+        raw_entities = [e for e in local_ner_fn(text) if e and not (e.startswith("[") and e.endswith("]"))]
+        # Deduplicate and sort longest-first so overlapping sub-strings never corrupt longer entities
+        for entity in sorted(set(raw_entities), key=len, reverse=True):
+            occurrences = text.count(entity)
+            if occurrences > 0:
                 text = text.replace(entity, "[PII_NAME]")
-                count += 1
+                count += occurrences
     return text, count
 
 

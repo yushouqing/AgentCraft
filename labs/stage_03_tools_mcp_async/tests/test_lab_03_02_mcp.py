@@ -19,7 +19,15 @@ def test_mcp_explicit_truncation_and_progressive_tool_search():
 
     res = gw.call_tool("search_logs", {})
     assert res["truncated"] is True
-    assert "TRUNCATED" in res["text"]
+    assert "TRUNCATED 220 chars" in res["text"]
+
+    gw_odd = McpRegistryGateway(max_output_chars=81)
+    gw_odd.register_tool(McpToolSpec("odd_logs", "ops-mcp", "奇数截断", lambda a: {"text": "B" * 100}))
+    odd_res = gw_odd.call_tool("odd_logs", {})
+    assert "TRUNCATED 20 chars" in odd_res["text"]
+
+    with pytest.raises(ValueError):
+        McpRegistryGateway(max_output_chars=1)
 
 
 def test_mcp_cursor_pagination():
@@ -28,3 +36,7 @@ def test_mcp_cursor_pagination():
     assert len(p1["items"]) == 2 and p1["nextCursor"] == 2
     p3 = paginate_items(data, cursor=4, page_size=2)
     assert len(p3["items"]) == 1 and p3["nextCursor"] is None
+    with pytest.raises(ValueError):
+        paginate_items(data, cursor=-1, page_size=2)
+    with pytest.raises(ValueError):
+        paginate_items(data, cursor=0, page_size=0)

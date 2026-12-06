@@ -43,12 +43,17 @@ class TwoPhaseRefundGate:
         self._executed_keys: set[str] = set()
 
     def prepare(self, idempotency_key: str, order_id: str, verified_amount: float) -> str:
+        if not idempotency_key.strip() or not order_id.strip():
+            raise ValueError("idempotency_key and order_id must be non-empty")
+        if verified_amount <= 0:
+            raise ValueError("verified_amount must be > 0")
         token = f"CONFIRM-{order_id}-{idempotency_key}"
-        self._pending[token] = {
-            "idempotency_key": idempotency_key,
-            "order_id": order_id,
-            "amount": verified_amount,
-        }
+        if token not in self._pending:
+            self._pending[token] = {
+                "idempotency_key": idempotency_key,
+                "order_id": order_id,
+                "amount": verified_amount,
+            }
         return token
 
     def confirm(self, token: str) -> dict:
@@ -57,7 +62,12 @@ class TwoPhaseRefundGate:
         spec = self._pending[token]
         key = spec["idempotency_key"]
         if key in self._executed_keys:
-            return {"ok": True, "deduplicated": True, "order_id": spec["order_id"]}
+            return {
+                "ok": True,
+                "deduplicated": True,
+                "order_id": spec["order_id"],
+                "amount": spec["amount"],
+            }
         self._executed_keys.add(key)
         return {"ok": True, "deduplicated": False, "order_id": spec["order_id"], "amount": spec["amount"]}
 

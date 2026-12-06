@@ -35,5 +35,7 @@ def test_tenant_rbac_is_pushed_to_retrieval_layer():
 def test_heterogeneous_pr_review_blocks_same_family():
     ok_same, _ = validate_heterogeneous_pr_review("claude", "claude", approved=True)
     assert ok_same is False
+    ok_empty, _ = validate_heterogeneous_pr_review("  ", "gpt", approved=True)
+    assert ok_empty is False
     ok_cross, _ = validate_heterogeneous_pr_review("claude", "gpt", approved=True)
     assert ok_cross is True

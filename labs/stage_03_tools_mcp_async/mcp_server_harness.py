@@ -17,6 +17,8 @@ class McpRegistryGateway:
     """Secure MCP gateway enforcing anti-shadowing, cursor pagination, explicit truncation, and tool_search."""
 
     def __init__(self, max_output_chars: int = 200) -> None:
+        if max_output_chars < 2:
+            raise ValueError("max_output_chars must be >= 2")
         self._tools: dict[str, McpToolSpec] = {}
         self._max_output_chars = max_output_chars
 
@@ -46,15 +48,21 @@ class McpRegistryGateway:
         text = str(raw.get("text", ""))
         truncated = False
         if len(text) > self._max_output_chars:
-            head = text[: self._max_output_chars // 2]
-            tail = text[-(self._max_output_chars // 2) :]
-            text = f"{head}\n...[TRUNCATED {len(text) - self._max_output_chars} chars]...\n{tail}"
+            half = self._max_output_chars // 2
+            head = text[:half]
+            tail = text[-half:]
+            omitted = len(text) - len(head) - len(tail)
+            text = f"{head}\n...[TRUNCATED {omitted} chars]...\n{tail}"
             truncated = True
 
         return {**raw, "text": text, "truncated": truncated}
 
 
 def paginate_items(items: list[dict[str, Any]], cursor: int = 0, page_size: int = 2) -> dict[str, Any]:
+    if cursor < 0:
+        raise ValueError("cursor must be >= 0")
+    if page_size <= 0:
+        raise ValueError("page_size must be > 0")
     page = items[cursor : cursor + page_size]
     next_cursor = cursor + page_size if cursor + page_size < len(items) else None
     return {"items": page, "nextCursor": next_cursor, "total": len(items)}

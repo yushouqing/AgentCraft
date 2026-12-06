@@ -40,7 +40,11 @@ def retrieve_with_tenant_isolation(
 
 def validate_heterogeneous_pr_review(proposer_family: str, reviewer_family: str, approved: bool) -> tuple[bool, str]:
     """Enforce cross-family Proposer-Reviewer governance on knowledge PRs."""
-    if proposer_family.strip().lower() == reviewer_family.strip().lower():
+    prop = proposer_family.strip().lower()
+    rev = reviewer_family.strip().lower()
+    if not prop or not rev:
+        return False, "Both proposer_family and reviewer_family must be non-empty."
+    if prop == rev:
         return False, "Reviewer must belong to a different model family than Proposer."
     if not approved:
         return False, "Reviewer rejected knowledge PR."

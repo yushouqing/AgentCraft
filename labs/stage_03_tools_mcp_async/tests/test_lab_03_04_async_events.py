@@ -1,3 +1,4 @@
+import pytest
 from stage_03_tools_mcp_async.async_event_agent import (
     EventDrivenAgentRuntime,
     IncomingEvent,
@@ -35,8 +36,10 @@ def test_queued_events_render_numbered_status_to_prevent_last_only_bias():
 def test_two_phase_refund_gate_enforces_idempotency():
     gate = TwoPhaseRefundGate()
     assert gate.confirm("FAKE-TOKEN")["ok"] is False
+    with pytest.raises(ValueError):
+        gate.prepare("idem-bad", "ORD-1001", -10.0)
     token = gate.prepare("idem-1001", "ORD-1001", 299.0)
     r1 = gate.confirm(token)
     r2 = gate.confirm(token)
-    assert r1["ok"] is True and r1["deduplicated"] is False
-    assert r2["ok"] is True and r2["deduplicated"] is True
+    assert r1["ok"] is True and r1["deduplicated"] is False and r1["amount"] == 299.0
+    assert r2["ok"] is True and r2["deduplicated"] is True and r2["amount"] == 299.0

@@ -107,16 +107,18 @@ starterCode: |
       ]
       turn1 = client.chat_completions(messages=messages, tools=tools)
       assistant_msg = (turn1.get("choices") or [{}])[0].get("message", {})
-      messages.append(assistant_msg)
 
-      for tc in assistant_msg.get("tool_calls") or []:
-          emitter.emit("tool_start", {"callId": tc["id"], "name": tc["function"]["name"]})
-          tool_out = {"ok": True, "updated_preview": TEMPLATE_STORE["tpl_refund"], "truncated": False}
-          emitter.emit("tool_end", {"callId": tc["id"], "name": tc["function"]["name"], "ok": True})
-          messages.append({"role": "tool", "tool_call_id": tc["id"], "content": json.dumps(tool_out, ensure_ascii=False)})
-
-      turn2 = client.chat_completions(messages=messages, tools=tools)
-      answer = (turn2.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+      if assistant_msg.get("tool_calls"):
+          messages.append(assistant_msg)
+          for tc in assistant_msg.get("tool_calls") or []:
+              emitter.emit("tool_start", {"callId": tc["id"], "name": tc["function"]["name"]})
+              tool_out = {"ok": True, "updated_preview": TEMPLATE_STORE["tpl_refund"], "truncated": False}
+              emitter.emit("tool_end", {"callId": tc["id"], "name": tc["function"]["name"], "ok": True})
+              messages.append({"role": "tool", "tool_call_id": tc["id"], "content": json.dumps(tool_out, ensure_ascii=False)})
+          turn2 = client.chat_completions(messages=messages, tools=tools)
+          answer = (turn2.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+      else:
+          answer = assistant_msg.get("content") or ""
       print("ShopPilot 回复:", answer)
 
       assertions.check("actionable_error_hint", not bad_res["ok"] and "tpl_refund" in bad_res["actionable_hint"], "错误返回必须包含可行动的修正提示")

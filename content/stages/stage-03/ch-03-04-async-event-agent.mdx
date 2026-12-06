@@ -56,7 +56,7 @@ lastReviewedAt: '2026-12-06'
    * `cancel`（紧急中止/改意图）→ 在安全点中断当前未完成工具；
    * `queue`（普通追加信息）→ 进入待处理队列，等当前原子步结束统一注入；
    * `parallel`（无状态只读查询/状态心跳）→ 旁路并行处理，不打断主循环；
-2. **中断安全点与占位符 `tool_result` 修复**：如果 `assistant` 已经发出了 `tool_calls: [call_1]` 但执行被中途取消，**绝不能直接把新 `user` 消息接在后面**！运行时必须在安全点为每个悬空 `tool_call_id` 写入合成占位符 `role="tool"`（标明 `CANCELLED_BY_HIGHER_PRIORITY_EVENT`），确保严格满足 LLM 协议不变量；
+2. **中断安全点与占位符 `tool_result` 修复**：如果 `assistant` 已经发出了 `tool_calls: [call_1]` 但执行被中途取消，**绝不能直接把新 `user` 消息接在后面**！运行时必须在安全点为每个悬空 `tool_call_id` 写入合成占位符 `role="tool"`（标明 `INTERRUPTED_BY_URGENT_EVENT`），确保严格满足 LLM 协议不变量；
 3. **状态栏队列显式编号**：当多条异步事件排队到达时，在状态栏中按 `[1] ... [2] ...` 编号展示，克服模型只响应最后一条消息的“末尾偏差（Recency Bias）”；
 4. **HITL 审批超时降级**：人工审批超时后自动降级为安全只读/挂单状态，绝不无限死等挂死协程。
 

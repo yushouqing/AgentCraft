@@ -1,7 +1,7 @@
 'use client';
 
 import { Download, FileText, Upload } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ReceiptImporterCard } from '@/components/workbench/ReceiptImporterCard';
 import type { VerifiedCliReceipt } from '@/lib/receipt/verify-receipt';
 import { computeSkillRadar, getAgentCraftDb, type SkillRadarPoint } from '@/store/db';
@@ -12,6 +12,7 @@ import {
 } from '@/store/export-import';
 
 export function ProgressDashboard() {
+  const mountedRef = useRef(true);
   const [radar, setRadar] = useState<SkillRadarPoint[]>(() =>
     computeSkillRadar({ chapterProgress: [], labSubmissions: [], quizAttempts: [] })
   );
@@ -25,30 +26,17 @@ export function ProgressDashboard() {
       db.labSubmissions.toArray(),
       db.quizAttempts.toArray(),
     ]);
-    if (isCancelled?.()) return;
+    if (isCancelled?.() || !mountedRef.current) return;
     setRadar(computeSkillRadar({ chapterProgress, labSubmissions, quizAttempts }));
   };
 
   useEffect(() => {
+    mountedRef.current = true;
     let cancelled = false;
     void refresh(() => cancelled);
-    const handleReceiptImported = async (receipt: VerifiedCliReceipt) => {
-    const db = getAgentCraftDb();
-    await db.labSubmissions.put({
-      labId: receipt.labId,
-      codeFiles: {},
-      passedAssertions: receipt.passed,
-      totalAssertions: receipt.total,
-      verifiedVia: 'cli_receipt',
-      receiptHash: receipt.receiptHash,
-      updatedAt: new Date().toISOString(),
-    });
-    await refresh();
-    setStatusMsg(`已同步 T3 实验室 ${receipt.labId} 的离线验收收据！`);
-  };
-
-  return () => {
+    return () => {
       cancelled = true;
+      mountedRef.current = false;
     };
   }, []);
 
@@ -64,23 +52,27 @@ export function ProgressDashboard() {
 
   const handleExportJson = async () => {
     const json = await exportLearnerBackup(getAgentCraftDb());
+    if (!mountedRef.current) return;
     triggerDownload('agentcraft-backup.json', json, 'application/json');
     setStatusMsg('已导出学习进度 JSON 备份。');
   };
 
   const handleExportNotes = async () => {
     const md = await exportNotesAsMarkdown(getAgentCraftDb());
+    if (!mountedRef.current) return;
     triggerDownload('agentcraft-notes.md', md, 'text/markdown');
     setStatusMsg('已导出个人学习笔记 Markdown 手册。');
   };
 
   const handleImportJson = async () => {
     const res = await importLearnerBackup(getAgentCraftDb(), importText);
+    if (!mountedRef.current) return;
     if (!res.ok) {
       setStatusMsg(`导入失败（原数据未受影响）：${res.error}`);
       return;
     }
     await refresh();
+    if (!mountedRef.current) return;
     setStatusMsg(`导入成功：${JSON.stringify(res.importedCounts)}`);
     setImportText('');
   };
@@ -97,6 +89,7 @@ export function ProgressDashboard() {
       updatedAt: new Date().toISOString(),
     });
     await refresh();
+    if (!mountedRef.current) return;
     setStatusMsg(`已同步 T3 实验室 ${receipt.labId} 的离线验收收据！`);
   };
 

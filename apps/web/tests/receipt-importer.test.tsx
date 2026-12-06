@@ -53,4 +53,39 @@ describe('verifyCliReceiptJson & ReceiptImporterCard', () => {
     await waitFor(() => expect(onVerified).toHaveBeenCalledTimes(1));
     expect(screen.getByText(/验签通过/)).toBeInTheDocument();
   });
+
+  it('rejects length mismatch, duplicate testNames, invalid verifiedAt, and works without crypto.subtle', async () => {
+    const base = JSON.parse(PYTHON_GOLDEN_RECEIPT);
+    const mismatch = await verifyCliReceiptJson(JSON.stringify({ ...base, testNames: ['only_one'] }));
+    expect(mismatch.ok).toBe(false);
+
+    const dup = await verifyCliReceiptJson(
+      JSON.stringify({ ...base, passed: 2, total: 2, testNames: ['t1', 't1'] })
+    );
+    expect(dup.ok).toBe(false);
+
+    const badDate = await verifyCliReceiptJson(JSON.stringify({ ...base, verifiedAt: 'not-a-date' }));
+    expect(badDate.ok).toBe(false);
+
+    // Pure-TS SHA-256 fallback when crypto.subtle is unavailable (e.g., LAN HTTP)
+    const origCrypto = globalThis.crypto;
+    Object.defineProperty(globalThis, 'crypto', { value: {}, configurable: true });
+    try {
+      const fallbackRes = await verifyCliReceiptJson(PYTHON_GOLDEN_RECEIPT);
+      expect(fallbackRes.ok).toBe(true);
+    } finally {
+      Object.defineProperty(globalThis, 'crypto', { value: origCrypto, configurable: true });
+    }
+  });
+
+  it('surfaces unexpected onVerified errors in the UI instead of unhandled rejection', async () => {
+    const failingHandler = vi.fn().mockRejectedValue(new Error('IndexedDB quota exceeded'));
+    render(<ReceiptImporterCard expectedLabId="lab-03-04" onVerified={failingHandler} />);
+
+    const textarea = screen.getByLabelText(/粘贴 agent-lab verify 导出的 JSON 收据/);
+    fireEvent.change(textarea, { target: { value: PYTHON_GOLDEN_RECEIPT } });
+    fireEvent.click(screen.getByRole('button', { name: /验签并同步进度/ }));
+
+    await waitFor(() => expect(screen.getByText(/IndexedDB quota exceeded/)).toBeInTheDocument());
+  });
 });
