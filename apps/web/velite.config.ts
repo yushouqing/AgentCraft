@@ -35,7 +35,7 @@ const chapters = defineCollection({
       .default([]),
     caseIds: s.array(s.string()).min(1),
     labIds: s.array(s.string()).default([]),
-    labKind: s.enum(['pyodide', 't1_token_sim', 't1_eval_sandbox', 't3_cli']).default('pyodide'),
+    labKind: s.enum(['pyodide', 't1_token_sim', 't1_eval_sandbox', 't1_topology_viz', 't3_cli']).default('pyodide'),
     cliCommand: s.string().optional(),
     starterCode: s.string().default(''),
     capstoneTitle: s.string().optional(),
