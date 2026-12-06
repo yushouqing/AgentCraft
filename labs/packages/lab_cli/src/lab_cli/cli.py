@@ -105,3 +105,7 @@ def main(argv: list[str] | None = None, pytest_runner: PytestRunnerFn | None = N
 
 def entry() -> None:
     raise SystemExit(main())
+
+
+if __name__ == "__main__":
+    entry()
