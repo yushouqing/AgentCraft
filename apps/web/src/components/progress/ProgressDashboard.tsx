@@ -2,6 +2,8 @@
 
 import { Download, FileText, Upload } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { ReceiptImporterCard } from '@/components/workbench/ReceiptImporterCard';
+import type { VerifiedCliReceipt } from '@/lib/receipt/verify-receipt';
 import { computeSkillRadar, getAgentCraftDb, type SkillRadarPoint } from '@/store/db';
 import {
   exportLearnerBackup,
@@ -30,7 +32,22 @@ export function ProgressDashboard() {
   useEffect(() => {
     let cancelled = false;
     void refresh(() => cancelled);
-    return () => {
+    const handleReceiptImported = async (receipt: VerifiedCliReceipt) => {
+    const db = getAgentCraftDb();
+    await db.labSubmissions.put({
+      labId: receipt.labId,
+      codeFiles: {},
+      passedAssertions: receipt.passed,
+      totalAssertions: receipt.total,
+      verifiedVia: 'cli_receipt',
+      receiptHash: receipt.receiptHash,
+      updatedAt: new Date().toISOString(),
+    });
+    await refresh();
+    setStatusMsg(`已同步 T3 实验室 ${receipt.labId} 的离线验收收据！`);
+  };
+
+  return () => {
       cancelled = true;
     };
   }, []);
@@ -66,6 +83,21 @@ export function ProgressDashboard() {
     await refresh();
     setStatusMsg(`导入成功：${JSON.stringify(res.importedCounts)}`);
     setImportText('');
+  };
+
+  const handleReceiptImported = async (receipt: VerifiedCliReceipt) => {
+    const db = getAgentCraftDb();
+    await db.labSubmissions.put({
+      labId: receipt.labId,
+      codeFiles: {},
+      passedAssertions: receipt.passed,
+      totalAssertions: receipt.total,
+      verifiedVia: 'cli_receipt',
+      receiptHash: receipt.receiptHash,
+      updatedAt: new Date().toISOString(),
+    });
+    await refresh();
+    setStatusMsg(`已同步 T3 实验室 ${receipt.labId} 的离线验收收据！`);
   };
 
   return (
@@ -141,6 +173,8 @@ export function ProgressDashboard() {
           校验并导入
         </button>
       </section>
+
+      <ReceiptImporterCard onVerified={handleReceiptImported} />
     </div>
   );
 }

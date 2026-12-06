@@ -6,7 +6,7 @@ export interface ChapterRefCheck {
   title: string;
   maturity: 'production' | 'frontier' | 'mixed';
   lastReviewedAt: string;
-  labKind?: 'pyodide' | 't1_token_sim';
+  labKind?: 'pyodide' | 't1_token_sim' | 't3_cli';
   caseIds: string[];
   labIds: string[];
   extensionTiers: {
@@ -126,12 +126,15 @@ export function validateContentIntegrity(bundle: ContentBundle): ContentValidati
       }
     }
 
-    if ((ch.labKind ?? 'pyodide') === 'pyodide' && ch.labIds.length === 0) {
-      errors.push(`Chapter ${ch.id}: pyodide chapter must specify at least one labId in labIds.`);
+    const kind = ch.labKind ?? 'pyodide';
+    if ((kind === 'pyodide' || kind === 't3_cli') && ch.labIds.length === 0) {
+      errors.push(`Chapter ${ch.id}: ${kind} chapter must specify at least one labId in labIds.`);
     }
-    for (const lid of ch.labIds) {
-      if (!fixtureIds.has(lid)) {
-        errors.push(`Chapter ${ch.id}: missing referenced labId fixture "${lid}".`);
+    if (kind === 'pyodide') {
+      for (const lid of ch.labIds) {
+        if (!fixtureIds.has(lid)) {
+          errors.push(`Chapter ${ch.id}: missing referenced labId fixture "${lid}".`);
+        }
       }
     }
 
