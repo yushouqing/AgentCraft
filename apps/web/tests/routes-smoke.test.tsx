@@ -14,6 +14,13 @@ describe('Core routes smoke', () => {
     expect(screen.getByText(/L4 专家前沿/)).toBeInTheDocument();
     const link = screen.getByRole('link', { name: /开始 Stage 0 第一课/ });
     expect(link).toHaveAttribute('href', '/learn/stage-00/ch-00-01');
+    expect(screen.getAllByText(/31 章/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/45 例原创案例/)).toBeInTheDocument();
+    expect(screen.getByText(/21 篇 L1\/L2\/L3 三阶延伸/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Stage 6 · 多 Agent、多模态与后训练/ })).toHaveAttribute(
+      'href',
+      '/learn/stage-06/ch-06-01'
+    );
   });
 
   it('renders all 4 Tech Radar rings and filters items when selecting a ring', () => {

@@ -8,8 +8,8 @@ items:
     maturity: production
     relatedStage: 3
     lastReviewedAt: '2026-12-06'
-    summary: 统一的 Agent 工具、资源与提示词接入标准，取代各框架互不兼容的私有插件接口。
-    whenToUse: 需要让多个 Agent 或跨语言系统（如 .NET 后端 + Python Agent）安全复用同一套业务工具时。
+    summary: 统一的 Agent 工具、资源与提示词接入标准，取代各框架互不兼容的私有插件接口，单端点兼容 SSE 流式推送与水平扩缩容。
+    whenToUse: 需要让多个 Agent 或跨语言系统（如 .NET 9 后端 + Python Agent）安全复用同一套业务工具时。
     whenToAvoid: 仅单个极简脚本内部的私有本地函数，直接写普通工具函数更轻。
   - id: otel-genai
     title: OpenTelemetry GenAI / OpenInference 追踪规范
@@ -21,6 +21,26 @@ items:
     summary: 标准化记录 LLM 调用、推理 Token、缓存命中与工具 Span 树，打通线上可观测性与离线评测集回流。
     whenToUse: 任何准备上线的生产级 Agent 系统，应从第一天接入。
     whenToAvoid: 一次性本地 20 行 PoC 探索脚本。
+  - id: contextual-hybrid-rag
+    title: Contextual Retrieval + BM25/Dense RRF 混合检索
+    category: runtime
+    ring: adopt
+    maturity: production
+    relatedStage: 2
+    lastReviewedAt: '2026-12-06'
+    summary: 索引期为文档分块补全锚定背景前缀，叠加稠密向量与 BM25 稀疏双路 RRF 融合，将精准订单码/条款漏召回率砍半。
+    whenToUse: 企业千页手册、政策条款、多型号 SKU 等既有语义又有精确编码检索需求时。
+    whenToAvoid: 总量小于 10KB 的静态规则，直接放入缓存静态前缀即可。
+  - id: microvm-code-sandbox
+    title: 默认断网 MicroVM / 容器化执行沙盒（gVisor / Firecracker）
+    category: runtime
+    ring: adopt
+    maturity: production
+    relatedStage: 4
+    lastReviewedAt: '2026-12-06'
+    summary: 用默认断网 + 白名单出口代理的强隔离容器或 MicroVM 托管 Coding Agent，彻底取代毫无安全边界的宿主机 Python venv。
+    whenToUse: 凡允许 Agent 执行任意生成代码、Shell 命令或处理不可信第三方仓库的生产场景。
+    whenToAvoid: 仅执行只读静态白名单 API 且无代码执行能力的纯路由助手。
   - id: a2a-protocol
     title: A2A（Agent2Agent）跨组织协作协议
     category: protocol
@@ -31,6 +51,36 @@ items:
     summary: 通过 Agent Card 能力发现与异步 Task 状态机实现跨团队/跨语言多 Agent 不透明协作，与工具层的 MCP 正交互补。
     whenToUse: 跨服务边界或跨语言（如 C# .NET 9 中台调用 Python 专家 Agent 集群）异步委派任务时。
     whenToAvoid: 单进程内共享上下文的简单子任务拆解。
+  - id: a2ui-declarative-cards
+    title: A2UI 声明式生成式界面与 SQL Artifact 大表旁路
+    category: protocol
+    ring: trial
+    maturity: production
+    relatedStage: 4
+    lastReviewedAt: '2026-12-06'
+    summary: 让 Agent 输出经强 Schema 白名单校验的声明式组件树，并将十万行查询结果经 SQL Artifact 旁路直推前端，兼顾安全与降本。
+    whenToUse: 运营分析看板、财务复盘报表等需要动态图表与大表渲染的企业工作台。
+    whenToAvoid: 纯文字通知或无需任何交互卡片的后台批处理任务。
+  - id: fast-slow-voice-decoupling
+    title: 快交互（≤300ms）+ 慢军师双系统实时多模态解耦
+    category: multimodal
+    ring: trial
+    maturity: production
+    relatedStage: 6
+    lastReviewedAt: '2026-12-06'
+    summary: 前台低延迟原生语音模型处理实时应答与 Barge-in 打断，后台慢思考模型异步执行复杂查单并通过状态栏契约注入结论。
+    whenToUse: 语音客服热线、实时屏幕辅助等同时要求低首包延迟与复杂多步推理的场景。
+    whenToAvoid: 异步工单或允许等待 10 秒以上的离线深度报告生成。
+  - id: rlvr-process-penalties
+    title: Fail-to-Pass + Assistant-Only SFT + RLVR 过程约束微调
+    category: post-training
+    ring: trial
+    maturity: production
+    relatedStage: 6
+    lastReviewedAt: '2026-12-06'
+    summary: 从脱敏真实日志构建可验证沙盒与 Fail-to-Pass 任务集，冷启动 SFT 严守 Assistant-Only Loss Masking，再以 RLVR 提升领域泛化。
+    whenToUse: 拥有数千条高质量可验证轨迹、希望用私有 8B–32B 专精模型降本提速的成熟团队。
+    whenToAvoid: 业务流程尚未稳定、连基础评测集和 Harness 都还未建成的早期项目。
   - id: editable-kv-cache
     title: 可编辑与可组合 KV Cache（Prefill Notes / RoPE 重定位）
     category: runtime
@@ -41,6 +91,26 @@ items:
     summary: 2026 前沿推理研究方向，探索以极低算力局部更新或模块组合已计算的 KV Cache，突破静态前缀刚性限制。
     whenToUse: 具备自研推理引擎能力的团队做前沿 PoC 跟踪与预研。
     whenToAvoid: 普通业务应用直接押注生产（生产仍应严格遵循“静态前缀不可变 + 动态后置”稳态铁律）。
+  - id: on-policy-distillation
+    title: 在轨蒸馏（On-Policy Distillation / Self-Distillation）
+    category: post-training
+    ring: assess
+    maturity: frontier
+    relatedStage: 6
+    lastReviewedAt: '2026-12-06'
+    summary: 在策略模型自己采样的长程轨迹上引入逐 Token 稠密教师分布监督，破解稀疏 RLVR 样本效率与信用分配难题。
+    whenToUse: 长程 Coding / 运维专精模型后训练预研与前沿算法团队实验。
+    whenToAvoid: 缺乏稳定教师模型与在线采样基础设施的普通业务团队。
+  - id: reasoning-model-routing
+    title: 按预算—能力曲线动态路由（轻量快模型 vs 深度思考模型）
+    category: model
+    ring: adopt
+    maturity: production
+    relatedStage: 5
+    lastReviewedAt: '2026-12-06'
+    summary: 在真实任务步数与成本区间绘制完整预算—能力曲线，短平快问答路由轻量模型，长程排障动态升级深度思考模型。
+    whenToUse: 同时存在海量简单查询与复杂长程排障工单的企业 FinOps 架构。
+    whenToAvoid: 仅靠 2 步极短样本跑分就盲目外推到 20 步复杂任务的静态选型。
   - id: raw-text-prompt-concat
     title: 手工拼接 "USER:/ASSISTANT:" 纯文本替代标准角色 API
     category: runtime

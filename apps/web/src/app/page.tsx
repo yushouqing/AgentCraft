@@ -1,4 +1,5 @@
-import { ArrowRight, Cpu, Layers, Radar, ShieldCheck } from 'lucide-react';
+import { cases, chapters, extensions } from '#site/content';
+import { ArrowRight, BookOpen, Cpu, Layers, Radar, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 
 const MASTERY_LEVELS = [
@@ -28,7 +29,31 @@ const MASTERY_LEVELS = [
   },
 ];
 
+const STAGE_META: Array<{ stage: number; title: string; badge: string; focus: string }> = [
+  { stage: 0, title: 'Stage 0 · 零基础启蒙与首个 Agent', badge: 'L1', focus: 'Token 直觉 · C#→Python 20% · 30行 ReAct · 选型谱系' },
+  { stage: 1, title: 'Stage 1 · 上下文工程与提示系统', badge: 'L1→L2', focus: 'KV Cache 诊所 · 状态栏 · Skills · 五层压缩与隔离' },
+  { stage: 2, title: 'Stage 2 · 长期记忆与混合 RAG', badge: 'L2', focus: 'Advanced JSON Cards · User as Code WAL · Contextual RAG · PII 脱敏' },
+  { stage: 3, title: 'Stage 3 · 工具生态、MCP 与异步架构', badge: 'L2', focus: 'ACI 防呆 · MCP 按需发现 · Sidecar 隔离 · 异步中断修复' },
+  { stage: 4, title: 'Stage 4 · Coding 内核与 Harness 工程', badge: 'L3', focus: '7工具内核 · 四层故障熔断 · Shell AST 沙盒 · SQL Artifact / A2UI' },
+  { stage: 5, title: 'Stage 5 · 科学评估与持续进化', badge: 'L3', focus: 'Pass^k & McNemar · Judge 去偏校准 · OTel · 不可自改 TCB 进化' },
+  { stage: 6, title: 'Stage 6 · 多 Agent、多模态与后训练', badge: 'L4', focus: 'OS 同构 VFS · A2A & .NET 9 · 快慢语音 · RLVR · Capstone 6 毕业' },
+];
+
 export default function HomePage() {
+  const sortedChapters = [...chapters].sort((a, b) => a.stage - b.stage || a.order - b.order);
+
+  const stageCards = STAGE_META.map((meta) => {
+    const stageChapters = sortedChapters.filter((c) => c.stage === meta.stage);
+    const stageCases = cases.filter((c) => c.stage === meta.stage);
+    const first = stageChapters[0];
+    return {
+      ...meta,
+      chapterCount: stageChapters.length,
+      caseCount: stageCases.length,
+      href: first ? `/learn/${first.stageSlug}/${first.id}` : '/learn/stage-00/ch-00-01',
+    };
+  });
+
   return (
     <main className="mx-auto max-w-6xl px-6 py-14">
       <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-8 lg:p-10">
@@ -43,7 +68,10 @@ export default function HomePage() {
         <p className="mt-3 max-w-3xl text-sm leading-relaxed text-slate-300 sm:text-base">
           用你最熟悉的 C# 架构思维切入主流 Python Agent 工程体系。全站沿{' '}
           <span className="font-mono text-sky-300">ShopPilot v0.1 → v1.0</span>{' '}
-          一条真实业务主线逐步演化，每章标配原创案例、零门槛浏览器可编程实验与 L1/L2/L3 三阶知识延伸。
+          一条真实业务主线逐步演化，已完整覆盖{' '}
+          <span className="font-mono text-emerald-300">{chapters.length} 章</span> ·{' '}
+          <span className="font-mono text-amber-300">{cases.length} 例原创案例</span> ·{' '}
+          <span className="font-mono text-violet-300">{extensions.length} 篇 L1/L2/L3 三阶延伸</span>。
         </p>
 
         <div className="mt-6 flex flex-wrap gap-3">
@@ -61,11 +89,17 @@ export default function HomePage() {
             <Radar className="h-4 w-4 text-violet-400" />
             浏览 2026+ 技术雷达
           </Link>
+          <Link
+            href="/progress"
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-950/60 px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-800"
+          >
+            7 维能力雷达与收据同步
+          </Link>
         </div>
       </section>
 
       <section className="mt-10">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="inline-flex items-center gap-2 text-lg font-semibold text-slate-100">
             <Layers className="h-5 w-5 text-sky-400" />
             四阶平滑爬坡路线图（7 阶段 · 31 章 · 45 原创案例 · 37 项实战）
@@ -88,6 +122,35 @@ export default function HomePage() {
               <p className="mt-1 font-mono text-xs text-slate-400">{tier.stages}</p>
               <p className="mt-2.5 text-sm leading-relaxed text-slate-300">{tier.summary}</p>
             </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-10">
+        <h2 className="inline-flex items-center gap-2 text-lg font-semibold text-slate-100">
+          <BookOpen className="h-5 w-5 text-amber-400" />
+          7 阶段全景课程直达入口
+        </h2>
+        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+          {stageCards.map((card) => (
+            <Link
+              key={card.stage}
+              href={card.href}
+              className="group rounded-xl border border-slate-800 bg-slate-900/50 p-4 transition hover:border-sky-500/50 hover:bg-slate-900"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="rounded bg-sky-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-300">
+                  {card.badge}
+                </span>
+                <span className="font-mono text-[10px] text-slate-400">
+                  {card.chapterCount} 章 · {card.caseCount} 案例
+                </span>
+              </div>
+              <h3 className="mt-2 text-sm font-semibold text-slate-100 group-hover:text-sky-300">
+                {card.title}
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-400">{card.focus}</p>
+            </Link>
           ))}
         </div>
       </section>
