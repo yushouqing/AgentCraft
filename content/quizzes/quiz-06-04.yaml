@@ -4,9 +4,9 @@ questions:
   - id: q-06-04-1
     prompt: 在多轮工具调用 Agent 的冷启动 SFT 微调数据构造中，为什么必须严格执行 Assistant-Only Loss Masking？
     options:
-      - 将 system / user / tool 观察 Token 的 loss_mask 全部置 0，仅对 assistant 决策与输出 Token 计算损失，防止模型去死背不可控的外部工具输出噪声
-      - 为了把训练集文件大小缩小一半
-      - 因为 GPU 无法读取 role 为 tool 的字符串
+      - '将 system / user / tool 观察 Token 的 loss_mask 全部置 0，仅对 assistant 决策与输出 Token 计算损失，防止模型去死背不可控的外部工具输出噪声'
+      - '仅屏蔽 system 提示词的损失，保留 tool 返回内容的梯度以便模型顺便学会模拟数据库返回值'
+      - '对全部消息角色统一置 loss_mask = 1，只要扩大训练步数模型自然会区分角色边界'
     correctIndex: 0
     explanation: 工具返回内容属于环境外部观察而非模型应当生成的动作；不屏蔽 tool token 损失会让模型学出伪造工具返回或背诵报错日志的畸形行为。
   - id: q-06-04-2
@@ -21,7 +21,7 @@ questions:
     prompt: 在 RLVR 强化学习奖励函数中，除了最终可验证结果的二元奖励外，为什么还要叠加格式惩罚、超长推理惩罚以及 NaN/Inf 数值守卫？
     options:
       - '防止模型为了蒙对结果演化出万字废话或破坏工具调用格式，并防止异常浮点数值毁掉整个训练步梯度'
-      - '为了让训练损失永远保持为负数'
-      - '因为 RLVR 不需要任何可验证沙盒'
+      - '仅在冷启动 SFT 阶段需要，进入 RLVR 强化学习后只要终态答案正确就应移除全部过程约束'
+      - '为了用确定性格式惩罚替代可验证沙盒的终态断言，省去维护测试环境的成本'
     correctIndex: 0
     explanation: 过程约束（格式 + 预算）与数值健壮性守卫是把论文里的 RLVR 算法稳定跑进生产专有小模型的关键工程细节。

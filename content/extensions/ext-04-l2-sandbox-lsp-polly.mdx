@@ -5,17 +5,34 @@ tier: L2
 title: 沙盒隔离谱系、LSP 符号导航与 .NET Polly 容错同构
 summary: 横向对比进程、chroot、Docker、gVisor 与 Firecracker microVM 的隔离强度与冷启动耗时，并对照 C# Polly 断路器与 Agent Harness 四层容错。
 maturity: production
-readingMinutes: 8
-lastReviewedAt: '2026-12-06'
+readingMinutes: 7
+lastReviewedAt: '2026-12-08'
 ---
 
-## 1. 沙盒隔离谱系选型速查
-| 隔离级别 | 启动延迟 | 内核隔离 | 典型适用场景 |
-| --- | --- | --- | --- |
-| 进程 / venv | ~10ms | 无 | 仅限 100% 可信自研脚本 |
-| Docker（默认断网 + 非 root + 只读根） | ~200ms | 共享宿主机内核 | 企业内部可信团队 Coding Agent |
-| gVisor / Kata / Firecracker microVM | ~150ms–1s | 独立用户态内核/虚拟内核 | 面向公网多租户执行不可信 AI 代码（如 E2B / Vercel Sandbox） |
+## 1. 沙盒隔离谱系选型速查（按风险等级分级投入）
 
-## 2. LSP 与 .NET Polly 精确映射
-* **LSP（Language Server Protocol）**：大型代码库中单靠 `grep` 容易漏掉跨文件重载与接口实现；接入 LSP 的 `goToDefinition` / `findReferences` 可让 Coding Agent 像 IDE 一样精准导航。
-* **.NET Polly ↔ Agent Harness**：Polly 的 `AddRetry`（指数退避）、`AddTimeout`（空闲看门狗）、`AddCircuitBreaker`（连续 3 次压缩失败跳闸）与 Saga 补偿，在 Agent 生产运行时中一一对应。
+选沙盒不是越重越好，而是在 **冷启动延迟、单任务算力成本与逃逸攻击面** 三者之间按租户信任边界精准选型：
+
+| 隔离级别 | 典型冷启动 | 内核隔离强度 | 运维复杂度 | 适用业务场景 |
+| --- | --- | --- | --- | --- |
+| **宿主机进程 / venv** | `~10ms` | **无**（共享全部宿主机权限） | 极低 | 仅限 100% 静态固定脚本，严禁执行 AI 自由生成代码 |
+| **硬化 Docker 容器**（`--network=none --read-only --cap-drop=ALL --user nobody`） | `~200ms` | 共享宿主机 Linux 内核（cgroup + namespace + seccomp） | 中 | 企业内网可信员工使用的 Coding Agent、CI 自动化修复 |
+| **gVisor / Kata Containers** | `~300–600ms` | 独立用户态拦截内核 / 轻量虚拟机内核 | 中高 | 跨部门多租户平台、需防内核提权漏洞的敏感业务 |
+| **Firecracker MicroVM**（如 E2B / Vercel Sandbox / AWS Lambda 同源） | `~150ms–1s` | 完整硬件虚拟化（KVM 独立内核） | 高（推荐直接托管） | **公网面向外部用户执行不可信 AI 生成代码的首选标准** |
+
+## 2. LSP 符号导航：让 Coding Agent 拥有 IDE 级代码视野
+
+在中小型仓库里，`glob + grep` 已经非常高效；但在超过 50 万行的企业 `.NET` / TypeScript Monorepo 里，纯文本搜索会面临两个痛点：① 搜一个通用方法名 `ExecuteAsync` 冒出 800 个不相关结果；② 找不到跨接口继承与泛型重载的实际调用点。
+
+将 **LSP（Language Server Protocol，如 Roslyn / Pyright / tsserver）** 封装成轻量只读工具（`go_to_definition`、`find_references`、`get_diagnostics`）后，Coding Agent 不仅能精准跳转到真实符号定义，还能在 `edit_file` 完成后 100ms 内拿到精确的编译器类型错误反馈，大幅减少反复试错轮次。
+
+## 3. C# `.NET Polly` 容错管线 ↔ Agent Harness 四层熔断映射
+
+如果你用过 `Microsoft.Extensions.Http.Resilience` / Polly v8，Agent Harness 的四层稳定性设计几乎是逐条同构：
+
+| `.NET Polly v8` 策略 | Agent Harness 生产对应机制 | 防住什么线上灾难 |
+| --- | --- | --- |
+| `AddRetry`（指数退避 + Jitter + `Retry-After`） | API 层 429 / 5xx 瞬态重试 | 防止限流惊群与偶发网络抖动中断长任务 |
+| `AddTimeout`（按阶段与心跳超时） | 流式空闲看门狗（Chunk 间隔 >30s 强断） | 防止模型服务端“半开死连接”无限卡死工作线程 |
+| `AddCircuitBreaker`（连续失败跳闸） | 上下文压缩 **连续失败 3 次强制熔断** + 错误路径禁用 LLM 钩子 | **彻底根治单会话数千次重试的死亡螺旋账单事故** |
+| `Saga / Compensating Action` | 写操作幂等键 + 事务补偿回滚 | 保证多步工具中途失败时不留下脏数据或重复扣款 |

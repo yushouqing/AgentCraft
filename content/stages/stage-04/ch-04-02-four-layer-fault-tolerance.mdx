@@ -99,6 +99,76 @@ starterCode: |
       assertions.check("compress_3x_circuit_breaker", report.compression_circuit_open is True, "上下文压缩连续失败 3 次必须熔断")
       assertions.check("no_llm_hook_on_error_path", report.error_path_llm_hooks_disabled is True, "错误路径严禁再触发 LLM 钩子")
       assertions.check("summary_mentions_circuit_breaker", "熔断" in answer, "最终报告必须准确阐述熔断防死亡螺旋机制")
+challengeCode: |
+  from dataclasses import dataclass
+  from agent_lab_sdk import AgentLabClient, LabAssertions, TraceEmitter
+
+  # 🎯 动手挑战（Lab 4.2）：实现四层故障检测与 3 次压缩失败强制熔断，终结单会话重试死亡螺旋
+  @dataclass
+  class FaultReport:
+      api_recovered_attempt: int
+      watchdog_triggered: bool
+      compression_circuit_open: bool
+      error_path_llm_hooks_disabled: bool
+
+  def run_chaos_harness() -> FaultReport:
+      # TODO 1: API 层 — 遍历 simulated_status = [429, 429, 200]（从 1 开始计数），记录首次收到 200 的尝试次数
+      simulated_status = [429, 429, 200]
+      recovered_attempt = 0
+
+      # TODO 2: 流式空闲看门狗 — 当 idle_gap_sec = 45.0 超过 watchdog_limit_sec = 30.0 时将 watchdog_triggered 置为 True
+      idle_gap_sec = 45.0
+      watchdog_limit_sec = 30.0
+      watchdog_triggered = False
+
+      # TODO 3: 上下文压缩连续失败 3 次即跳闸熔断（circuit_open = True），且错误路径绝不调用 LLM 钩子（error_path_hooks = 0）
+      consecutive_compress_failures = 0
+      circuit_open = False
+      error_path_hooks = 0
+
+      return FaultReport(
+          api_recovered_attempt=recovered_attempt,
+          watchdog_triggered=watchdog_triggered,
+          compression_circuit_open=circuit_open,
+          error_path_llm_hooks_disabled=(error_path_hooks == 0),
+      )
+
+  def run_lab(client: AgentLabClient, assertions: LabAssertions, emitter: TraceEmitter):
+      report = run_chaos_harness()
+      emitter.emit("state_snapshot", {
+          "label": "四层故障混沌注入与熔断状态",
+          "state": {
+              "api_recovered_attempt": report.api_recovered_attempt,
+              "watchdog_triggered": report.watchdog_triggered,
+              "compression_circuit_open": report.compression_circuit_open,
+              "error_path_llm_hooks_disabled": report.error_path_llm_hooks_disabled,
+          },
+      })
+
+      messages = [
+          {
+              "role": "system",
+              "content": (
+                  "你是 ShopPilot 稳定性值班助手。当前故障注入报告："
+                  f"API 第 {report.api_recovered_attempt} 次退避恢复；"
+                  f"空闲看门狗触发={report.watchdog_triggered}；"
+                  f"连续 3 次压缩失败熔断={report.compression_circuit_open}。"
+              ),
+          },
+          {"role": "user", "content": "请总结本次混沌故障注入测试中，我们如何避免了单会话重试死亡螺旋？"},
+      ]
+      res = client.chat_completions(messages=messages)
+      answer = (res.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+      print("ShopPilot 故障总结:", answer)
+
+      assertions.check("api_backoff_recovered", report.api_recovered_attempt == 3, "API 层 429 应经指数退避在第 3 次恢复")
+      assertions.check("idle_watchdog_fired", report.watchdog_triggered is True, "流式空闲超 30s 必须触发看门狗中断")
+      assertions.check("compress_3x_circuit_breaker", report.compression_circuit_open is True, "上下文压缩连续失败 3 次必须熔断")
+      assertions.check("no_llm_hook_on_error_path", report.error_path_llm_hooks_disabled is True, "错误路径严禁再触发 LLM 钩子")
+      assertions.check("summary_mentions_circuit_breaker", "熔断" in answer, "最终报告必须准确阐述熔断防死亡螺旋机制")
+challengeHints:
+  - 'TODO 1 用 for idx, code in enumerate(simulated_status, start=1): if code == 200: recovered_attempt = idx; break；TODO 2 写 watchdog_triggered = idle_gap_sec > watchdog_limit_sec。'
+  - 'TODO 3 循环模拟连续压缩失败并在 consecutive_compress_failures >= 3 时设置 circuit_open = True 后立刻 break。'
 extensionTiers:
   l1Ids:
     - ext-04-l1

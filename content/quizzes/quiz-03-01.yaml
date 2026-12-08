@@ -21,7 +21,7 @@ questions:
     prompt: 为什么在构建面向 Agent 的 ACI 工具接口时，往往应该把 5 个零散底层 REST 接口聚合成 1 个高层语义工具，而不是原样透传 OpenAPI？
     options:
       - '减少多轮往返延迟与中间垃圾 JSON 占用的上下文窗口，把业务不变量（如租户隔离、分页聚合）固化在确定性代码里'
-      - '因为 OpenAPI 规范不支持 POST 请求'
-      - '因为大模型无法调用超过 2 个参数的函数'
+      - '因为将底层 REST 接口聚合后，模型就不再需要任何 JSON Schema 参数描述'
+      - '仅在底层微服务采用 GraphQL 时才需要聚合，标准 REST OpenAPI 直接原样暴露效果最好'
     correctIndex: 0
     explanation: REST 接口是给确定性微服务代码设计的，而 ACI 工具是给高成本、有限上下文的概率模型设计的，高层语义聚合可同时提效并降错。

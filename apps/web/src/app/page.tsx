@@ -120,7 +120,7 @@ export default function HomePage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="inline-flex items-center gap-2 text-lg font-semibold text-slate-100">
             <Layers className="h-5 w-5 text-sky-400" />
-            四阶平滑爬坡路线图（7 阶段 · 31 章 · 45 原创案例 · 37 项实战）
+            四阶平滑爬坡路线图（7 阶段 · 31 章 · 45 原创案例 · 32 项实战实验室）
           </h2>
           <span className="inline-flex items-center gap-1 text-xs text-emerald-300">
             <ShieldCheck className="h-3.5 w-3.5" />

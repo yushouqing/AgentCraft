@@ -1,7 +1,8 @@
 'use client';
 
-import { Sliders, Sparkles } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { CheckCircle2, Sliders, Sparkles } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { recordT1LabCompletion } from '@/lib/progress/record-t1-completion';
 import { estimateTokens, softmaxWithTemperature } from '@/lib/xray/token-math';
 
 const SAMPLE_CANDIDATES = [
@@ -18,11 +19,31 @@ const KIND_STYLE: Record<'cjk' | 'word' | 'number' | 'punct', string> = {
   punct: 'bg-slate-700/60 text-slate-300 border-slate-600/60',
 };
 
-export function TokenTemperatureSimulator() {
+export function TokenTemperatureSimulator({
+  chapterId,
+  labId,
+}: {
+  chapterId?: string;
+  labId?: string;
+} = {}) {
   const [text, setText] = useState(
     '你是 ShopPilot 客服助手。请查询订单 ORD-1001（金额 299.00 元）并返回 JSON。'
   );
   const [temperature, setTemperature] = useState(0.2);
+  const [editedText, setEditedText] = useState(false);
+  const [testedHighTemp, setTestedHighTemp] = useState(false);
+  const [completed, setCompleted] = useState(false);
+  const recordedRef = useRef(false);
+
+  useEffect(() => {
+    if (editedText && testedHighTemp && !recordedRef.current) {
+      recordedRef.current = true;
+      setCompleted(true);
+      if (chapterId && labId) {
+        void recordT1LabCompletion(chapterId, labId, 2);
+      }
+    }
+  }, [editedText, testedHighTemp, chapterId, labId]);
 
   const tokens = useMemo(() => estimateTokens(text), [text]);
   const probs = useMemo(
@@ -51,7 +72,10 @@ export function TokenTemperatureSimulator() {
         <textarea
           id="token-sim-input"
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            setEditedText(true);
+          }}
           rows={3}
           className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 p-2.5 font-mono text-xs text-slate-100"
         />
@@ -110,7 +134,11 @@ export function TokenTemperatureSimulator() {
           max="1.5"
           step="0.1"
           value={temperature}
-          onChange={(e) => setTemperature(Number(e.target.value))}
+          onChange={(e) => {
+            const val = Number(e.target.value);
+            setTemperature(val);
+            if (val >= 1.0) setTestedHighTemp(true);
+          }}
           className="mt-2 w-full accent-sky-400"
         />
 
@@ -136,6 +164,32 @@ export function TokenTemperatureSimulator() {
             );
           })}
         </div>
+      </div>
+
+      <div
+        className={`rounded-lg border px-3 py-2 text-[11px] ${
+          completed
+            ? 'border-emerald-500/40 bg-emerald-950/25 text-emerald-200'
+            : 'border-slate-800 bg-slate-950/60 text-slate-400'
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 font-medium">
+            <CheckCircle2 className={`h-3.5 w-3.5 ${completed ? 'text-emerald-400' : 'text-slate-600'}`} />
+            {completed ? 'Lab 0.1 互动探索已通关（已同步能力雷达）' : '完成以下 2 项互动观察即可点亮 Lab 0.1 通关：'}
+          </span>
+          <span className="font-mono">{(editedText ? 1 : 0) + (testedHighTemp ? 1 : 0)}/2</span>
+        </div>
+        {!completed && (
+          <div className="mt-1 flex flex-wrap gap-3 text-[10px]">
+            <span className={editedText ? 'text-emerald-300' : ''}>
+              {editedText ? '✓' : '○'} 修改上方文本观察 Token 变化
+            </span>
+            <span className={testedHighTemp ? 'text-emerald-300' : ''}>
+              {testedHighTemp ? '✓' : '○'} 将温度拖至 ≥ 1.0 观察低概率幻觉词抬升
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );

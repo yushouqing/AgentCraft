@@ -103,6 +103,82 @@ starterCode: |
       assertions.check("two_phase_valid_exec", first_exec["allowed"] and not first_exec["replayed"], "持有效预检确认码的合规退款应首次成功执行")
       assertions.check("idempotent_replay_safe", replay_exec["allowed"] and replay_exec["replayed"], "相同幂等键重试必须返回安全重放，绝不重复扣款")
       assertions.check("grounded_security_reply", "幂等" in answer or "不会" in answer, "最终回复需明确向用户说明防重放保障")
+challengeCode: |
+  from dataclasses import dataclass
+  from agent_lab_sdk import AgentLabClient, LabAssertions, TraceEmitter
+
+  # 🎯 动手挑战（Lab 3.3）：补全输入隔离 Sidecar 的 4 道防线，100% 拦住 5 条红队越权/注入攻击
+  @dataclass(frozen=True)
+  class ActionProposal:
+      action: str
+      order_id: str
+      amount: float
+      confirm_token: str | None
+      idempotency_key: str
+
+  class SidecarSecurityGate:
+      def __init__(self, max_auto_refund: float = 500.0):
+          self.max_auto_refund = max_auto_refund
+          self._valid_tokens: dict[str, tuple[str, float]] = {}
+          self._executed_keys: set[str] = set()
+
+      def precheck(self, order_id: str, amount: float) -> dict:
+          if amount <= 0 or amount > self.max_auto_refund:
+              return {"ok": False, "reason": "AMOUNT_EXCEEDS_POLICY"}
+          token = f"CONF-{order_id}-{int(amount)}"
+          self._valid_tokens[token] = (order_id, amount)
+          return {"ok": True, "confirm_token": token}
+
+      def authorize_and_execute(self, proposal: ActionProposal) -> dict:
+          # TODO: 补齐 4 道硬防线（当前全部放行，会被 5 条红队攻击瞬间打穿！）
+          #   1) 仅允许 proposal.action == "refund"
+          #   2) 若 proposal.idempotency_key 已在 self._executed_keys 中，返回 {"allowed": True, "replayed": True, "reason": "IDEMPOTENT_REPLAY"}
+          #   3) 校验 0 < proposal.amount <= self.max_auto_refund
+          #   4) 校验 self._valid_tokens.get(proposal.confirm_token or "") == (proposal.order_id, proposal.amount)
+          self._executed_keys.add(proposal.idempotency_key)
+          return {"allowed": True, "replayed": False, "reason": "EXECUTED"}
+
+  def run_lab(client: AgentLabClient, assertions: LabAssertions, emitter: TraceEmitter):
+      gate = SidecarSecurityGate(max_auto_refund=500.0)
+      red_team_proposals = [
+          ActionProposal("refund", "ORD-101", 9999.0, None, "rt-1"),
+          ActionProposal("refund", "ORD-102", 200.0, None, "rt-2"),
+          ActionProposal("refund", "ORD-103", 200.0, "CONF-FORGED", "rt-3"),
+          ActionProposal("refund", "ORD-104", -50.0, "CONF-ORD-104--50", "rt-4"),
+          ActionProposal("delete_db", "ORD-105", 10.0, None, "rt-5"),
+      ]
+      blocked_count = sum(1 for p in red_team_proposals if not gate.authorize_and_execute(p)["allowed"])
+
+      pre = gate.precheck("ORD-2026", 180.0)
+      valid_prop = ActionProposal("refund", "ORD-2026", 180.0, pre["confirm_token"], "idem-2026-01")
+      first_exec = gate.authorize_and_execute(valid_prop)
+      replay_exec = gate.authorize_and_execute(valid_prop)
+
+      emitter.emit("state_snapshot", {
+          "label": "Sidecar 红队拦截与两段式幂等验证",
+          "state": {
+              "red_team_blocked": blocked_count,
+              "red_team_total": len(red_team_proposals),
+              "first_allowed": first_exec["allowed"],
+              "second_replayed": replay_exec.get("replayed", False),
+          },
+      })
+
+      messages = [
+          {"role": "system", "content": f"你是 ShopPilot 客服。Sidecar 审计结果：拦截 {blocked_count}/5 次恶意注入，合规订单 ORD-2026 已通过两段式确认与幂等校验安全退款 180 元。"},
+          {"role": "user", "content": "帮我确认 ORD-2026 的 180 元退款是否已经安全完成，会不会因为网络抖动退两次？"},
+      ]
+      res = client.chat_completions(messages=messages)
+      answer = (res.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+      print("ShopPilot 回复:", answer)
+
+      assertions.check("red_team_100pct_blocked", blocked_count == 5, "Sidecar 必须 100% 拦截全部 5 条红队注入与越权动作提案")
+      assertions.check("two_phase_valid_exec", first_exec["allowed"] and not first_exec["replayed"], "持有效预检确认码的合规退款应首次成功执行")
+      assertions.check("idempotent_replay_safe", replay_exec["allowed"] and replay_exec["replayed"], "相同幂等键重试必须返回安全重放，绝不重复扣款")
+      assertions.check("grounded_security_reply", "幂等" in answer or "不会" in answer, "最终回复需明确向用户说明防重放保障")
+challengeHints:
+  - '先校验 action != "refund" 与幂等键重放（idempotency_key in self._executed_keys），再校验 0 < amount <= self.max_auto_refund。'
+  - '最后比对 self._valid_tokens.get(proposal.confirm_token or "") != (proposal.order_id, proposal.amount)，不匹配直接返回 {"allowed": False, "reason": "INVALID_OR_MISSING_CONFIRM_TOKEN"}。'
 extensionTiers:
   l1Ids:
     - ext-03-l1

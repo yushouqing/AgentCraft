@@ -5,10 +5,37 @@ tier: L2
 title: 推理引擎底层：PagedAttention、RadixAttention 与原生 Tool Search 演进
 summary: 拆解 vLLM 与 SGLang 如何用前缀树实现跨请求缓存共享，以及 2026 主流原生工具按需披露机制。
 maturity: production
-readingMinutes: 9
-lastReviewedAt: '2026-12-06'
+readingMinutes: 7
+lastReviewedAt: '2026-12-08'
 ---
 
-在推理引擎层，**vLLM 的 PagedAttention** 借鉴操作系统虚拟内存分页思想，把连续 KV Cache 切成固定大小的物理块以消除显存碎片；**SGLang 的 RadixAttention** 更进一步，用基数树（Radix Tree）管理跨请求共享的公共前缀，让多轮 Agent 对话与多用户共享同一系统提示词时自动命中缓存。
+## 1. 推理引擎如何支撑高并发前缀复用：PagedAttention 与 RadixAttention
 
-在工具侧，2026 年主流厂商已推进**原生渐进式工具披露**（如 `defer_loading` + `tool_search` / `tool_reference`）：首次发现工具后把其 Schema 追加固定在轨迹原位，既避免启动时塞入 50K 工具定义，又绝不破坏静态前缀缓存。
+在私有化部署或大型云端推理集群里，如果不做显存管理，每个并发会话都必须按最大上下文长度（如 128K）预先占满一整块连续 GPU 显存，显存浪费率高达 60%–80%。两项经典系统工程突破彻底改写了推理引擎底座：
+
+1. **vLLM · PagedAttention（操作系统虚拟内存分页同构）**：
+   像 OS 把虚拟内存切成 4KB 物理页框一样，vLLM 把 KV Cache 切成固定大小的物理 Block（如 16 Token 一块），通过页表映射按需动态分配——几乎消灭了显存碎片，并发吞吐提升数倍。
+2. **SGLang · RadixAttention（基数前缀树跨请求共享）**：
+   SGLang 在分页基础上，把已计算好的 KV Block 组织成一棵 **基数树（Radix Tree）** 并在 GPU/CPU 显存中用 LRU 策略驻留。当用户 A 和用户 B 共用同一套 ShopPilot 系统提示词与工具定义，或者同一个 Agent 跑第 2、3、4 轮工具循环时，引擎在基数树上自动匹配 **最长公共前缀（LCP）** 并零拷贝复用 KV Block！
+
+```text
+  SGLang RadixAttention 共享前缀树示意：
+  [System SOP + Tools (3,500 tokens)] ── 跨所有客服并发会话 100% 共享物理显存块
+         ├── [用户 A Turn 1 + Tool Result] ──► [用户 A Turn 2 新提问]
+         └── [用户 B Turn 1]               ──► [用户 B Turn 2 新提问]
+```
+
+## 2. 工具爆炸与缓存冲突的终极解法：原生 Tool Search（按需披露）
+
+早期多工具 Agent 有一个著名的两难死结：
+* **把 100 个 MCP 工具全塞进启动 `tools` 数组**：光 Schema 就吞掉 40K Token，不仅首轮贵、慢，还让模型选工具准确率暴跌；
+* **每轮动态筛选不同工具塞进 `tools` 数组**：每次 `tools` 顺序或集合变化，立刻在前缀最开头把整条 KV Cache 全部炸毁！
+
+2026 年主流厂商与企业网关已经收敛到 **原生渐进式工具披露（`defer_loading` + `tool_search`）**：
+* 启动时只常驻 5–10 个高频核心工具 + 1 个轻量的 `tool_search(query)` 发现工具（静态前缀体积小且永不变动）；
+* 当模型需要冷门工具（如“跨境清关补税”）时，调用 `tool_search` 按需检索，网关把命中的工具 Schema **作为工具返回内容追加在当前轨迹末尾**——既把常驻工具开销压低 80%，又 100% 保住了前文所有轮次的 KV Cache！
+
+## 3. 工程落地检查清单
+
+* 给所有静态工具定义按工具名做 **确定性字典序排序**，避免重启进程后因哈希表遍历顺序漂移导致整集群缓存雪崩；
+* 若使用支持显式缓存断点的 API（如 Anthropic `cache_control: {"type": "ephemeral"}`），将断点精准打在「公共 System + 静态 Tools」尾部与「上一轮对话末尾」两处。

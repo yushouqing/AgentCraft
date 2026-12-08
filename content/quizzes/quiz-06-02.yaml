@@ -13,15 +13,15 @@ questions:
     prompt: 在去中心化 Handoff 拓扑与独立交叉评审中，为什么要同时配置 max_hops 最大跳数上限和“递归剥离前序 reasoning_content / CoT”？
     options:
       - 'max_hops 防止专家 Agent 之间互相踢皮球陷入无限活锁；剥离前序 CoT 防止独立评审者被上游自洽的错误推理锚定，阻断级联错误放大'
-      - '为了减少代码文件行数'
-      - '因为 A2A 协议禁止超过 1 个 Agent 存在'
+      - '仅用于压缩 JSON 载荷体积以降低微服务间网络带宽，对评审准确率没有实质影响'
+      - '为了强制所有 A2A 任务都在单个 Agent 内部串行执行，避免任何跨服务移交'
     correctIndex: 0
     explanation: 防活锁（max_hops）与防认知锚定（剥离前序 CoT）是去中心化多 Agent 系统走向拜占庭容错的核心工程守卫。
   - id: q-06-02-3
     prompt: 在 C# .NET 9 的 ShopPilotA2ABridge Minimal API 中，为什么 /a2a/tasks 的幂等缓存键必须按 (X-Tenant-Id, Idempotency-Key) 元组隔离，并强制校验 capability 白名单？
     options:
       - '防止不同租户碰巧使用相同 Idempotency-Key 造成跨租户响应泄露，并阻止未在 Agent Card 声明的越权能力被远程调用'
-      - '因为 C# Dictionary 不支持单字符串作为键'
-      - '为了让 HTTP 响应状态码永远返回 200'
+      - '仅用于在分布式缓存分片时改善哈希均匀度，单字符串幂等键同样满足租户安全隔离'
+      - '为了跳过 OIDC 令牌验签流程，直接用幂等键替代企业身份鉴权'
     correctIndex: 0
     explanation: 跨租户缓存撞键是极高危的横向越权漏洞；元组级租户隔离 + 能力白名单是企业级 A2A 网关的强制底线。

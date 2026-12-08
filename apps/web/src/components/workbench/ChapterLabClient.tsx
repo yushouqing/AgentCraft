@@ -9,10 +9,14 @@ export function ChapterLabClient({
   chapterId,
   labId,
   starterCode,
+  challengeCode,
+  challengeHints = [],
 }: {
   chapterId: string;
   labId: string;
   starterCode: string;
+  challengeCode?: string;
+  challengeHints?: string[];
 }) {
   const [draftCode, setDraftCode] = useState<string | undefined>(undefined);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -98,6 +102,8 @@ export function ChapterLabClient({
     <LabPanel
       labId={labId}
       starterCode={starterCode}
+      challengeCode={challengeCode}
+      challengeHints={challengeHints}
       initialDraftCode={draftCode}
       onDraftChange={handleDraftChange}
       onPass={(s) => void handlePass(s)}

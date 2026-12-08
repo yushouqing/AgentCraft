@@ -14,7 +14,7 @@ const labSubmissionSchema = z.object({
   codeFiles: z.record(z.string(), z.string()),
   passedAssertions: z.number().int().min(0),
   totalAssertions: z.number().int().min(0),
-  verifiedVia: z.enum(['replay', 'pyodide_sim', 'pyodide_live', 'cli_receipt']),
+  verifiedVia: z.enum(['replay', 'pyodide_sim', 'pyodide_live', 'cli_receipt', 't1_interactive']),
   receiptHash: z.string().optional(),
   updatedAt: z.string().min(1),
 });

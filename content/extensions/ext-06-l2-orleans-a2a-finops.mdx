@@ -5,15 +5,30 @@ tier: L2
 title: 分布式容错、.NET Orleans Actor 模型与 A2A / MCP 正交分工全景
 summary: 深度对照拜占庭容错、乐观锁、.NET Orleans 虚拟 Actor 与多 Agent 编排，并给出企业级 FinOps 成本归属与多活容灾网关设计清单。
 maturity: production
-readingMinutes: 8
-lastReviewedAt: '2026-12-06'
+readingMinutes: 7
+lastReviewedAt: '2026-12-08'
 ---
 
-## 1. .NET Orleans Actor ↔ 有状态长程 Agent
-熟悉 C# `.NET Orleans` 的架构师会立刻产生共鸣：每个长程用户会话 Agent 就是一颗带单线程邮箱（Inbox）和持久化状态（WAL）的 Virtual Grain——天然串行处理同会话事件、跨节点水平扩展，并通过显式版本号做乐观并发控制。
+## 1. `.NET Orleans` 虚拟 Actor 模型 ↔ 有状态长程 Agent 运行时
 
-## 2. MCP 与 A2A 正交分工矩阵
-* **MCP（垂直工具面）**：面向无状态或短耗时资源与函数（查数据库、读文件、发邮件）；
-* **A2A（水平协作面）**：面向长耗时、多步、不透明内部实现的外部专家 Agent 委派（带 `AgentCard` 发现与 `Task` 状态机流转）。
+对于熟悉微软 **`.NET Orleans`**（或 Akka.NET）的 C# 架构师来说，大规模生产级有状态 Agent 集群几乎就是 Virtual Actor 模型的完美翻版：
+* **单会话 = 一颗 `IGrainWithStringKey`（如 `SessionAgentGrain("tenantA:sess_9001")`）**：由运行时天然保证同一会话的异步消息串行按序消费（Turn-based Concurrency），从根上杜绝同一用户连发两条消息引发的上下文并发写冲突；
+* **按需激活 + 闲置钝化（Activation / Deactivation）**：活跃会话驻留内存并维持热前缀缓存，空闲 15 分钟自动将 WAL 与核心状态卡片持久化到对象存储/数据库后释放内存，支持百万级并发用户低成本在线；
+* **乐观并发版本号**：对共享租户知识库或额度账本的写入一律带 `ETag / RowVersion`，冲突时安全重试而非静默覆盖。
 
-企业网关层需在这两条通道上统一叠加 **IAM 租户身份透传、Token 级 FinOps 成本中心归属、以及跨厂商多模型熔断降级**。
+## 2. MCP 与 A2A 正交分工全景矩阵
+
+大型企业落地跨部门、跨技术栈（C# `.NET 9` 中台 × Python AI 集群）协作时，最忌把所有接口都硬塞进同一个协议：
+
+| 对比维度 | MCP（Model Context Protocol） | A2A（Agent2Agent Protocol） |
+| --- | --- | --- |
+| **连接方向** | **垂直集成**：Agent → 确定性工具 / 数据源 / 资源 | **水平协作**：独立自治 Agent ↔ 独立自治 Agent |
+| **内部透明度** | 暴露明确函数签名与参数 Schema | **黑盒封装**：不暴露内部 Prompt/私有工具，仅通过 `/.well-known/agent.json` 声明能力卡片 |
+| **执行形态** | 以短耗时同步/流式工具调用为主 | 原生支持长耗时异步 **Task 状态机**（`submitted → working → input_required → completed`） |
+| **典型企业边界** | ShopPilot 调用内部订单查询、SQL 报表、Git 工具 | Python 客服集群委派任务给 C# `.NET 9` 风控审批 Agent 或外部承运商理赔 Agent |
+
+## 3. 企业网关三项硬治理清单（IAM + FinOps + 多活容灾）
+
+1. **零信任租户身份透传（IAM）**：网关校验 OIDC JWT 后，以不可伪造的请求头（如 `X-Tenant-Id`）与签名幂等键（`(tenantId, idempotencyKey)` 元组隔离）透传下游；
+2. **Token 级 FinOps 成本归属**：按 `tenant_id`、`workflow`、`model` 实时汇总输入/缓存/输出费用，触发租户日预算软预警（自动切换轻量模型降级）与硬熔断（停止非核心后台任务）；
+3. **跨厂商多活故障切换**：建立统一能力档位路由表，主模型厂商遭遇区域性宕机或持续 429 时 30 秒内平滑切流至备用厂商并维持工具契约兼容。

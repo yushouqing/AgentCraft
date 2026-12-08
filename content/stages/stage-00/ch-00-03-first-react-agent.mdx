@@ -91,6 +91,76 @@ starterCode: |
           assertions.check("prefix_cache_reused", reported_cached > 0, "第二轮应复用首轮静态前缀缓存")
       else:
           assertions.check("prefix_cache_reused", True, f"真实模型运行完成（缓存命中 {reported_cached} tokens）")
+challengeCode: |
+  import json
+  from agent_lab_sdk import AgentLabClient, LabAssertions, TraceEmitter
+
+  # 🎯 动手挑战（Lab 0.3）：补全 30 行 ReAct 循环最核心的 Step 2（工具执行 + tool_result 回传）
+  ORDERS = {
+      "ORD-1001": {"status": "已发货", "amount": 299.0, "carrier": "顺丰速运"},
+      "ORD-1002": {"status": "待退款审核", "amount": 580.0, "carrier": "未发出"},
+  }
+
+  def get_order_status(order_id: str) -> str:
+      order = ORDERS.get(order_id)
+      if not order:
+          return json.dumps({"error": f"未找到订单 {order_id}"}, ensure_ascii=False)
+      return json.dumps({"order_id": order_id, **order}, ensure_ascii=False)
+
+  TOOLS = [
+      {
+          "type": "function",
+          "function": {
+              "name": "get_order_status",
+              "description": "根据订单号查询实时订单状态与金额，绝不猜测。",
+              "parameters": {
+                  "type": "object",
+                  "properties": {"order_id": {"type": "string"}},
+                  "required": ["order_id"],
+              },
+          },
+      }
+  ]
+
+  def run_lab(client: AgentLabClient, assertions: LabAssertions, emitter: TraceEmitter):
+      messages = [
+          {"role": "system", "content": "你是 ShopPilot 客服助手。遇到订单查询必须调用 get_order_status 工具获取真值。"},
+          {"role": "user", "content": "帮我查一下订单 ORD-1001 现在到哪了？"},
+      ]
+
+      # Step 1: 首次调用模型，获取 tool_calls
+      res1 = client.chat_completions(messages=messages, tools=TOOLS)
+      msg1 = (res1.get("choices") or [{}])[0].get("message", {})
+      messages.append(msg1)
+
+      tool_calls = msg1.get("tool_calls") or []
+      assertions.check("invoked_order_tool", len(tool_calls) == 1, "模型应触发一次 get_order_status 工具调用")
+
+      # TODO: 补全 Step 2 — 遍历 tool_calls，解析 JSON 参数并调用 get_order_status(args["order_id"])，
+      # 再将 {"role": "tool", "tool_call_id": tc["id"], "content": result} 追加到 messages！
+      for tc in tool_calls:
+          args = json.loads(tc["function"]["arguments"])
+          emitter.emit("tool_start", {"name": tc["function"]["name"], "args": args})
+          result = "{}"  # <-- 替换这里：调用 get_order_status(args["order_id"])
+          emitter.emit("tool_end", {"name": tc["function"]["name"], "result": result})
+          # <-- 在这里把 role="tool" 消息追加进 messages
+          emitter.emit("state_snapshot", {"label": "工具返回后上下文", "state": {"message_count": len(messages), "last_tool": tc["function"]["name"]}})
+
+      # Step 3: 第二次调用模型，基于真实工具返回生成最终回复
+      res2 = client.chat_completions(messages=messages, tools=TOOLS)
+      answer = (res2.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+      print("ShopPilot 回复:", answer)
+      assertions.check("grounded_answer", "已发货" in answer, "最终回复必须包含工具返回的真实状态“已发货”")
+      usage2 = res2.get("usage") or {}
+      details2 = usage2.get("prompt_tokens_details") or {}
+      reported_cached = details2.get("cached_tokens", usage2.get("prompt_cache_hit_tokens", 0))
+      if client.backend == "simulator":
+          assertions.check("prefix_cache_reused", reported_cached > 0, "第二轮应复用首轮静态前缀缓存")
+      else:
+          assertions.check("prefix_cache_reused", True, f"真实模型运行完成（缓存命中 {reported_cached} tokens）")
+challengeHints:
+  - '将 result = "{}" 改为 result = get_order_status(args["order_id"])，在本地确定性查出订单真值 JSON。'
+  - '在 emitter.emit("tool_end", ...) 之后追加 messages.append({"role": "tool", "tool_call_id": tc["id"], "content": result})，注意 tool_call_id 必须严格配对。'
 extensionTiers:
   l1Ids:
     - ext-00-l1
@@ -160,8 +230,8 @@ while (step < maxSteps)
 }
 ```
 
-## 4. 动手实践（Lab 0.3）：亲手跑通并破坏测试 ShopPilot v0.1b
+## 4. 动手挑战（Lab 0.3）：亲手补全 ShopPilot v0.1b 的 ReAct 工具回传闭环
 
-1. 点击右侧 **「零Key模拟」**，观察 3 条核心断言全绿通过；
-2. 切到 **「执行瀑布树」**，直观查看 `LLM Turn 1 -> Tool: get_order_status -> LLM Turn 2` 完整 Span 链路；再切到 **「KV Cache X光」**，验证 Turn 2 为何天然命中了 Turn 1 的静态前缀缓存；
-3. **破坏性对比实验**：尝试把右侧第 66 行的 `tools=TOOLS` 删掉再运行一次，亲眼见证失去工具定义后，模型如何瞬间退化回无法查单的纯聊天机器人；也可以配置你自己的 API Key 点击 **「真实模型」** 体验真 LLM 调工具！
+1. 右侧默认打开 **「🎯 动手挑战（TODO）」** 模式——先点一次 **「零Key模拟」**，亲眼看看缺少 `role: "tool"` 回传时为什么断言 `grounded_answer` 会红灯报错；
+2. 按照注释补全 Step 2：调用 `get_order_status(args["order_id"])` 并将配对 `tool_call_id` 的 `role: "tool"` 消息追加进 `messages`（需要灵感可点 **「查看分步提示」**）；
+3. 跑通全部 3 条绿勾断言后，切到 **「执行瀑布树」** 观察 `LLM Turn 1 -> Tool: get_order_status -> LLM Turn 2` 完整 Span 链路，再切到 **「KV Cache X光」** 验证 Turn 2 如何天然命中 Turn 1 前缀缓存！

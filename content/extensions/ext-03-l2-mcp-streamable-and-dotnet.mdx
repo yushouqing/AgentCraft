@@ -5,15 +5,45 @@ tier: L2
 title: MCP 2026 Streamable HTTP、零信任企业网关与 .NET 官方 SDK 互操作
 summary: 深入企业生产部署：为什么远程微服务弃用旧版双端点 SSE 转向 Streamable HTTP，如何用代码编排降低两数量级工具调用成本，以及 C#/.NET 官方 MCP SDK 落地路线。
 maturity: production
-readingMinutes: 8
-lastReviewedAt: '2026-12-06'
+readingMinutes: 7
+lastReviewedAt: '2026-12-08'
 ---
 
-## 1. Streamable HTTP 与零信任 MCP 网关
-早期远程 MCP 需要维护独立的长连接 SSE 端点 + POST 发送端点，在 Kubernetes 负载均衡和无服务器环境下极难扩展。MCP 2025/2026 规范统一演进为 **Streamable HTTP**：单个 HTTP 端点按需返回普通 JSON 或升级为 SSE 流，天然兼容标准企业网关、OAuth 2.1 令牌透传与水平扩缩容。
+## 1. 从旧版双端点 SSE 到 Streamable HTTP：为什么企业集群必须升级？
 
-## 2. 代码编排工具链降本原理
-当任务需要连续过滤 500 条记录再聚合计算时，让 LLM 通过工具循环逐条来回传 JSON 既慢又烧 Token。将高频批量数据管道收拢进代码沙盒或 MCP 聚合工具（Code-orchestrated Tooling），往往能把中间 Token 消耗直接压低 1–2 个数量级。
+早期远程 MCP 采用“双端点模式”：客户端先连一个长连接 `GET /sse` 维持会话，再把每次工具调用发往另一个 `POST /messages?sessionId=...`。这套设计在本地调试很方便，一上 Kubernetes 多副本负载均衡或 Serverless 网关立刻暴露三大痛点：
+* 必须开启粘性会话（Sticky Session），任一 Pod 重启即导致整个工具连接断线重连；
+* 无状态的简单查询工具也被迫挂着一条长连接，浪费网关文件句柄；
+* 企业 WAF 与 OAuth 2.1 中间件对双端点会话鉴权支持极不友好。
 
-## 3. C#/.NET 工程师的黄金捷径
-借助微软与 MCP 社区联合维护的 **ModelContextProtocol C# SDK**，你可以直接在现有 ASP.NET Core 9 服务上通过 `[McpServerTool]` 特性把内部订单与风控方法安全暴露成 Streamable HTTP MCP Server，无需把整套 .NET 业务重写成 Python！
+**MCP 2025/2026 规范统一演进为 Streamable HTTP**：所有通信收口到**单一标准 HTTP 端点（如 `POST /mcp`）**——轻量工具直接返回普通 `application/json`，需要进度推送或长时间执行的工具再按需升级为流式 SSE 响应，天然兼容 Nginx/Envoy/Azure APIM 零信任网关与 OAuth 2.1 令牌透传。
+
+## 2. 代码编排工具链（Code-Orchestrated Tooling）为何能降本 1–2 个数量级？
+
+假设业务需要“拉取最近 500 条售后工单 → 按退款原因分组统计 → 筛出超 500 元异常单”。如果让 LLM 通过 MCP 逐页循环拉取 500 条 JSON 进上下文自己算，既慢又会烧掉数万 Token 且算术极易出错。
+
+成熟架构会把这类批量数据处理下沉到 **聚合型 MCP 工具或受控代码沙盒**：LLM 只发 1 条筛选/聚合指令，确定性代码在内存里秒级处理完 500 条记录，只把 10 行统计摘要与异常句柄返回给上下文——Token 消耗直降 90%–99%！
+
+## 3. C# / `.NET 9` 工程师的黄金捷径：官方 MCP C# SDK
+
+你完全不需要为了接 AI Agent 而把公司运行了五年的 ASP.NET Core 订单与账务系统重写成 Python。借助微软与 MCP 社区联合维护的 **官方 `ModelContextProtocol` C# SDK**，直接在现有 `.NET 9` 服务里用声明式特性即可暴露强类型只读工具：
+
+```csharp
+using System.ComponentModel;
+using ModelContextProtocol.Server;
+
+[McpServerToolType]
+public sealed class ShopPilotOrderTools(IOrderReadRepository orders)
+{
+    [McpServerTool, Description("按租户隔离查询订单实时物流与退款资格，绝不跨租户泄露。")]
+    public async Task<OrderSummaryDto?> LookupOrderAsync(
+        [Description("订单号，如 ORD-1001")] string orderId,
+        CancellationToken ct)
+    {
+        // 从网关已验签的 HttpContext Claims 提取权威 tenantId，绝不信任 LLM 传入的租户号
+        return await orders.GetScopedSummaryAsync(orderId, ct);
+    }
+}
+```
+
+这套“Python 编排前沿推理 + C# `.NET 9` 坚守强事务与 RBAC 边界”的双栈架构，将在 Stage 6 与 A2A 协议彻底打通。

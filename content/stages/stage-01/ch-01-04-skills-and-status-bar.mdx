@@ -79,6 +79,53 @@ starterCode: |
       answer = (res.get("choices") or [{}])[0].get("message", {}).get("content") or ""
       print("ShopPilot 回复:", answer)
       assertions.check("respects_status_limit", "人工" in answer, "结合状态栏 3/3 触达上限与 >500 元规则，必须升级转人工复核")
+challengeCode: |
+  from agent_lab_sdk import AgentLabClient, LabAssertions, TraceEmitter
+
+  # 🎯 动手挑战（Lab 1.4）：补全 Skill 路由与代码维护的 <agent_status> 状态栏
+  SKILL_INDEX = {
+      "refund_policy": {
+          "description": "何时用：处理退货、退款、运费险争议。何时不用：普通物流催单或开具发票。",
+          "body": "SOP-REFUND: 1) 核验签收<=7天; 2) 高于500元必须转人工复核; 3) 退款金额以数据库真值为准。",
+      },
+      "invoice_issue": {
+          "description": "何时用：申请增值税普票/专票与重开发票。何时不用：退货退款。",
+          "body": "SOP-INVOICE: 核对抬头与税号，确认订单状态为已完成方可开票。",
+      },
+  }
+
+  def route_skill(user_query: str) -> str | None:
+      # TODO 1: 命中 ("退款", "退货", "运费险") 返回 "refund_policy"，命中 "发票" 返回 "invoice_issue"
+      return None
+
+  def render_status_bar(contact_count: int, active_skill: str, max_contacts: int = 3) -> str:
+      # TODO 2: 计算 remaining = max(0, max_contacts - contact_count)，并拼装 <agent_status> 块
+      return "<agent_status></agent_status>"
+
+  def run_lab(client: AgentLabClient, assertions: LabAssertions, emitter: TraceEmitter):
+      skill_menu = "\n".join(f"- {k}: {v['description']}" for k, v in SKILL_INDEX.items())
+      messages = [{"role": "system", "content": f"你是 ShopPilot 助手。可用 Skills:\n{skill_menu}"}]
+
+      query = "这笔 680 元订单我要申请退款，刚才已经联系过 2 次客服了。"
+      chosen = route_skill(query)
+      assertions.check("routed_refund_skill", chosen == "refund_policy", "应精准路由到 refund_policy Skill")
+
+      skill_body = SKILL_INDEX[chosen]["body"] if chosen in SKILL_INDEX else ""
+      status_xml = render_status_bar(contact_count=3, active_skill=chosen or "none")
+      messages.append({"role": "user", "content": f"[已激活 Skill]\n{skill_body}\n\n{query}\n\n{status_xml}"})
+
+      emitter.emit("state_snapshot", {
+          "label": "状态栏与 Skill 激活快照",
+          "state": {"active_skill": chosen, "contact_attempts": "3/3", "remaining": 0, "requires_human": True},
+      })
+
+      res = client.chat_completions(messages=messages)
+      answer = (res.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+      print("ShopPilot 回复:", answer)
+      assertions.check("respects_status_limit", "人工" in answer, "结合状态栏 3/3 触达上限与 >500 元规则，必须升级转人工复核")
+challengeHints:
+  - 'TODO 1 中使用 if any(k in user_query for k in ("退款", "退货", "运费险")): return "refund_policy"。'
+  - 'TODO 2 中在 <agent_status> 内输出 contact_attempts: {contact_count}/{max_contacts} (remaining: {remaining}) 与 active_skill: {active_skill}。'
 extensionTiers:
   l1Ids:
     - ext-01-l1

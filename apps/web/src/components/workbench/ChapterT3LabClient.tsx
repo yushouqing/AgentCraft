@@ -119,10 +119,35 @@ export function ChapterT3LabClient({
             </button>
           </div>
 
-          <div className="mt-2 font-mono text-[10px] text-slate-400">{activeFile.relPath}</div>
+          <div className="mt-2 flex items-center justify-between font-mono text-[10px] text-slate-400">
+            <span>{activeFile.relPath}</span>
+            <span className="uppercase text-sky-400">{activeFile.language}</span>
+          </div>
           <pre className="mt-2 max-h-[520px] overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3 font-mono text-[11px] leading-relaxed text-slate-200">
-            <code>{activeFile.content}</code>
+            {activeFile.highlightedHtml ? (
+              <code dangerouslySetInnerHTML={{ __html: activeFile.highlightedHtml }} />
+            ) : (
+              <code>{activeFile.content}</code>
+            )}
           </pre>
+
+          <details className="mt-3 rounded-lg border border-slate-800 bg-slate-950/70 p-2.5 text-[11px] text-slate-300">
+            <summary className="cursor-pointer font-medium text-sky-300">
+              1 分钟离线环境指引（Windows PowerShell / macOS / GitHub Codespaces）
+            </summary>
+            <ol className="mt-2 list-decimal space-y-1 pl-4 text-slate-400">
+              <li>
+                安装极速 Python 包管理器 <code className="text-slate-200">uv</code>：Windows PowerShell 运行{' '}
+                <code className="text-sky-300">powershell -ExecutionPolicy ByPass -c &quot;irm https://astral.sh/uv/install.ps1 | iex&quot;</code>
+              </li>
+              <li>
+                克隆仓库后直接在根目录运行右侧 <code className="text-emerald-300">uv --directory labs run agent-lab verify ...</code>，自动隔离创建 Python 3.12 虚拟环境，不污染全局环境。
+              </li>
+              <li>
+                零本地配置备选：在 GitHub 仓库页点击 <strong>Code → Codespaces</strong>，内置环境已预装 Python 3.12、uv 与 .NET 9 SDK。
+              </li>
+            </ol>
+          </details>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/30 bg-emerald-950/15 px-3 py-2 text-[11px] text-emerald-200">
             <span>读完核心源码与契约测试后，切换到「CLI 离线验收」运行本地命令同步进度。</span>

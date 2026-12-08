@@ -18,12 +18,70 @@ interface WorkerRunMessage {
   request: LabRunRequest;
 }
 
-const DEFAULT_PYODIDE_CDN = 'https://cdn.jsdelivr.net/pyodide/v0.27.5/full/';
+const PYODIDE_CDN_MIRRORS = [
+  'https://cdn.jsdelivr.net/pyodide/v0.27.5/full/',
+  'https://fastly.jsdelivr.net/pyodide/v0.27.5/full/',
+  'https://unpkg.com/pyodide@0.27.5/',
+];
 
 let pyodidePromise: Promise<PyodideInstance> | null = null;
 
 function postEvent(event: AgentTraceEvent): void {
   self.postMessage({ type: 'event', event });
+}
+
+const MIRROR_TIMEOUT_MS = 15_000;
+
+function ensureTrailingSlash(url: string): string {
+  return url.endsWith('/') ? url : `${url}/`;
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+    promise.then(
+      (val) => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
+async function loadPyodideWithFallback(): Promise<PyodideInstance> {
+  const configuredUrl = process.env.NEXT_PUBLIC_PYODIDE_INDEX_URL;
+  const envUrl = configuredUrl ? [ensureTrailingSlash(configuredUrl)] : [];
+  const candidates = [...envUrl, ...PYODIDE_CDN_MIRRORS];
+  let lastError: unknown = null;
+
+  for (let i = 0; i < candidates.length; i += 1) {
+    const indexURL = ensureTrailingSlash(candidates[i]);
+    try {
+      if (i > 0) {
+        postEvent({
+          eventId: `py-mirror-${Date.now()}-${i}`,
+          timestampMs: Date.now(),
+          kind: 'stdout',
+          payload: { text: `[Runtime] 主镜像超时或不可达，正在自动切换备用镜像 (${i + 1}/${candidates.length})...` },
+        });
+      }
+      const mod = (await withTimeout(
+        import(/* webpackIgnore: true */ `${indexURL}pyodide.mjs`),
+        MIRROR_TIMEOUT_MS,
+        `import ${indexURL}`
+      )) as {
+        loadPyodide: (opts: { indexURL: string }) => Promise<PyodideInstance>;
+      };
+      return await withTimeout(mod.loadPyodide({ indexURL }), MIRROR_TIMEOUT_MS, `loadPyodide ${indexURL}`);
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('All Pyodide CDN mirrors failed to load.');
 }
 
 async function getPyodide(): Promise<PyodideInstance> {
@@ -36,14 +94,7 @@ async function getPyodide(): Promise<PyodideInstance> {
       kind: 'stdout',
       payload: { text: '[Runtime] 首次加载浏览器 Python 3.12 (Pyodide WASM) 引擎中，请稍候...' },
     });
-    const indexURL =
-      (typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_PYODIDE_INDEX_URL) ||
-      DEFAULT_PYODIDE_CDN;
-
-    const mod = (await import(/* webpackIgnore: true */ `${indexURL}pyodide.mjs`)) as {
-      loadPyodide: (opts: { indexURL: string }) => Promise<PyodideInstance>;
-    };
-    const pyodide = await mod.loadPyodide({ indexURL });
+    const pyodide = await loadPyodideWithFallback();
 
     const manifestRes = await fetch('/pyodide-sdk/manifest.json');
     if (!manifestRes.ok) {

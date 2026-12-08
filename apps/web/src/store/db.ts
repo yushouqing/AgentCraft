@@ -11,7 +11,7 @@ export interface LabSubmissionRecord {
   codeFiles: Record<string, string>;
   passedAssertions: number;
   totalAssertions: number;
-  verifiedVia: 'replay' | 'pyodide_sim' | 'pyodide_live' | 'cli_receipt';
+  verifiedVia: 'replay' | 'pyodide_sim' | 'pyodide_live' | 'cli_receipt' | 't1_interactive';
   receiptHash?: string;
   updatedAt: string;
 }
@@ -51,14 +51,21 @@ export interface SkillRadarPoint {
   score: number;
 }
 
-const RADAR_DIMENSIONS: Array<{ dimension: SkillRadarPoint['dimension']; label: string; stage: number }> = [
-  { dimension: 'foundations', label: 'Agent 地基与思维', stage: 0 },
-  { dimension: 'context_cache', label: '上下文与缓存工程', stage: 1 },
-  { dimension: 'memory_rag', label: '记忆与混合 RAG', stage: 2 },
-  { dimension: 'tools_async', label: '工具、MCP 与异步', stage: 3 },
-  { dimension: 'coding_harness', label: 'Coding 内核与 Harness', stage: 4 },
-  { dimension: 'eval_evolution', label: '科学评估与进化', stage: 5 },
-  { dimension: 'multi_agent_frontier', label: '多 Agent 与前沿', stage: 6 },
+const RADAR_DIMENSIONS: Array<{
+  dimension: SkillRadarPoint['dimension'];
+  label: string;
+  stage: number;
+  totalChapters: number;
+  totalLabs: number;
+  totalQuizzes: number;
+}> = [
+  { dimension: 'foundations', label: 'Agent 地基与思维', stage: 0, totalChapters: 4, totalLabs: 4, totalQuizzes: 4 },
+  { dimension: 'context_cache', label: '上下文与缓存工程', stage: 1, totalChapters: 5, totalLabs: 5, totalQuizzes: 5 },
+  { dimension: 'memory_rag', label: '记忆与混合 RAG', stage: 2, totalChapters: 5, totalLabs: 5, totalQuizzes: 5 },
+  { dimension: 'tools_async', label: '工具、MCP 与异步', stage: 3, totalChapters: 4, totalLabs: 4, totalQuizzes: 4 },
+  { dimension: 'coding_harness', label: 'Coding 内核与 Harness', stage: 4, totalChapters: 4, totalLabs: 4, totalQuizzes: 4 },
+  { dimension: 'eval_evolution', label: '科学评估与进化', stage: 5, totalChapters: 4, totalLabs: 4, totalQuizzes: 4 },
+  { dimension: 'multi_agent_frontier', label: '多 Agent 与前沿', stage: 6, totalChapters: 5, totalLabs: 5, totalQuizzes: 5 },
 ];
 
 function extractStageFromId(id: string): number | null {
@@ -69,22 +76,38 @@ function extractStageFromId(id: string): number | null {
 }
 
 export function computeSkillRadar(state: LearnerSnapshot): SkillRadarPoint[] {
-  return RADAR_DIMENSIONS.map(({ dimension, label, stage }) => {
-    const chDone = state.chapterProgress.filter(
-      (c) => extractStageFromId(c.chapterId) === stage && c.status === 'completed'
-    ).length;
-    const labsPassed = state.labSubmissions.filter(
-      (l) =>
-        extractStageFromId(l.labId) === stage &&
-        l.totalAssertions > 0 &&
-        l.passedAssertions === l.totalAssertions
-    ).length;
-    const quizzesForStage = state.quizAttempts.filter((q) => extractStageFromId(q.quizId) === stage);
-    const bestQuiz = quizzesForStage.reduce((acc, q) => Math.max(acc, q.score), 0);
+  return RADAR_DIMENSIONS.map(({ dimension, label, stage, totalChapters, totalLabs, totalQuizzes }) => {
+    const uniqueCompletedChapters = new Set(
+      state.chapterProgress
+        .filter((c) => extractStageFromId(c.chapterId) === stage && c.status === 'completed')
+        .map((c) => c.chapterId)
+    ).size;
 
-    // Weighted progression per stage (capped 0..100)
-    const rawScore = chDone * 25 + labsPassed * 45 + Math.round(bestQuiz * 0.3);
-    const score = Math.max(0, Math.min(100, rawScore));
+    const uniquePassedLabs = new Set(
+      state.labSubmissions
+        .filter(
+          (l) =>
+            extractStageFromId(l.labId) === stage &&
+            l.totalAssertions > 0 &&
+            l.passedAssertions === l.totalAssertions
+        )
+        .map((l) => l.labId)
+    ).size;
+
+    const bestScoreByQuiz = new Map<string, number>();
+    for (const q of state.quizAttempts) {
+      if (extractStageFromId(q.quizId) !== stage) continue;
+      const clamped = Math.max(0, Math.min(100, q.score));
+      bestScoreByQuiz.set(q.quizId, Math.max(bestScoreByQuiz.get(q.quizId) ?? 0, clamped));
+    }
+    const quizScoreSum = Array.from(bestScoreByQuiz.values()).reduce((acc, v) => acc + v, 0);
+
+    // Strictly normalized per-stage mastery: 30% chapter mastery + 45% verified labs + 25% stage quiz average
+    const chapterRatio = Math.min(1, uniqueCompletedChapters / totalChapters);
+    const labRatio = Math.min(1, uniquePassedLabs / totalLabs);
+    const quizRatio = Math.min(1, quizScoreSum / (totalQuizzes * 100));
+
+    const score = Math.max(0, Math.min(100, Math.round(chapterRatio * 30 + labRatio * 45 + quizRatio * 25)));
     return { dimension, label, stage, score };
   });
 }

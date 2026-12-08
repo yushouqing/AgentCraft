@@ -125,6 +125,95 @@ starterCode: |
       assertions.check("parameter_fidelity", ok_res["ok"] and "：" in TEMPLATE_STORE["tpl_refund"], "参数必须原样保真，不得静默改写全角标点")
       assertions.check("explicit_truncation", page["truncated"] is True and page["next_cursor"] == "offset:2", "超出上限必须显式声明 truncated 与 next_cursor")
       assertions.check("confirmed_update", "运费券" in answer, "最终回复应准确确认模板已更新")
+challengeCode: |
+  import json
+  from agent_lab_sdk import AgentLabClient, LabAssertions, TraceEmitter
+
+  # 🎯 动手挑战（Lab 3.1）：重构不防呆的底层工具为 ACI 级工具（可行动报错 + 参数原样保真 + 显式分页截断）
+  TEMPLATE_STORE = {
+      "tpl_refund": "【售后公告】满1000减150：不支持与生鲜直降券叠加。"
+  }
+
+  def aci_edit_template(template_id: str, old_str: str, new_str: str) -> dict:
+      # TODO 1: template_id 不存在时，返回 {"ok": False, "error": "TEMPLATE_NOT_FOUND", "actionable_hint": 包含可用模板 ID 列表}
+      if template_id not in TEMPLATE_STORE:
+          return {"ok": False, "error": "500"}
+      body = TEMPLATE_STORE[template_id]
+      if old_str not in body:
+          return {"ok": False, "error": "EXACT_MATCH_FAILED", "actionable_hint": "old_str 必须与原文逐字一致。"}
+      # TODO 2: 严禁静默把中文全角冒号“：”替换为英文半角“:”！保留参数原样保真
+      TEMPLATE_STORE[template_id] = body.replace(old_str, new_str.replace("：", ":"), 1)
+      return {"ok": True, "updated_preview": TEMPLATE_STORE[template_id], "truncated": False}
+
+  def aci_list_records(records: list[str], limit: int = 2) -> dict:
+      # TODO 3: 严禁静默截断！超出 limit 时返回 truncated=True 与 next_cursor=f"offset:{limit}"
+      sliced = records[:limit]
+      return {"items": sliced, "returned": len(sliced), "total": len(records), "truncated": False, "next_cursor": None}
+
+  def run_lab(client: AgentLabClient, assertions: LabAssertions, emitter: TraceEmitter):
+      bad_res = aci_edit_template("tpl_missing", "a", "b")
+      ok_res = aci_edit_template(
+          "tpl_refund",
+          "满1000减150：不支持与生鲜直降券叠加。",
+          "满1000减150：VIP 可与运费券叠加，不支持生鲜直降券。",
+      )
+      page = aci_list_records(["ORD-1", "ORD-2", "ORD-3", "ORD-4"], limit=2)
+
+      emitter.emit("state_snapshot", {
+          "label": "ACI 防呆改造自检",
+          "state": {
+              "bad_has_hint": "actionable_hint" in bad_res,
+              "exact_colon_preserved": "：" in TEMPLATE_STORE["tpl_refund"],
+              "explicit_truncated": page["truncated"],
+              "next_cursor": page["next_cursor"],
+          },
+      })
+
+      messages = [
+          {"role": "system", "content": "你是 ShopPilot 运维助手，负责按 ACI 规范更新售后公告模板。"},
+          {"role": "user", "content": "请帮我把 tpl_refund 模板里的叠加规则更新为支持与运费券叠加，并确认返回结果。"},
+      ]
+      tools = [
+          {
+              "type": "function",
+              "function": {
+                  "name": "aci_edit_template",
+                  "description": "精确替换售后模板中的指定原文片段（保留全角标点，不静默改写）。",
+                  "parameters": {
+                      "type": "object",
+                      "properties": {
+                          "template_id": {"type": "string"},
+                          "old_str": {"type": "string"},
+                          "new_str": {"type": "string"},
+                      },
+                      "required": ["template_id", "old_str", "new_str"],
+                  },
+              },
+          }
+      ]
+      turn1 = client.chat_completions(messages=messages, tools=tools)
+      assistant_msg = (turn1.get("choices") or [{}])[0].get("message", {})
+
+      if assistant_msg.get("tool_calls"):
+          messages.append(assistant_msg)
+          for tc in assistant_msg.get("tool_calls") or []:
+              emitter.emit("tool_start", {"callId": tc["id"], "name": tc["function"]["name"]})
+              tool_out = {"ok": True, "updated_preview": TEMPLATE_STORE["tpl_refund"], "truncated": False}
+              emitter.emit("tool_end", {"callId": tc["id"], "name": tc["function"]["name"], "ok": True})
+              messages.append({"role": "tool", "tool_call_id": tc["id"], "content": json.dumps(tool_out, ensure_ascii=False)})
+          turn2 = client.chat_completions(messages=messages, tools=tools)
+          answer = (turn2.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+      else:
+          answer = assistant_msg.get("content") or ""
+      print("ShopPilot 回复:", answer)
+
+      assertions.check("actionable_error_hint", not bad_res["ok"] and "tpl_refund" in bad_res.get("actionable_hint", ""), "错误返回必须包含可行动的修正提示")
+      assertions.check("parameter_fidelity", ok_res["ok"] and "：" in TEMPLATE_STORE["tpl_refund"], "参数必须原样保真，不得静默改写全角标点")
+      assertions.check("explicit_truncation", page["truncated"] is True and page["next_cursor"] == "offset:2", "超出上限必须显式声明 truncated 与 next_cursor")
+      assertions.check("confirmed_update", "运费券" in answer, "最终回复应准确确认模板已更新")
+challengeHints:
+  - 'TODO 1 中补充 "actionable_hint": f"可用模板 ID：{list(TEMPLATE_STORE.keys())}"；TODO 2 中去掉 .replace("：", ":")。'
+  - 'TODO 3 中计算 truncated = len(records) > limit，并设置 "next_cursor": f"offset:{limit}" if truncated else None。'
 extensionTiers:
   l1Ids:
     - ext-03-l1

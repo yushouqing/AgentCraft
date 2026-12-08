@@ -13,8 +13,8 @@ questions:
     prompt: 在多 Agent 数据平面 VFS 四区设计中，为什么 /ipc 信封只传递 /artifacts 句柄与哈希，而严禁把 50KB 原始日志直接拷贝进多条 Agent 消息？
     options:
       - '避免大文本在多个 Agent 上下文中反复复制造成 Token 账单指数膨胀和注意力稀释，同时保证 /artifacts 具备 WORM 不可变归档特性'
-      - '因为 JSON 无法传输超过 1KB 的字符串'
-      - '因为操作系统不允许在目录间读取文件'
+      - '因为把原始日志放进消息体会破坏多进程之间的 TCP 端口复用'
+      - '仅在单次会话超过 50 个 Worker 时才有必要，中小规模系统直接透传全量原始日志更省事'
     correctIndex: 0
     explanation: 传句柄（Pass-by-Reference）而不是传巨型上下文拷贝，是操作系统 IPC 与生产级多 Agent 降本提效的共同铁律。
   - id: q-06-01-3

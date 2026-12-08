@@ -1,7 +1,7 @@
 'use client';
 
-import { CheckCircle2, HelpCircle, XCircle } from 'lucide-react';
-import { useState } from 'react';
+import { CheckCircle2, HelpCircle, RotateCcw, XCircle } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 
 export interface QuizQuestionView {
   id: string;
@@ -14,26 +14,51 @@ export interface QuizQuestionView {
 export function QuizCard({
   quizId,
   questions,
+  initialAttempt,
   onComplete,
 }: {
   quizId: string;
   questions: QuizQuestionView[];
+  initialAttempt?: { score: number; answers: number[] };
   onComplete?: (result: { quizId: string; score: number; answers: number[] }) => void;
 }) {
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [submitted, setSubmitted] = useState(false);
+  const userInteractedRef = useRef(false);
+
+  useEffect(() => {
+    if (!initialAttempt || userInteractedRef.current) return;
+    const hydrated: Record<string, number> = {};
+    questions.forEach((q, idx) => {
+      const val = initialAttempt.answers[idx];
+      if (typeof val === 'number' && val >= 0 && val < q.options.length) {
+        hydrated[q.id] = val;
+      }
+    });
+    if (Object.keys(hydrated).length === questions.length) {
+      setAnswers(hydrated);
+      setSubmitted(true);
+    }
+  }, [initialAttempt, questions]);
 
   const allAnswered = questions.every((q) => typeof answers[q.id] === 'number');
   const correctCount = questions.filter((q) => answers[q.id] === q.correctIndex).length;
   const score = questions.length > 0 ? Math.round((correctCount / questions.length) * 100) : 0;
 
   const handleSubmit = () => {
+    userInteractedRef.current = true;
     setSubmitted(true);
     onComplete?.({
       quizId,
       score,
       answers: questions.map((q) => answers[q.id] ?? -1),
     });
+  };
+
+  const handleReset = () => {
+    userInteractedRef.current = true;
+    setAnswers({});
+    setSubmitted(false);
   };
 
   return (
@@ -81,9 +106,10 @@ export function QuizCard({
                         type="radio"
                         name={q.id}
                         checked={chosen}
+                        disabled={submitted}
                         onChange={() => {
+                          userInteractedRef.current = true;
                           setAnswers((prev) => ({ ...prev, [q.id]: idx }));
-                          if (submitted) setSubmitted(false);
                         }}
                         className="mt-0.5"
                       />
@@ -114,15 +140,26 @@ export function QuizCard({
         })}
       </div>
 
-      <div className="mt-4">
-        <button
-          type="button"
-          disabled={!allAnswered}
-          onClick={handleSubmit}
-          className="rounded-md bg-sky-500 px-4 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-40"
-        >
-          提交自测
-        </button>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        {!submitted ? (
+          <button
+            type="button"
+            disabled={!allAnswered}
+            onClick={handleSubmit}
+            className="rounded-md bg-sky-500 px-4 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-40"
+          >
+            提交自测
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={handleReset}
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-950 px-3.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            重新作答
+          </button>
+        )}
       </div>
     </section>
   );

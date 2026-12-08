@@ -5,12 +5,36 @@ tier: L1
 title: 把 MCP 理解成“AI 世界的 USB-C 接口”
 summary: 用 5 分钟零门槛类比看懂为什么过去 M×N 工具插件生态必然崩盘，以及 MCP 如何让工具实现一次开发、全模型通用。
 maturity: production
-readingMinutes: 4
-lastReviewedAt: '2026-12-06'
+readingMinutes: 5
+lastReviewedAt: '2026-12-08'
 ---
 
-在 USB-C 普及之前，手机、相机、打印机各有各的专用充电线（**M 台设备 × N 种接口**）。早期的 AI Agent 框架也一样：你为 LangChain 写了一套查询订单插件，换到 OpenAI SDK、Claude Desktop 或自研框架就得全部重写。
+## 1. 为什么早期的 AI 插件生态注定走向碎片化？
 
-**MCP（Model Context Protocol）就是 AI 世界的 USB-C**：
-* **MCP Server** 就像外设厂商（你的订单库、GitHub、数据库），只需按统一插口标准实现一次；
-* **MCP Client（Host）** 就像电脑主机（ShopPilot、IDE、聊天客户端），插上就能发现并使用工具，彻底把集成复杂度从 `M × N` 降到 `M + N`。
+在 USB-C 统一江湖之前，手机、相机、显示器、打印机各有各的专用数据线：如果有 `M` 台主机和 `N` 种外设，全世界就得维护 **`M × N`** 种互不兼容的转接头。
+
+2023–2024 年早期的 AI Agent 工具开发一模一样：你为了对接公司内部订单库，在 LangChain 里写了一套 `BaseTool` 插件；过半年团队换成原生 OpenAI SDK、Claude Desktop 或自研 C# 客服工作台，所有工具鉴权、Schema 描述、报错封装全得推倒重写一遍！
+
+## 2. MCP（Model Context Protocol）：AI 世界的 USB-C 标准插口
+
+**MCP** 把“大模型宿主应用”和“外部数据源/业务工具”之间彻底标准化为基于 JSON-RPC 的统一契约，将全行业集成复杂度从 **`M × N`** 一举降维到 **`M + N`**：
+
+```text
+  [ShopPilot 客服]   [IDE Coding Agent]   [内部数据分析台]       (M 个 MCP Host / Client)
+          \                  |                   /
+           ═════════ 统一 MCP 标准接口（USB-C） ═════════
+          /                  |                   \
+  [.NET 9 订单服务]   [GitHub / Jira]     [只读 SQL 报表库]      (N 个 MCP Server)
+```
+
+### MCP 定义的三大核心原语（别混为一谈）
+
+| 原语类型 | 谁来触发？ | C# / Web 类比 | 典型实战示例 |
+| --- | --- | --- | --- |
+| **Tools（工具）** | 由 **模型自主决策** 调用 | `POST /api/...` 操作端点 | 查询订单、发起退款预检、运行单元测试 |
+| **Resources（资源）** | 由 **宿主应用 / 用户** 按 URI 挂载读取 | `GET /files/...` 只读资源 | 挂载某份售后 SOP Markdown、数据库只读表结构 |
+| **Prompts（模板）** | 由 **用户显式选择** 的标准流程模板 | 预设命令 / Slash Command | `/postmortem-order` 一键加载标准售后复盘提示模板 |
+
+## 3. 记住一句防踩坑提醒
+
+MCP 解决了“插口统一”，但它**不会自动替你解决权限和安全**！企业接入多个第三方 MCP Server 时，必须像管理微服务网关一样强制做 **命名空间隔离（防重名工具劫持 Tool Shadowing）**、**按需发现（防 100+ 工具撑爆上下文）** 与 **租户身份透传**——这正是 Stage 3 正文与 Lab 3.2 要亲手攻克的实战重点。

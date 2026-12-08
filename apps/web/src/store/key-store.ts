@@ -17,10 +17,20 @@ const ALL_PROVIDERS: ByokProvider[] = [
   'custom',
 ];
 
+export interface ByokProfile {
+  provider: ByokProvider;
+  model: string;
+}
+
+const PROFILE_KEY = 'agentcraft:byok:profile';
+
 export interface ByokKeyStore {
   saveKey(provider: ByokProvider, apiKey: string, persistToLocalStorage?: boolean): void;
   getKey(provider: ByokProvider): string | null;
+  isPersistedLocally(provider: ByokProvider): boolean;
   removeKey(provider: ByokProvider): void;
+  saveProfile(profile: ByokProfile, persistToLocalStorage?: boolean): void;
+  getProfile(): ByokProfile | null;
   clearAll(): void;
 }
 
@@ -85,10 +95,42 @@ export function createByokKeyStore(
       return getSession()?.getItem(k) ?? getLocal()?.getItem(k) ?? null;
     },
 
+    isPersistedLocally(provider) {
+      const k = `${KEY_PREFIX}${provider}`;
+      return Boolean(getLocal()?.getItem(k));
+    },
+
     removeKey(provider) {
       const k = `${KEY_PREFIX}${provider}`;
       getSession()?.removeItem(k);
       getLocal()?.removeItem(k);
+    },
+
+    saveProfile(profile, persistToLocalStorage = false) {
+      const serialized = JSON.stringify({ provider: profile.provider, model: profile.model.trim() });
+      const sess = getSession();
+      const loc = getLocal();
+      if (persistToLocalStorage) {
+        loc?.setItem(PROFILE_KEY, serialized);
+        sess?.removeItem(PROFILE_KEY);
+      } else {
+        sess?.setItem(PROFILE_KEY, serialized);
+        loc?.removeItem(PROFILE_KEY);
+      }
+    },
+
+    getProfile() {
+      const raw = getSession()?.getItem(PROFILE_KEY) ?? getLocal()?.getItem(PROFILE_KEY);
+      if (!raw) return null;
+      try {
+        const parsed = JSON.parse(raw) as Partial<ByokProfile>;
+        if (parsed.provider && ALL_PROVIDERS.includes(parsed.provider) && typeof parsed.model === 'string' && parsed.model.trim()) {
+          return { provider: parsed.provider, model: parsed.model.trim() };
+        }
+      } catch {
+        // ignore malformed profile
+      }
+      return null;
     },
 
     clearAll() {
@@ -97,6 +139,8 @@ export function createByokKeyStore(
         getSession()?.removeItem(k);
         getLocal()?.removeItem(k);
       }
+      getSession()?.removeItem(PROFILE_KEY);
+      getLocal()?.removeItem(PROFILE_KEY);
     },
   };
 }

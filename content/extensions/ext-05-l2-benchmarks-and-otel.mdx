@@ -5,15 +5,31 @@ tier: L2
 title: 2026 主流公开 Benchmark 剖析与 OpenTelemetry GenAI 实战速查
 summary: 对比 SWE-bench-Live、GAIA、τ²-bench、OSWorld-Verified 与 Terminal-Bench 的防泄漏设计，并给出 OTel GenAI 核心语义字段清单。
 maturity: production
-readingMinutes: 8
-lastReviewedAt: '2026-12-06'
+readingMinutes: 7
+lastReviewedAt: '2026-12-08'
 ---
 
-## 1. 公开 Benchmark 选型与防污染演进
-静态题库很快会被纳入下一代模型预训练数据导致刷榜失真。2026 主流权威评测集全面转向**动态活题 + 真实容器执行验证**：
-* **SWE-bench-Live / Terminal-Bench**：持续采集新 PR 与真实终端排障，验证真实代码修复与命令执行；
-* **τ²-bench**：带双控用户模拟器与严格数据库终态断言的客服/业务策略多轮评测；
-* **OSWorld-Verified**：基于真实桌面环境验证 GUI 与多应用端到端任务。
+## 1. 为什么传统静态排行榜会迅速失效？——2026 权威公开 Benchmark 选型图谱
 
-## 2. OpenTelemetry GenAI 核心语义属性
-在生产链路中统一记录 `gen_ai.system`、`gen_ai.request.model`、`gen_ai.usage.input_tokens`、`gen_ai.usage.output_tokens`、`gen_ai.usage.cached_tokens` 与单 Span `gen_ai.cost.usd`，即可无缝对接 Grafana / Langfuse / Arize 等任意可观测平台。
+早期静态选择题库（如 MMLU、早期 HumanEval）一旦公开不到半年，就会混入下一代模型的预训练或后训练语料里，产生严重的 **数据污染（Benchmark Contamination）**。2026 年主流权威评测基准全面转向 **动态活题 + 真实沙盒终态验证**：
+
+| 权威基准 | 评测核心维度 | 防作弊 / 防污染机制 | 对企业选型的参考意义 |
+| --- | --- | --- | --- |
+| **SWE-bench-Live / Verified** | 真实开源仓库多文件代码修复 | 持续采集新提交 PR + 真实容器跑完整单元测试 | 评估 Coding Agent 选型与 Harness 编辑效率 |
+| **Terminal-Bench** | 真实 Linux 终端排障与环境配置 | 容器化真实命令行执行与系统终态断言 | 评估运维/DevOps Agent 与 Shell 规划稳定性 |
+| **τ²-bench（Tau-bench）** | 多轮客服/业务策略遵循与工具调用 | 双控用户模拟器 + 严格数据库终态比对 + **`Pass^k`** | **最贴近 ShopPilot 这类企业业务 Agent 的公开基准** |
+| **OSWorld-Verified** | 真实桌面跨应用 GUI 操作 | 真实 Ubuntu/Windows 虚拟机 + 应用状态核验 | 评估 Computer Use（GUI Agent）真实可用性 |
+
+> **关键原则**：公开榜单只用于“初筛候选模型池（淘汰掉明显不达标的选手）”；最终决定上线哪个模型与哪版 Harness，必须以你自己的 **生产内部脱敏黄金集 + 留出集** 为唯一权威裁判。
+
+## 2. OpenTelemetry GenAI 生产埋点核心字段速查
+
+遵循 **OpenTelemetry Semantic Conventions for GenAI**，你可以用一套统一埋点无缝对接 Jaeger、Grafana Tempo、Azure Application Insights、Langfuse 或 Arize，彻底告别厂商锁定：
+
+| 属性键（Span Attribute） | 示例值 | 线上排障与 FinOps 价值 |
+| --- | --- | --- |
+| `gen_ai.system` / `gen_ai.request.model` | `openai` / `gpt-4o-mini` | 按模型厂商拆分成功率、限流率与 P95 延迟 |
+| `gen_ai.usage.input_tokens` / `output_tokens` | `3250` / `260` | 追踪上下文膨胀趋势与超长输出异常会话 |
+| `gen_ai.usage.cache_read_tokens` | `2920` | **第一时间告警“某次 PR 改动把前缀缓存命中率从 88% 砸到 0%”** |
+| `gen_ai.tool.name` / `gen_ai.tool.status` | `lookup_order` / `ok` | 定位拖垮端到端响应的慢工具与高频参数报错工具 |
+| `agentcraft.tenant_id` / `gen_ai.cost.usd` | `tenant_alpha` / `0.0042` | 支撑企业级多租户 FinOps 成本分摊与超额预算熔断 |

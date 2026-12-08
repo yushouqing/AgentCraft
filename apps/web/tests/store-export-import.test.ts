@@ -68,7 +68,19 @@ describe('Learner persistence, skill radar & atomic backup import', () => {
     expect(ks.getKey('deepseek')).toBeNull();
   });
 
-  it('computes all 7 expert skill radar dimensions bounded 0..100 and exports notes as Markdown', async () => {
+  it('computes normalized 7-dimension radar (no chapter-only 100 exploit) and exports notes as Markdown', async () => {
+    // Clicking all 4 Stage 0 chapters with 0 labs and 0 quizzes must cap at 30/100 (NOT 100!)
+    const chaptersOnly = computeSkillRadar({
+      chapterProgress: [1, 2, 3, 4].map((n) => ({
+        chapterId: `ch-00-0${n}`,
+        status: 'completed',
+        lastVisitedAt: '2026-12-08T00:00:00Z',
+      })),
+      labSubmissions: [],
+      quizAttempts: [],
+    });
+    expect(chaptersOnly[0].score).toBe(30);
+
     const radar = computeSkillRadar({
       chapterProgress: [{ chapterId: 'ch-00-01', status: 'completed', lastVisitedAt: '2026-12-06T00:00:00Z' }],
       labSubmissions: [
@@ -85,7 +97,8 @@ describe('Learner persistence, skill radar & atomic backup import', () => {
     });
     expect(radar).toHaveLength(7);
     expect(radar.every((p) => p.score >= 0 && p.score <= 100)).toBe(true);
-    expect(radar[0].score).toBeGreaterThan(0);
+    // Stage 0 has 4 chapters, 4 labs, 4 quizzes: 1/4*30 + 1/4*45 + 1/4*25 = 25
+    expect(radar[0].score).toBe(25);
 
     await db.notesAndBookmarks.put({
       id: 'n1',

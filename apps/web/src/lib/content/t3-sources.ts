@@ -1,11 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { highlightCode } from '@/lib/syntax/highlight';
 
 export interface T3SourceFile {
   label: string;
   relPath: string;
   language: 'python' | 'csharp' | 'xml';
   content: string;
+  highlightedHtml?: string;
 }
 
 const T3_LAB_FILES: Record<string, Array<{ label: string; relPath: string; language: 'python' | 'csharp' | 'xml' }>> = {
@@ -77,11 +79,13 @@ export function loadT3LabSources(labId: string): T3SourceFile[] {
   for (const spec of specs) {
     const abs = path.join(labsRoot, spec.relPath);
     if (!fs.existsSync(abs)) continue;
+    const content = fs.readFileSync(abs, 'utf-8');
     loaded.push({
       label: spec.label,
       relPath: `labs/${spec.relPath}`,
       language: spec.language,
-      content: fs.readFileSync(abs, 'utf-8'),
+      content,
+      highlightedHtml: highlightCode(content, spec.language),
     });
   }
   return loaded;

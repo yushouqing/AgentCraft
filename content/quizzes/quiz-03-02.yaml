@@ -21,7 +21,7 @@ questions:
     prompt: 为什么大型企业不应在每次对话第 1 轮就把 200 个 MCP 工具的完整 JSON Schema 全部塞进系统请求？
     options:
       - '海量工具 Schema 会立刻吞噬数万 Token、拖慢首字延迟，还会引发工具选择混淆；应只常驻高频核心工具 + tool_search 按需装载'
-      - '因为 JSON 文件最多只能包含 10 个对象'
-      - '因为 MCP 协议规定每个服务只能暴露 1 个工具'
+      - '仅当单个工具的 JSON Schema 超过 128KB 时才需要按需发现，200 个普通工具全量常驻反而更利于模型全局路由'
+      - '因为按需发现工具会在每一轮都修改 system 前缀，从而强制刷新过期的上下文缓存'
     correctIndex: 0
     explanation: 渐进式工具发现（Progressive Tool Discovery）既保护了静态前缀缓存稳定性，又显著提升了工具路由准确率。

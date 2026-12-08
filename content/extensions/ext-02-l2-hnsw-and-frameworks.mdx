@@ -5,10 +5,33 @@ tier: L2
 title: 向量索引底层（HNSW vs ANNOY）、记忆框架横评与 Event Sourcing 同构
 summary: 剖析静态树与动态图索引选型，对比 Mem0 / Zep / 文件系统记忆范式，并映射到 C# CQRS 架构。
 maturity: production
-readingMinutes: 10
-lastReviewedAt: '2026-12-06'
+readingMinutes: 7
+lastReviewedAt: '2026-12-08'
 ---
 
-- **索引选型**：静态离线大库省内存可选 ANNOY/IVF-PQ；动态高频增删改实时场景（如不断写入的用户记忆）默认 **HNSW** 分层导航小世界图。
-- **记忆框架横评**：Mem0 v3 代表“ADD-only 追加 + 混合检索”高召回路线；文件系统 + Markdown Wiki 代表“人类可审计、Git 可回滚”透明路线；`User as Code` 代表“事件溯源 + 强类型代码校验”确定性路线。
-- **C# 架构同构**：只增轨迹日志 = Event Store；定期重构的画像卡片 = Read Model Projection；规则校验函数 = Domain Invariant。
+## 1. 向量索引底层选型：HNSW、IVF-PQ 与磁盘混合索引
+
+当知识库超过十万甚至千万条向量切片时，暴力全量计算余弦相似度（Flat Index）延迟会飙升到秒级，因此必须选择近似最近邻（ANN）索引结构：
+
+| 索引结构 | 核心数据结构 | 内存开销 | 实时增删支持 | 典型适用场景 |
+| --- | --- | --- | --- | --- |
+| **Flat（暴力精确）** | 连续浮点数组 | 低 | 极佳 | 小于 5 万条切片（中小知识库直接用它，100% 召回无需调参） |
+| **HNSW（分层导航小世界图）** | 多层跳表式近邻图 | 较高（图边占内存） | **优秀（在线实时写入）** | **生产默认首选**：高频更新的用户记忆、客服知识库（PostgreSQL `pgvector` / Qdrant / Milvus 均默认推荐） |
+| **IVF-PQ（倒排聚类 + 乘积量化）** | K-Means 聚类桶 + 向量压缩 | 极低（可压至 1/8） | 较差（需定期重训聚类中心） | 千万至亿级静态语料库、极度预算受限的归档检索 |
+
+> **C# / PostgreSQL 工程提示**：如果你团队已经有成熟的 PostgreSQL 集群，先用 `pgvector`（HNSW）+ `pg_trgm` / 全文检索（BM25）即可在**同一套 ACID 事务里完成“多租户 RBAC 过滤 + 混合检索”**，完全不必在项目初期就额外引入独立向量数据库增加数据同步双写债！
+
+## 2. 2026 主流记忆架构三条路线横评
+
+| 记忆路线 | 代表形态 | 最大优势 | 核心短板与适用边界 |
+| --- | --- | --- | --- |
+| **1. ADD-only 混合记忆服务** | Mem0 / Zep 等专用记忆层 | 事实抽取自动化、语义召回强、适合跨会话个性对话 | 黑盒提取偶发冲突，涉及金额/风控真值不可单独信任 |
+| **2. 文件系统 + Markdown Wiki** | 双向链接 Markdown + Git PR 治理 | **100% 人类可读、可审计、可 Git 回滚、无供应商锁定** | 适合团队级 SOP 知识库与 Coding Agent 长期项目记忆 |
+| **3. User as Code（事件溯源）** | 只增 WAL 日志 + 强类型投影代码 | **零幻觉算术与硬风控红线**（年度累计退款、频次熔断） | 需要预先建模领域事件 Schema，适合金融/电商核心台账 |
+
+## 3. 给 C# 架构师的 CQRS / Event Sourcing 同构对照
+
+剥开 AI 包装，生产级长期记忆本质就是你在 .NET 领域驱动设计（DDD）里熟透了的 **CQRS + Event Sourcing**：
+* **只增事实轨迹（ADD-only WAL）** = `Event Store`（永不原地覆盖历史，支持任意时间点回放审计）；
+* **常驻精炼画像（Advanced JSON Cards）** = `Read Model Projection`（低延迟供每次对话读取）；
+* **确定性额度/状态校验函数** = `Domain Invariant`（绝不让大模型口算累加值，由确定性代码算出预警后写入状态栏）。

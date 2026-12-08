@@ -1,7 +1,8 @@
 'use client';
 
-import { BarChart3, FlaskConical, Scale, TrendingUp } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { BarChart3, CheckCircle2, FlaskConical, Scale, TrendingUp } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { recordT1LabCompletion } from '@/lib/progress/record-t1-completion';
 import {
   BUDGET_CAPABILITY_SERIES,
   computeMultipleComparisonsFwer,
@@ -11,8 +12,34 @@ import {
 
 type SandboxTab = 'passk' | 'mcnemar' | 'budget';
 
-export function EvalStatsSandbox() {
+export function EvalStatsSandbox({
+  chapterId,
+  labId,
+}: {
+  chapterId?: string;
+  labId?: string;
+} = {}) {
   const [tab, setTab] = useState<SandboxTab>('passk');
+  const [visitedTabs, setVisitedTabs] = useState<Record<SandboxTab, boolean>>({
+    passk: true,
+    mcnemar: false,
+    budget: false,
+  });
+  const [adjustedSlider, setAdjustedSlider] = useState(false);
+  const [completed, setCompleted] = useState(false);
+  const recordedRef = useRef(false);
+
+  const tabsVisitedCount = Object.values(visitedTabs).filter(Boolean).length;
+
+  useEffect(() => {
+    if (tabsVisitedCount >= 2 && adjustedSlider && !recordedRef.current) {
+      recordedRef.current = true;
+      setCompleted(true);
+      if (chapterId && labId) {
+        void recordT1LabCompletion(chapterId, labId, 2);
+      }
+    }
+  }, [tabsVisitedCount, adjustedSlider, chapterId, labId]);
 
   // Pass@k vs Pass^k state
   const [singleRatePct, setSingleRatePct] = useState(80);
@@ -56,7 +83,10 @@ export function EvalStatsSandbox() {
               type="button"
               role="tab"
               aria-selected={tab === id}
-              onClick={() => setTab(id)}
+              onClick={() => {
+                setTab(id);
+                setVisitedTabs((prev) => ({ ...prev, [id]: true }));
+              }}
               className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
                 tab === id
                   ? 'bg-sky-500 text-slate-950'
@@ -88,7 +118,10 @@ export function EvalStatsSandbox() {
                 min={10}
                 max={99}
                 value={singleRatePct}
-                onChange={(e) => setSingleRatePct(Number(e.target.value))}
+                onChange={(e) => {
+                  setSingleRatePct(Number(e.target.value));
+                  setAdjustedSlider(true);
+                }}
                 className="w-full accent-sky-400"
               />
             </label>
@@ -103,7 +136,10 @@ export function EvalStatsSandbox() {
                 min={1}
                 max={12}
                 value={kTrials}
-                onChange={(e) => setKTrials(Number(e.target.value))}
+                onChange={(e) => {
+                  setKTrials(Number(e.target.value));
+                  setAdjustedSlider(true);
+                }}
                 className="w-full accent-amber-400"
               />
             </label>
@@ -156,7 +192,10 @@ export function EvalStatsSandbox() {
                   min={0}
                   max={30}
                   value={bOnlyNew}
-                  onChange={(e) => setBOnlyNew(Number(e.target.value))}
+                  onChange={(e) => {
+                    setBOnlyNew(Number(e.target.value));
+                    setAdjustedSlider(true);
+                  }}
                   className="w-full accent-emerald-400"
                 />
               </label>
@@ -167,7 +206,10 @@ export function EvalStatsSandbox() {
                   min={0}
                   max={30}
                   value={cOnlyOld}
-                  onChange={(e) => setCOnlyOld(Number(e.target.value))}
+                  onChange={(e) => {
+                    setCOnlyOld(Number(e.target.value));
+                    setAdjustedSlider(true);
+                  }}
                   className="w-full accent-rose-400"
                 />
               </label>
@@ -207,7 +249,10 @@ export function EvalStatsSandbox() {
                 min={1}
                 max={20}
                 value={comparisons}
-                onChange={(e) => setComparisons(Number(e.target.value))}
+                onChange={(e) => {
+                  setComparisons(Number(e.target.value));
+                  setAdjustedSlider(true);
+                }}
                 className="w-full accent-rose-400"
               />
             </label>
@@ -266,6 +311,24 @@ export function EvalStatsSandbox() {
           </div>
         </div>
       )}
+
+      <div
+        className={`rounded-lg border px-3 py-2 text-[11px] ${
+          completed
+            ? 'border-emerald-500/40 bg-emerald-950/25 text-emerald-200'
+            : 'border-slate-800 bg-slate-950/60 text-slate-400'
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 font-medium">
+            <CheckCircle2 className={`h-3.5 w-3.5 ${completed ? 'text-emerald-400' : 'text-slate-600'}`} />
+            {completed
+              ? 'Lab 5.1 统计学实验台已通关（已同步能力雷达）'
+              : '切换至少 2 个统计标签页并拖动任意参数滑块即可点亮 Lab 5.1 通关'}
+          </span>
+          <span className="font-mono">{(tabsVisitedCount >= 2 ? 1 : 0) + (adjustedSlider ? 1 : 0)}/2</span>
+        </div>
+      </div>
     </div>
   );
 }

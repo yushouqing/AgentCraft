@@ -83,6 +83,6 @@ lastReviewedAt: '2026-12-06'
 
 ## 4. 动手实践与破坏性实验（Lab 6.1）
 
-1. 在右侧 **「多 Agent 操作系统同构与控制平面模拟器」** 中依次切换 **管理者 Plan-and-Act / 去中心化 Handoff / 并行竞态 First-Wins** 三种拓扑，对比各模式下的上下文隔离边界与 Token 开销；
+1. 在右侧 **「多 Agent 操作系统同构与控制平面模拟器」** 中依次切换 **共享上下文（线程模型）/ 上下文隔离（进程 + VFS 模型）/ 去中心化移交（Handoff / A2A）** 三种拓扑，对比各模式下的上下文隔离边界、缓存复用率与典型陷阱；
 2. 点击触发 **「首胜锁 + 级联取消」**，仔细观察控制平面 WAL 日志如何记录 `LOCK_ACQUIRED → SIGTERM_SENT → SIGKILL_ESCALATED → ORPHANS=0` 的完整生命周期；
 3. 进阶验证：在本地或 Codespaces 运行 `uv --directory labs run agent-lab verify lab-06-01`，把确定性 Python 多 Agent 控制平面引擎的单元测试也一并跑通！

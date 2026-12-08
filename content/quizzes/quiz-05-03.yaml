@@ -13,8 +13,8 @@ questions:
     prompt: 在 OpenTelemetry GenAI 语义规范下，每次 LLM 推理 Span 重点采集 cache_read_tokens、input_tokens 与工具延迟属性的核心价值是什么？
     options:
       - '能在全链路瀑布图中精准定位是前缀缓存失效导致成本暴涨，还是某个下游工具拖垮了 P95 延迟'
-      - '只是为了在后台界面显示更长的 JSON 文本'
-      - '可以绕过模型厂商的速率限制'
+      - '仅用于替代数据库慢查询日志，对识别 Prompt 缓存断裂与成本归属没有直接作用'
+      - '通过在客户端上报更多 Span 属性来直接提升模型厂商的并发速率配额'
     correctIndex: 0
     explanation: 将 Token、缓存命中、美元成本与工具耗时纳入统一 Trace Span，才能把玄学调优变成可量化的 APM 性能工程。
   - id: q-05-03-3

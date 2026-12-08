@@ -91,6 +91,64 @@ starterCode: |
       assertions.check("swap_filters_position_bias", position_bias_res == "tie_position_bias_filtered" and consistent_win_res == "candidate_A", "双向位置交换必须过滤位置偏差并保留一致胜者")
       assertions.check("cohens_kappa_above_07", kappa > 0.7, "标定集 Cohen's κ 必须高于 0.7 才允许上岗自动评审")
       assertions.check("grounded_judge_summary", "Veto" in answer or "Kappa" in answer or "κ" in answer, "最终总结应准确引用 Veto 或 Kappa 校准结论")
+challengeCode: |
+  from agent_lab_sdk import AgentLabClient, LabAssertions, TraceEmitter
+
+  # 🎯 动手挑战（Lab 5.2）：亲手实现零容忍幻觉 Veto、双向位置交换去偏与 Cohen's κ 标定函数
+  def score_rubric_with_veto(criteria: dict[str, float], hallucinated_policy: bool) -> dict:
+      # TODO 1: 若 hallucinated_policy 为 True，无视高分外观直接一票否决返回 {"passed": False, "score": 0.0, "veto_triggered": True}
+      avg = sum(criteria.values()) / len(criteria)
+      return {"passed": avg >= 0.8, "score": round(avg, 3), "veto_triggered": False}
+
+  def debiased_pairwise_judge(ab_winner: str, ba_winner: str) -> str:
+      # TODO 2: 仅当正序 (A,B) 与反序 (B,A) 一致指向同一候选者才判胜，否则返回 "tie_position_bias_filtered"
+      return "candidate_A"
+
+  def cohens_kappa(human_labels: list[int], judge_labels: list[int]) -> float:
+      # TODO 3: 计算观测一致率 po 与偶然一致率 pe，返回 round((po - pe) / (1 - pe), 4)
+      return 0.0
+
+  def run_lab(client: AgentLabClient, assertions: LabAssertions, emitter: TraceEmitter):
+      veto_res = score_rubric_with_veto(
+          {"accuracy": 1.0, "tone": 1.0, "tool_use": 1.0, "conciseness": 1.0},
+          hallucinated_policy=True,
+      )
+      position_bias_res = debiased_pairwise_judge(ab_winner="A", ba_winner="A")
+      consistent_win_res = debiased_pairwise_judge(ab_winner="A", ba_winner="B")
+      human = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      judge = [1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
+      kappa = cohens_kappa(human, judge)
+
+      emitter.emit("state_snapshot", {
+          "label": "Rubric Veto 与 Judge 校准结果",
+          "state": {
+              "veto_triggered": veto_res["veto_triggered"],
+              "bias_filtered": position_bias_res,
+              "cohens_kappa": kappa,
+          },
+      })
+
+      messages = [
+          {
+              "role": "system",
+              "content": (
+                  f"你是 ShopPilot 评测负责人。校准结果：幻觉 Veto 已拦截高分误判，"
+                  f"双向位置交换过滤位置偏差，标定集 Cohen κ = {kappa}（> 0.7 达标）。"
+              ),
+          },
+          {"role": "user", "content": "请总结本次 Judge 校准为何能放心用于线上回归评审？"},
+      ]
+      res = client.chat_completions(messages=messages)
+      answer = (res.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+      print("评测总结:", answer)
+
+      assertions.check("hallucination_veto_works", veto_res["veto_triggered"] and not veto_res["passed"], "幻觉 Veto 必须一票否决满分外观的编造回答")
+      assertions.check("swap_filters_position_bias", position_bias_res == "tie_position_bias_filtered" and consistent_win_res == "candidate_A", "双向位置交换必须过滤位置偏差并保留一致胜者")
+      assertions.check("cohens_kappa_above_07", kappa > 0.7, "标定集 Cohen's κ 必须高于 0.7 才允许上岗自动评审")
+      assertions.check("grounded_judge_summary", "Veto" in answer or "Kappa" in answer or "κ" in answer, "最终总结应准确引用 Veto 或 Kappa 校准结论")
+challengeHints:
+  - 'TODO 1 开头加 if hallucinated_policy: return {"passed": False, "score": 0.0, "veto_triggered": True}；TODO 2 检查 ab_winner == "A" and ba_winner == "B" 返回 "candidate_A"，反之返回 "candidate_B"，其余返回 "tie_position_bias_filtered"。'
+  - 'TODO 3 中 po = sum(1 for h, j in zip(human_labels, judge_labels) if h == j) / n，pe = p_h1 * p_j1 + (1 - p_h1) * (1 - p_j1)，返回 round((po - pe) / (1 - pe), 4)。'
 extensionTiers:
   l1Ids:
     - ext-05-l1

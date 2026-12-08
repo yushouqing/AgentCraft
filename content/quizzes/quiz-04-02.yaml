@@ -14,14 +14,14 @@ questions:
     options:
       - 'while True 毫秒级死循环立刻重发直到成功'
       - '指数退避 + 随机抖动（Exponential Backoff with Jitter）+ 最大重试上限 + 尊重 Retry-After 响应头'
-      - '遇到 429 直接把用户账号注销'
+      - '所有并发请求统一固定等待 1 秒后同步重试，以确保流量波形整齐'
     correctIndex: 1
     explanation: 固定间隔齐步重试会引发惊群效应（Thundering Herd），指数退避加随机抖动（等同 .NET Polly 经典策略）才能在恢复服务的同时保护上下游。
   - id: q-04-02-3
     prompt: 在四层容错体系中，除了接口重试与压缩熔断外，为什么必须为单次 Agent 任务设置“最大步数（max_steps）+ Token/美元总预算硬上限”？
     options:
       - '防止模型在遇到无法解决的环境 Bug 时陷入 100 轮无效尝试，把单次用户请求烧成失控账单'
-      - '为了让 Agent 在第 1 步就强制失败'
-      - '因为 OpenAI 协议不支持超过 2 轮对话'
+      - '仅用于防止浏览器内存溢出，后端无状态服务里可以无限循环直到模型主动收敛'
+      - '因为取消步数上限会导致每次推理的静态前缀缓存命中率下降为 0%'
     correctIndex: 0
     explanation: 预算与步数硬熔断是生产 Agent 的最后一道金融与 SLA 安全阀，到顶时应优雅降级并向用户返回已取得的阶段性进展。

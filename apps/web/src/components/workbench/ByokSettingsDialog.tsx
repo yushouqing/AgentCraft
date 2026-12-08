@@ -1,7 +1,7 @@
 'use client';
 
 import { KeyRound, ShieldAlert, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { byokKeyStore, type ByokProvider } from '@/store/key-store';
 
 export interface ByokSelection {
@@ -29,8 +29,19 @@ export function ByokSettingsDialog({
 }) {
   const [provider, setProvider] = useState<ByokProvider>('openai');
   const [model, setModel] = useState('gpt-4o-mini');
-  const [apiKey, setApiKey] = useState(() => byokKeyStore.getKey('openai') ?? '');
+  const [apiKey, setApiKey] = useState('');
   const [persistLocal, setPersistLocal] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const savedProfile = byokKeyStore.getProfile();
+    const nextProvider: ByokProvider = savedProfile?.provider ?? 'openai';
+    const meta = PUBLIC_PROVIDERS.find((p) => p.id === nextProvider);
+    setProvider(nextProvider);
+    setModel(savedProfile?.model ?? meta?.defaultModel ?? 'gpt-4o-mini');
+    setApiKey(byokKeyStore.getKey(nextProvider) ?? '');
+    setPersistLocal(byokKeyStore.isPersistedLocally(nextProvider));
+  }, [open]);
 
   if (!open) return null;
 
@@ -39,11 +50,13 @@ export function ByokSettingsDialog({
     const meta = PUBLIC_PROVIDERS.find((p) => p.id === next);
     if (meta) setModel(meta.defaultModel);
     setApiKey(byokKeyStore.getKey(next) ?? '');
+    setPersistLocal(byokKeyStore.isPersistedLocally(next));
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     byokKeyStore.saveKey(provider, apiKey, persistLocal);
+    byokKeyStore.saveProfile({ provider, model }, persistLocal);
     onSave({ provider, model, apiKey });
     onClose();
   };

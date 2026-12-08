@@ -64,6 +64,48 @@ starterCode: |
       assertions.check("uses_standard_roles", [m["role"] for m in structured] == ["system", "user", "assistant", "user"], "必须使用标准 role 数组而非拼接单条纯文本")
       assertions.check("preserves_reasoning", any("reasoning_content" in m for m in structured), "长程任务应保留助手历史 reasoning_content 避免重复排雷")
       assertions.check("consistent_answer", "支付网关" in answer or "回调" in answer, "回复应延续前轮排查上下文")
+challengeCode: |
+  from agent_lab_sdk import AgentLabClient, LabAssertions, TraceEmitter
+
+  # 🎯 动手挑战（Lab 1.1）：补全 build_structured_messages，保留标准角色骨架与历史 reasoning_content
+  def build_structured_messages(history_turns: list[dict]) -> list[dict]:
+      messages = [{"role": "system", "content": "你是 ShopPilot 排障专家，请严格遵循结构化多轮消息协议。"}]
+      for t in history_turns:
+          msg = {"role": t["role"], "content": t["content"]}
+          # TODO: 如果 t 中存在非空 "reasoning_content"，把它原样保留到 msg["reasoning_content"]
+          messages.append(msg)
+      return messages
+
+  def run_lab(client: AgentLabClient, assertions: LabAssertions, emitter: TraceEmitter):
+      turns = [
+          {"role": "user", "content": "订单 ORD-2001 支付超时，但我已经扣款了。"},
+          {
+              "role": "assistant",
+              "reasoning_content": "已排除普通未支付场景，需核查银行回调延迟并避免重复扣款。",
+              "content": "我已记录您的扣款反馈，正在核查支付网关回调日志。",
+          },
+          {"role": "user", "content": "大概多久能确认结果？"},
+      ]
+
+      structured = build_structured_messages(turns)
+      emitter.emit("state_snapshot", {
+          "label": "结构化消息骨架校验",
+          "state": {
+              "roles": [m["role"] for m in structured],
+              "preserves_reasoning": any("reasoning_content" in m for m in structured),
+          },
+      })
+
+      res = client.chat_completions(messages=structured)
+      answer = (res.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+      print("回复:", answer)
+
+      assertions.check("uses_standard_roles", [m["role"] for m in structured] == ["system", "user", "assistant", "user"], "必须使用标准 role 数组而非拼接单条纯文本")
+      assertions.check("preserves_reasoning", any("reasoning_content" in m for m in structured), "长程任务应保留助手历史 reasoning_content 避免重复排雷")
+      assertions.check("consistent_answer", "支付网关" in answer or "回调" in answer, "回复应延续前轮排查上下文")
+challengeHints:
+  - '在 for 循环内追加判断：if t.get("reasoning_content"): msg["reasoning_content"] = t["reasoning_content"]。'
+  - '运行后切换到「状态 Diff」核验 preserves_reasoning 是否变为 true。'
 extensionTiers:
   l1Ids:
     - ext-01-l1

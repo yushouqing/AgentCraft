@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { defineCollection, defineConfig, s } from 'velite';
 import { isValidIsoCalendarDate, validateContentIntegrity } from './src/lib/content/validate-refs';
+import { highlightMarkdownHtml } from './src/lib/syntax/highlight';
 
 const isoDate = s
   .string()
@@ -38,6 +39,8 @@ const chapters = defineCollection({
     labKind: s.enum(['pyodide', 't1_token_sim', 't1_eval_sandbox', 't1_topology_viz', 't3_cli']).default('pyodide'),
     cliCommand: s.string().optional(),
     starterCode: s.string().default(''),
+    challengeCode: s.string().optional(),
+    challengeHints: s.array(s.string()).default([]),
     capstoneTitle: s.string().optional(),
     capstoneChecklist: s.array(s.string()).default([]),
     extensionTiers: s.object({
@@ -56,7 +59,7 @@ const chapters = defineCollection({
       )
       .default([]),
     lastReviewedAt: isoDate,
-    body: s.markdown(),
+    body: s.markdown().transform((html) => highlightMarkdownHtml(html)),
   }),
 });
 
@@ -91,7 +94,7 @@ const extensions = defineCollection({
     maturity: s.enum(['production', 'frontier', 'mixed']),
     readingMinutes: s.number().int().min(1),
     lastReviewedAt: isoDate,
-    body: s.markdown(),
+    body: s.markdown().transform((html) => highlightMarkdownHtml(html)),
   }),
 });
 

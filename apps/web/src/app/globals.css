@@ -135,6 +135,51 @@ code, pre {
   background: #070b12;
   padding: 0.9rem 1rem;
   line-height: 1.6;
+  position: relative;
+}
+
+.prose pre.code-block {
+  padding-top: 1.95rem;
+}
+
+.code-lang-badge {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.7rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #64748b;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid #1e293b;
+  border-radius: 0.35rem;
+  padding: 0.08rem 0.4rem;
+}
+
+/* GitHub-Dark syntax highlight tokens (MDX prose & T3 Source Viewer) */
+.tok-kw {
+  color: #f472b6;
+  font-weight: 500;
+}
+.tok-str {
+  color: #86efac;
+}
+.tok-num {
+  color: #fbbf24;
+}
+.tok-com {
+  color: #64748b;
+  font-style: italic;
+}
+.tok-type {
+  color: #38bdf8;
+}
+.tok-dec {
+  color: #c084fc;
+}
+.tok-key {
+  color: #7dd3fc;
 }
 
 .prose pre code {

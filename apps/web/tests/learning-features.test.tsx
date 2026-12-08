@@ -6,6 +6,9 @@ import { GlobalSearchModal } from '../src/components/nav/GlobalSearchModal';
 import { ChapterNotesAndStatus } from '../src/components/workbench/ChapterNotesAndStatus';
 import { ChapterT3LabClient } from '../src/components/workbench/ChapterT3LabClient';
 import { notifyProgressUpdated } from '../src/components/workbench/InteractiveSidebar';
+import { LabPanel } from '../src/components/workbench/LabPanel';
+import { TechRadarBoard } from '../src/components/radar/TechRadarBoard';
+import { highlightCode, highlightMarkdownHtml } from '../src/lib/syntax/highlight';
 import { getAgentCraftDb } from '../src/store/db';
 
 describe('Enhanced learning UX features', () => {
@@ -163,5 +166,85 @@ describe('Enhanced learning UX features', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /CLI 离线验收与收据同步/ }));
     expect(screen.getByText(/uv --directory labs run agent-lab verify lab-06-02/)).toBeInTheDocument();
+  });
+
+  it('highlights Python/C# code cleanly and strictly escapes raw HTML/XSS payloads', () => {
+    const pyHtml = highlightCode('def check(x):\n    return "<script>alert(1)</script>"', 'python');
+    expect(pyHtml).toContain('class="tok-kw">def</span>');
+    expect(pyHtml).not.toContain('<script>');
+    expect(pyHtml).toContain('&lt;script&gt;');
+
+    const mdHtml = highlightMarkdownHtml(
+      '<pre><code class="language-csharp">public record Order(List&#x3C;int> Ids); // a &#x26;&#x26; b</code></pre>'
+    );
+    expect(mdHtml).toContain('class="code-lang-badge">csharp</span>');
+    expect(mdHtml).toContain('class="tok-kw">record</span>');
+    expect(mdHtml).not.toContain('&amp;#x3C;');
+    expect(mdHtml).toContain('&lt;');
+    expect(mdHtml).toContain('&amp;&amp;');
+  });
+
+  it('supports dual-mode TODO challenge, progressive hints, and reference solution toggle in LabPanel', () => {
+    render(
+      <LabPanel
+        labId="lab-00-02"
+        starterCode="print('SOLUTION_CODE')"
+        challengeCode="# TODO: fix\nprint('CHALLENGE_CODE')"
+        challengeHints={['第一步：检查函数返回值', '第二步：追加历史消息']}
+      />
+    );
+
+    expect(screen.getByRole('button', { name: /动手挑战（TODO）/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /查看分步提示（共 2 条）/ })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /查看分步提示/ }));
+    expect(screen.getByText(/第一步：检查函数返回值/)).toBeInTheDocument();
+    expect(screen.queryByText(/第二步：追加历史消息/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /下一条提示/ }));
+    expect(screen.getByText(/第二步：追加历史消息/)).toBeInTheDocument();
+  });
+
+  it('renders interactive concentric TechRadarBoard SVG, filters by category/search, and links to stage', () => {
+    render(
+      <TechRadarBoard
+        quarter="2026 Q4"
+        items={[
+          {
+            id: 'r1',
+            title: 'MCP Streamable HTTP',
+            category: 'protocol',
+            ring: 'adopt',
+            maturity: 'production',
+            relatedStage: 3,
+            lastReviewedAt: '2026-12-08',
+            summary: '统一单端点协议',
+            whenToUse: '企业微服务',
+            whenToAvoid: '旧版双端点',
+          },
+          {
+            id: 'r2',
+            title: 'On-Policy Distillation',
+            category: 'post-training',
+            ring: 'assess',
+            maturity: 'frontier',
+            relatedStage: 6,
+            lastReviewedAt: '2026-12-08',
+            summary: '在轨蒸馏前沿',
+            whenToUse: '后训练提效',
+            whenToAvoid: '无沙盒时',
+          },
+        ]}
+      />
+    );
+
+    expect(screen.getByRole('img', { name: /四环技术雷达可视化图/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '协议与连接' }));
+    expect(screen.getByRole('heading', { name: /MCP Streamable HTTP/ })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /On-Policy Distillation/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /前往关联阶段 Stage 3 学习/ })).toHaveAttribute(
+      'href',
+      '/learn/stage-03/ch-03-01'
+    );
   });
 });

@@ -2,7 +2,21 @@
 
 import { python } from '@codemirror/lang-python';
 import CodeMirror from '@uiw/react-codemirror';
-import { Check, CheckCircle2, Copy, KeyRound, Play, RotateCcw, Square, Undo2, XCircle, Zap } from 'lucide-react';
+import {
+  Check,
+  CheckCircle2,
+  Copy,
+  Eye,
+  KeyRound,
+  Lightbulb,
+  Play,
+  RotateCcw,
+  Square,
+  Target,
+  Undo2,
+  XCircle,
+  Zap,
+} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PrefixCacheInspector } from '@/components/xray/PrefixCacheInspector';
 import { StateDiffViewer } from '@/components/xray/StateDiffViewer';
@@ -16,6 +30,8 @@ import { ByokSettingsDialog, type ByokSelection } from './ByokSettingsDialog';
 interface LabPanelProps {
   labId: string;
   starterCode: string;
+  challengeCode?: string;
+  challengeHints?: string[];
   initialDraftCode?: string;
   onDraftChange?: (code: string) => void;
   pyodideRunner?: LabExecutionRunner;
@@ -41,13 +57,19 @@ const HYDRATE_PROVIDERS: Array<{ id: ByokProvider; defaultModel: string }> = [
 export function LabPanel({
   labId,
   starterCode,
+  challengeCode,
+  challengeHints = [],
   initialDraftCode,
   onDraftChange,
   pyodideRunner,
   replayRunner,
   onPass,
 }: LabPanelProps) {
-  const [code, setCode] = useState(initialDraftCode ?? starterCode);
+  const hasChallenge = Boolean(challengeCode && challengeCode.trim().length > 0);
+  const baseCode = hasChallenge ? (challengeCode as string) : starterCode;
+  const [editorMode, setEditorMode] = useState<'challenge' | 'solution'>(hasChallenge ? 'challenge' : 'solution');
+  const [code, setCode] = useState(initialDraftCode ?? baseCode);
+  const [revealedHints, setRevealedHints] = useState(0);
   const [events, setEvents] = useState<AgentTraceEvent[]>([]);
   const [running, setRunning] = useState(false);
   const [byokOpen, setByokOpen] = useState(false);
@@ -56,6 +78,7 @@ export function LabPanel({
   const [copied, setCopied] = useState(false);
   const mountedRef = useRef(true);
   const dirtyRef = useRef(false);
+  const challengeDraftRef = useRef<string>(initialDraftCode ?? baseCode);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -66,17 +89,35 @@ export function LabPanel({
 
   useEffect(() => {
     dirtyRef.current = false;
-    setCode(initialDraftCode ?? starterCode);
+    const nextBase = challengeCode && challengeCode.trim().length > 0 ? challengeCode : starterCode;
+    setEditorMode(challengeCode && challengeCode.trim().length > 0 ? 'challenge' : 'solution');
+    setCode(initialDraftCode ?? nextBase);
+    challengeDraftRef.current = initialDraftCode ?? nextBase;
+    setRevealedHints(0);
     setEvents([]);
-  }, [labId, starterCode]);
+  }, [labId, starterCode, challengeCode]);
+
+  const editorModeRef = useRef<'challenge' | 'solution'>(hasChallenge ? 'challenge' : 'solution');
+  editorModeRef.current = editorMode;
 
   useEffect(() => {
     if (initialDraftCode !== undefined && !dirtyRef.current) {
-      setCode(initialDraftCode);
+      challengeDraftRef.current = initialDraftCode;
+      if (!hasChallenge || editorModeRef.current === 'challenge') {
+        setCode(initialDraftCode);
+      }
     }
-  }, [initialDraftCode]);
+  }, [initialDraftCode, hasChallenge]);
 
   useEffect(() => {
+    const profile = byokKeyStore.getProfile();
+    if (profile) {
+      const savedKey = byokKeyStore.getKey(profile.provider);
+      if (savedKey) {
+        setByok({ provider: profile.provider, model: profile.model, apiKey: savedKey });
+        return;
+      }
+    }
     for (const p of HYDRATE_PROVIDERS) {
       const saved = byokKeyStore.getKey(p.id);
       if (saved) {
@@ -208,14 +249,18 @@ export function LabPanel({
           )}
           <button
             type="button"
-            disabled={running || code === starterCode}
+            disabled={running || code === (editorMode === 'challenge' ? baseCode : starterCode)}
             onClick={() => {
+              const target = editorMode === 'challenge' ? baseCode : starterCode;
               dirtyRef.current = true;
-              setCode(starterCode);
-              onDraftChange?.(starterCode);
+              setCode(target);
+              if (!hasChallenge || editorMode === 'challenge') {
+                challengeDraftRef.current = target;
+                onDraftChange?.(target);
+              }
             }}
             className="inline-flex items-center gap-1 rounded-md border border-slate-700 px-2 py-1 text-xs text-slate-300 hover:bg-slate-800 disabled:opacity-40"
-            title="重置为初始示例代码"
+            title="重置当前模式代码"
           >
             <Undo2 className="h-3.5 w-3.5" />
             重置
@@ -240,12 +285,79 @@ export function LabPanel({
             type="button"
             onClick={() => setByokOpen(true)}
             className="inline-flex items-center gap-1 rounded-md border border-slate-700 px-2 py-1 text-xs text-slate-300 hover:bg-slate-800"
-            title="配置 BYOK API Key"
+            title={byok ? `当前 BYOK：${byok.provider} / ${byok.model}` : '配置 BYOK API Key'}
           >
-            <KeyRound className="h-3.5 w-3.5" />
+            <KeyRound className={`h-3.5 w-3.5 ${byok ? 'text-emerald-400' : ''}`} />
+            {byok && <span className="hidden max-w-[90px] truncate font-mono text-[10px] text-emerald-300 xl:inline">{byok.model}</span>}
           </button>
         </div>
       </div>
+
+      {hasChallenge && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-950/70 px-3 py-1.5 text-[11px]">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                if (editorMode === 'challenge') return;
+                setEditorMode('challenge');
+                setCode(challengeDraftRef.current);
+              }}
+              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-medium transition ${
+                editorMode === 'challenge'
+                  ? 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-500/40'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Target className="h-3 w-3" />
+              动手挑战（TODO）
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (editorMode === 'solution') return;
+                challengeDraftRef.current = code;
+                setEditorMode('solution');
+                setCode(starterCode);
+              }}
+              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-medium transition ${
+                editorMode === 'solution'
+                  ? 'bg-sky-500/20 text-sky-200 ring-1 ring-sky-500/40'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Eye className="h-3 w-3" />
+              参考解答
+            </button>
+          </div>
+
+          {challengeHints.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setRevealedHints((n) => (n >= challengeHints.length ? 0 : n + 1))}
+              className="inline-flex items-center gap-1 rounded border border-amber-500/30 bg-amber-950/20 px-2 py-0.5 text-[11px] text-amber-200 hover:bg-amber-950/40"
+            >
+              <Lightbulb className="h-3 w-3" />
+              {revealedHints === 0
+                ? `查看分步提示（共 ${challengeHints.length} 条）`
+                : revealedHints < challengeHints.length
+                  ? `下一条提示（${revealedHints}/${challengeHints.length}）`
+                  : '收起提示'}
+            </button>
+          )}
+        </div>
+      )}
+
+      {hasChallenge && revealedHints > 0 && (
+        <div className="space-y-1 border-b border-amber-500/25 bg-amber-950/15 px-3 py-2 text-[11px] text-amber-100">
+          {challengeHints.slice(0, revealedHints).map((hint, idx) => (
+            <div key={hint}>
+              <strong className="font-mono text-amber-300">提示 {idx + 1}：</strong>
+              {hint}
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="min-h-[260px] flex-1 overflow-auto border-b border-slate-800 bg-slate-950 text-xs">
         <CodeMirror
@@ -256,7 +368,10 @@ export function LabPanel({
           onChange={(val) => {
             dirtyRef.current = true;
             setCode(val);
-            onDraftChange?.(val);
+            if (!hasChallenge || editorMode === 'challenge') {
+              challengeDraftRef.current = val;
+              onDraftChange?.(val);
+            }
           }}
         />
       </div>
@@ -303,7 +418,8 @@ export function LabPanel({
           )}
         </div>
 
-        {xrayTab === 'overview' && (
+        <div role="tabpanel" aria-label="实验输出与 X 光视图内容">
+          {xrayTab === 'overview' && (
           <div className="space-y-2.5">
             {assertions.length > 0 && (
               <div className="space-y-1.5">
@@ -367,12 +483,17 @@ export function LabPanel({
                 <span className="mr-2 text-sky-400">[{e.kind}]</span>
                 <span className="break-all text-slate-300">{JSON.stringify(e.payload)}</span>
               </div>
-            ))}
-          </div>
-        )}
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
-      <ByokSettingsDialog open={byokOpen} onClose={() => setByokOpen(false)} onSave={setByok} />
+      <ByokSettingsDialog
+        open={byokOpen}
+        onClose={() => setByokOpen(false)}
+        onSave={(sel) => setByok(sel.apiKey.trim() ? sel : null)}
+      />
     </div>
   );
 }

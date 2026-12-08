@@ -87,13 +87,61 @@ def test_all_chapters_and_extensions_have_clean_rendered_html_and_depth():
         assert "**" not in prose_only, f"Chapter {ch['id']} contains unrendered raw '**' in prose HTML"
         assert not _RAW_LATEX_RE.search(prose_only), f"Chapter {ch['id']} contains unrendered raw LaTeX in prose HTML"
         assert "file:///" not in html, f"Chapter {ch['id']} contains local file:/// link in public HTML"
+        assert "&amp;#x" not in html and "&amp;#3" not in html, (
+            f"Chapter {ch['id']} contains double-escaped HTML entities in highlighted code block"
+        )
+        assert len(ch.get("labIds") or []) >= 1, f"Chapter {ch['id']} must declare at least 1 labId"
 
     for ext in extensions:
         html = ext.get("body", "")
+        assert len(html) >= 900, (
+            f"Extension {ext['id']} rendered HTML is too thin ({len(html)} chars < 900)"
+        )
         prose_only = _CODE_BLOCK_RE.sub("", html)
         assert "**" not in prose_only, f"Extension {ext['id']} contains unrendered raw '**' in prose HTML"
         assert not _RAW_LATEX_RE.search(prose_only), f"Extension {ext['id']} contains unrendered raw LaTeX in prose HTML"
         assert "file:///" not in html, f"Extension {ext['id']} contains local file:/// link in public HTML"
+
+    # Confirm build-time syntax highlighting runs across chapters containing programming code blocks
+    highlighted_chapters = [c["id"] for c in chapters if 'class="tok-' in c.get("body", "")]
+    assert len(highlighted_chapters) >= 5, (
+        f"Expected >= 5 chapters with build-time syntax highlighting, got {len(highlighted_chapters)}"
+    )
+    highlighted_extensions = [e["id"] for e in extensions if 'class="tok-' in e.get("body", "")]
+    assert len(highlighted_extensions) >= 1, "Expected syntax highlighting in extension code blocks too"
+
+
+@pytest.mark.parametrize(
+    "chapter",
+    _load_pyodide_chapters(),
+    ids=lambda c: c["id"],
+)
+def test_every_pyodide_challenge_code_starts_red_until_learner_solves_todos(chapter: dict):
+    challenge_code = chapter.get("challengeCode") or ""
+    hints = chapter.get("challengeHints") or []
+    assert challenge_code.strip(), f"{chapter['id']} is missing challengeCode TODO exercise"
+    assert len(hints) >= 2, f"{chapter['id']} should provide at least 2 progressive challengeHints"
+
+    lab_id = chapter["labIds"][0]
+    scenario = json.loads((FIXTURES_DIR / f"{lab_id}-scenario.json").read_text(encoding="utf-8"))
+
+    emitter = TraceEmitter()
+    assertions = LabAssertions(emitter)
+    client = AgentLabClient(backend="simulator", scenario=scenario, emitter=emitter)
+
+    ns = {"__name__": "__main__", "client": client, "assertions": assertions, "emitter": emitter}
+    compiled = compile(challenge_code, f"{lab_id}_challenge.py", "exec")
+    raised = False
+    try:
+        exec(compiled, ns)
+        ns["run_lab"](client, assertions, emitter)
+    except Exception:
+        raised = True
+
+    summary = assertions.summary()
+    assert raised or summary["passed"] < summary["total"], (
+        f"{chapter['id']} challengeCode passed 100% out-of-the-box without learner coding!"
+    )
 
 
 def test_all_31_quizzes_have_at_least_3_valid_questions():

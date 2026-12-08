@@ -106,6 +106,69 @@ starterCode: |
       assertions.check("significant_compression", reduction_pct >= 70.0, f"上下文字符降幅应 >= 70%（当前 {reduction_pct}%）")
       assertions.check("constraint_preserved", any("[CONSTRAINT]" in str(m.get("content", "")) for m in compacted), "架构与业务硬约束绝不可在压缩中被摘要丢失")
       assertions.check("breaker_tripped_at_3", breaker.tripped is True, "压缩连续失败 3 次必须立刻触发熔断防止重试风暴")
+challengeCode: |
+  from agent_lab_sdk import AgentLabClient, LabAssertions, TraceEmitter
+
+  # 🎯 动手挑战（Lab 1.5）：实现 3 次压缩失败熔断器 + 保留硬约束的上下文感知压缩
+  class CompressionCircuitBreaker:
+      def __init__(self, max_consecutive_failures: int = 3):
+          self.max_failures = max_consecutive_failures
+          self.failures = 0
+          self.tripped = False
+
+      def record_failure(self) -> bool:
+          # TODO 1: 累加 self.failures，达到 self.max_failures 时将 self.tripped 置为 True
+          return self.tripped
+
+  def compress_context_aware(messages: list[dict], active_query: str) -> list[dict]:
+      """保留优先级：system约束(必留) > [CONSTRAINT]硬约束 > 工具结论(压缩大段原始噪声)"""
+      # TODO 2: 遍历 messages：
+      #   - role == "system" 或 "[CONSTRAINT]" in content 时原样保留
+      #   - role == "tool" 且 len(content) > 120 时替换为精炼摘要 "[摘要结论|针对:...] 关键错误码 ERR_GATEWAY_TIMEOUT，已确认需人工核销。"
+      return list(messages)
+
+  def run_lab(client: AgentLabClient, assertions: LabAssertions, emitter: TraceEmitter):
+      noisy_log = "DEBUG heartbeat ok\n" * 60 + "ERROR ERR_GATEWAY_TIMEOUT order=ORD-3009\n" + "DEBUG metric=1\n" * 40
+      raw_messages = [
+          {"role": "system", "content": "你是 ShopPilot 排障专家。"},
+          {"role": "user", "content": "[CONSTRAINT] 金额超过 500 元禁止自动退款。请排查 ORD-3009 超时原因。"},
+          {
+              "role": "assistant",
+              "content": None,
+              "tool_calls": [
+                  {
+                      "id": "log_1",
+                      "type": "function",
+                      "function": {"name": "fetch_gateway_logs", "arguments": '{"order_id": "ORD-3009"}'},
+                  }
+              ],
+          },
+          {"role": "tool", "tool_call_id": "log_1", "content": noisy_log},
+      ]
+      raw_chars = sum(len(str(m.get("content", ""))) for m in raw_messages)
+
+      emitter.emit("state_snapshot", {"label": "压缩前上下文", "state": {"total_chars": raw_chars, "noisy_tool_chars": len(noisy_log)}})
+      compacted = compress_context_aware(raw_messages, "排查 ORD-3009")
+      compacted_chars = sum(len(str(m.get("content", ""))) for m in compacted)
+      reduction_pct = round((1 - compacted_chars / raw_chars) * 100, 1)
+
+      emitter.emit("state_snapshot", {"label": "压缩后上下文", "state": {"total_chars": compacted_chars, "reduction_pct": reduction_pct}})
+      print(f"上下文体积从 {raw_chars} 字符压至 {compacted_chars} 字符（降幅 {reduction_pct}%）")
+
+      res = client.chat_completions(messages=compacted)
+      answer = (res.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+      print("最终诊断:", answer)
+
+      breaker = CompressionCircuitBreaker(max_consecutive_failures=3)
+      for _ in range(3):
+          breaker.record_failure()
+
+      assertions.check("significant_compression", reduction_pct >= 70.0, f"上下文字符降幅应 >= 70%（当前 {reduction_pct}%）")
+      assertions.check("constraint_preserved", any("[CONSTRAINT]" in str(m.get("content", "")) for m in compacted), "架构与业务硬约束绝不可在压缩中被摘要丢失")
+      assertions.check("breaker_tripped_at_3", breaker.tripped is True, "压缩连续失败 3 次必须立刻触发熔断防止重试风暴")
+challengeHints:
+  - 'TODO 1 中写 self.failures += 1; if self.failures >= self.max_failures: self.tripped = True。'
+  - 'TODO 2 中当 role == "tool" and len(content) > 120 时，保留 tool_call_id 并把 content 替换为带 ERR_GATEWAY_TIMEOUT 的精炼摘要，即可将体积压缩 85% 以上。'
 extensionTiers:
   l1Ids:
     - ext-01-l1

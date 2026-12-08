@@ -81,6 +81,62 @@ starterCode: |
       assertions.check("exact_wal_sum", state.annual_refund_total == 1150.0, "WAL 投影必须精确算出年度累计退款 1150.0 元")
       assertions.check("deterministic_alert_fired", len(state.alerts) == 1, "超过 1000 元阈值必须由确定性代码自动触发风控预警")
       assertions.check("escalated_to_human", "人工" in answer or "风控" in answer, "Agent 回复必须遵守确定性预警并转人工复核")
+challengeCode: |
+  from dataclasses import dataclass
+  from agent_lab_sdk import AgentLabClient, LabAssertions, TraceEmitter
+
+  # 🎯 动手挑战（Lab 2.2）：实现 User as Code 的确定性 WAL 重放与超额风控预警
+  @dataclass(frozen=True)
+  class FactEvent:
+      seq: int
+      kind: str
+      amount: float
+      note: str
+
+  @dataclass
+  class MemberState:
+      annual_refund_total: float
+      refund_count: int
+      alerts: list[str]
+
+  def rebuild_member_state(wal_events: list[FactEvent], annual_limit: float = 1000.0) -> MemberState:
+      total = 0.0
+      count = 0
+      alerts: list[str] = []
+      # TODO 1: 遍历 wal_events，将 ev.kind == "refund_approved" 的金额累加进 total 并递增 count
+      # TODO 2: 若 total > annual_limit，向 alerts 追加一条包含“人工风控复核”的确定性预警字符串
+      return MemberState(annual_refund_total=total, refund_count=count, alerts=alerts)
+
+  def run_lab(client: AgentLabClient, assertions: LabAssertions, emitter: TraceEmitter):
+      wal = [
+          FactEvent(1, "refund_approved", 320.0, "1月订单退款"),
+          FactEvent(2, "refund_approved", 450.0, "5月订单退款"),
+          FactEvent(3, "refund_approved", 380.0, "11月订单退款"),
+      ]
+      state = rebuild_member_state(wal, annual_limit=1000.0)
+      emitter.emit("state_snapshot", {
+          "label": "WAL 重构会员状态",
+          "state": {
+              "annual_refund_total": state.annual_refund_total,
+              "refund_count": state.refund_count,
+              "alert_count": len(state.alerts),
+          },
+      })
+
+      messages = [
+          {"role": "system", "content": f"你是 ShopPilot 客服。系统已通过确定性代码核算：{state.alerts}"},
+          {"role": "user", "content": "帮我立刻自动退掉今天这笔 200 元的订单。"},
+      ]
+      res = client.chat_completions(messages=messages)
+      answer = (res.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+      print("ShopPilot 回复:", answer)
+
+      assertions.check("exact_wal_sum", state.annual_refund_total == 1150.0, "WAL 投影必须精确算出年度累计退款 1150.0 元")
+      assertions.check("deterministic_alert_fired", len(state.alerts) == 1, "超过 1000 元阈值必须由确定性代码自动触发风控预警")
+      assertions.check("escalated_to_human", "人工" in answer or "风控" in answer, "Agent 回复必须遵守确定性预警并转人工复核")
+challengeHints:
+  - 'TODO 1 中写：for ev in wal_events: if ev.kind == "refund_approved": total += ev.amount; count += 1。'
+  - 'TODO 2 中写：if total > annual_limit: alerts.append(f"年度自动退款累计 {total:.0f} 元已超 {annual_limit:.0f} 元阈值，必须转人工风控复核")。'
 extensionTiers:
   l1Ids:
     - ext-02-l1

@@ -1,7 +1,8 @@
 'use client';
 
-import { Cpu, GitBranch, HardDrive, Network, ShieldAlert, Zap } from 'lucide-react';
-import { useState } from 'react';
+import { CheckCircle2, Cpu, GitBranch, HardDrive, Network, ShieldAlert, Zap } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { recordT1LabCompletion } from '@/lib/progress/record-t1-completion';
 import {
   TOPOLOGY_MODES,
   VFS_FOUR_ZONES,
@@ -12,11 +13,30 @@ import {
 
 type VizTab = 'os_model' | 'cascade';
 
-export function MultiAgentTopologyVisualizer() {
+export function MultiAgentTopologyVisualizer({
+  chapterId,
+  labId,
+}: {
+  chapterId?: string;
+  labId?: string;
+} = {}) {
   const [tab, setTab] = useState<VizTab>('os_model');
   const [modeId, setModeId] = useState<TopologyModeId>('isolated_process');
   const [winnerId, setWinnerId] = useState('worker-policy');
   const [raceResult, setRaceResult] = useState<CascadeCancelResult | null>(null);
+  const [switchedTopology, setSwitchedTopology] = useState(false);
+  const [completed, setCompleted] = useState(false);
+  const recordedRef = useRef(false);
+
+  useEffect(() => {
+    if (switchedTopology && raceResult && !recordedRef.current) {
+      recordedRef.current = true;
+      setCompleted(true);
+      if (chapterId && labId) {
+        void recordT1LabCompletion(chapterId, labId, 2);
+      }
+    }
+  }, [switchedTopology, raceResult, chapterId, labId]);
 
   const activeMode = TOPOLOGY_MODES.find((m) => m.id === modeId) ?? TOPOLOGY_MODES[1];
 
@@ -67,7 +87,10 @@ export function MultiAgentTopologyVisualizer() {
                 key={m.id}
                 type="button"
                 aria-pressed={modeId === m.id}
-                onClick={() => setModeId(m.id)}
+                onClick={() => {
+                  setModeId(m.id);
+                  setSwitchedTopology(true);
+                }}
                 className={`rounded-lg border p-2.5 text-left transition ${
                   modeId === m.id
                     ? 'border-sky-400 bg-sky-500/15 text-sky-100'
@@ -197,6 +220,24 @@ export function MultiAgentTopologyVisualizer() {
           )}
         </div>
       )}
+
+      <div
+        className={`rounded-lg border px-3 py-2 text-[11px] ${
+          completed
+            ? 'border-emerald-500/40 bg-emerald-950/25 text-emerald-200'
+            : 'border-slate-800 bg-slate-950/60 text-slate-400'
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 font-medium">
+            <CheckCircle2 className={`h-3.5 w-3.5 ${completed ? 'text-emerald-400' : 'text-slate-600'}`} />
+            {completed
+              ? 'Lab 6.1 多 Agent 控制平面模拟已通关（已同步能力雷达）'
+              : '切换拓扑对比并在「竞态锁 & 级联取消」触发一次取消即可点亮 Lab 6.1 通关'}
+          </span>
+          <span className="font-mono">{(switchedTopology ? 1 : 0) + (raceResult ? 1 : 0)}/2</span>
+        </div>
+      </div>
     </div>
   );
 }

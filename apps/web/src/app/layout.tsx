@@ -2,6 +2,7 @@ import { cases, chapters, extensions, techRadar } from '#site/content';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { GlobalSearchModal, type SearchIndexItem } from '@/components/nav/GlobalSearchModal';
+import { HeaderNav } from '@/components/nav/HeaderNav';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -81,22 +82,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </span>
             </Link>
 
-            <div className="flex items-center gap-3 md:gap-5">
+            <div className="flex shrink-0 items-center gap-2 sm:gap-3 md:gap-5">
               <GlobalSearchModal items={searchItems} />
-              <nav className="flex items-center gap-3 text-xs font-medium text-slate-300 md:gap-4">
-                <Link href="/learn/stage-00/ch-00-01" className="hover:text-sky-300">
-                  交互工作台
-                </Link>
-                <Link href="/cases" className="hover:text-sky-300">
-                  案例与 ShopPilot
-                </Link>
-                <Link href="/tech-radar" className="hover:text-sky-300">
-                  技术雷达
-                </Link>
-                <Link href="/progress" className="hover:text-sky-300">
-                  能力雷达
-                </Link>
-              </nav>
+              <HeaderNav />
             </div>
           </div>
         </header>

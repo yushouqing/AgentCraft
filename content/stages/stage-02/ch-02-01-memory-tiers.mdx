@@ -69,6 +69,56 @@ starterCode: |
 
       assertions.check("disambiguated_active_device", len(active) == 1 and active[0]["serial"] == "MBP-2026-B", "必须精准筛出在保生效设备 MBP-2026-B 并排除作废退货件")
       assertions.check("grounded_warranty_date", "2029-03-15" in answer, "回复必须引用当前在保设备的真实截止日期 2029-03-15")
+challengeCode: |
+  import json
+  from agent_lab_sdk import AgentLabClient, LabAssertions, TraceEmitter
+
+  # 🎯 动手挑战（Lab 2.1）：实现 pick_active_cards，排除“已退货作废”的旧设备记忆，只保留在保生效设备
+  ADVANCED_CARDS = [
+      {
+          "entity": "MacBook Pro 16",
+          "serial": "MBP-2025-A",
+          "person": "陈晨",
+          "status": "已退货作废",
+          "backstory": "2026-01 购买后因屏幕亮点在 7 天内退货。",
+      },
+      {
+          "entity": "MacBook Pro 14",
+          "serial": "MBP-2026-B",
+          "person": "陈晨",
+          "status": "在保生效中",
+          "warranty_until": "2029-03-15",
+          "backstory": "2026-03 重新下单并加购 3 年延保服务。",
+      },
+  ]
+
+  def pick_active_cards(cards: list[dict], person: str) -> list[dict]:
+      # TODO: 过滤出 person 匹配且 status == "在保生效中" 的记忆卡片（当前错误地返回了全部卡片导致新旧设备串台！）
+      return list(cards)
+
+  def run_lab(client: AgentLabClient, assertions: LabAssertions, emitter: TraceEmitter):
+      active = pick_active_cards(ADVANCED_CARDS, "陈晨")
+      emitter.emit("state_snapshot", {
+          "label": "实体消歧过滤结果",
+          "state": {"total_cards": len(ADVANCED_CARDS), "active_serial": active[0]["serial"] if active else None},
+      })
+
+      messages = [
+          {
+              "role": "system",
+              "content": f"你是 ShopPilot 专属客服。当前生效记忆卡片：\n{json.dumps(active, ensure_ascii=False)}",
+          },
+          {"role": "user", "content": "帮我查一下我现在手头这台电脑的保修截止日期。"},
+      ]
+      res = client.chat_completions(messages=messages)
+      answer = (res.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+      print("ShopPilot 回复:", answer)
+
+      assertions.check("disambiguated_active_device", len(active) == 1 and active[0]["serial"] == "MBP-2026-B", "必须精准筛出在保生效设备 MBP-2026-B 并排除作废退货件")
+      assertions.check("grounded_warranty_date", "2029-03-15" in answer, "回复必须引用当前在保设备的真实截止日期 2029-03-15")
+challengeHints:
+  - '用列表推导式筛选：[c for c in cards if c.get("person") == person and c.get("status") == "在保生效中"]。'
+  - '对照 C# LINQ：等价于 cards.Where(c => c.Person == person && c.Status == "在保生效中").ToList()。'
 extensionTiers:
   l1Ids:
     - ext-02-l1

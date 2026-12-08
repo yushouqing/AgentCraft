@@ -82,6 +82,64 @@ starterCode: |
       assertions.check("flat_chunk_missed_context", len(flat_hits) == 0, "纯扁平分块丢失了活动码与 VIP 背景前缀，无法精准命中")
       assertions.check("contextual_rrf_hits_top1", top_doc["id"] == "doc_vip_promo", "上下文感知前缀 + RRF 融合应将 doc_vip_promo 召回至 Top-1")
       assertions.check("grounded_policy_answer", "不支持" in answer or "不能" in answer, "最终回复应准确告知不支持叠加")
+challengeCode: |
+  from agent_lab_sdk import AgentLabClient, LabAssertions, TraceEmitter
+
+  # 🎯 动手挑战（Lab 2.3）：手写 RRF 倒数排名融合算法 + Contextual Retrieval 上下文前缀拼接
+  DOCS = [
+      {
+          "id": "doc_vip_promo",
+          "context_prefix": "2026 黑五 VIP 专享阶梯满减规则（适用订单码 PROMO-BF26）",
+          "raw_chunk": "满 1000 减 150，且不支持与生鲜直降券叠加使用。",
+      },
+      {
+          "id": "doc_normal_shipping",
+          "context_prefix": "常规物流与偏远地区运费说明",
+          "raw_chunk": "默认满 99 元包邮，新疆西藏需补 12 元运费。",
+      },
+      {
+          "id": "doc_invoice",
+          "context_prefix": "企业增值税专用发票开具指南",
+          "raw_chunk": "需在订单完成后 30 日内提交纳税人识别号。",
+      },
+  ]
+
+  def score_overlap(query_terms: list[str], text: str) -> int:
+      return sum(1 for t in query_terms if t.lower() in text.lower())
+
+  def rrf_fuse(rank_lists: list[list[str]], k: int = 60) -> list[tuple[str, float]]:
+      # TODO 1: 实现标准 RRF 融合公式 score(d) += 1.0 / (k + rank)，按分数降序返回 [(doc_id, score), ...]
+      return [(DOCS[-1]["id"], 0.0)]
+
+  def run_lab(client: AgentLabClient, assertions: LabAssertions, emitter: TraceEmitter):
+      query_terms = ["PROMO-BF26", "VIP", "叠加"]
+      flat_hits = [d["id"] for d in DOCS if score_overlap(query_terms, d["raw_chunk"]) >= 2]
+
+      # TODO 2: 将下面仅搜 raw_chunk 的排序改为拼接 d["context_prefix"] + " " + d["raw_chunk"]（Contextual Retrieval）
+      bm25_rank = [d["id"] for d in sorted(DOCS, key=lambda d: score_overlap(query_terms, d["raw_chunk"]), reverse=True)]
+      dense_rank = ["doc_vip_promo", "doc_invoice", "doc_normal_shipping"]
+      fused = rrf_fuse([bm25_rank, dense_rank])
+      top_doc = next(d for d in DOCS if d["id"] == fused[0][0])
+
+      emitter.emit("state_snapshot", {
+          "label": "混合检索 + Contextual Retrieval 召回对比",
+          "state": {"flat_hit_count": len(flat_hits), "contextual_top1": top_doc["id"], "rrf_top_score": round(fused[0][1], 4)},
+      })
+
+      messages = [
+          {"role": "system", "content": f"你是 ShopPilot 客服。已检索到权威条款：[{top_doc['context_prefix']}] {top_doc['raw_chunk']}"},
+          {"role": "user", "content": "黑五活动码 PROMO-BF26 的 VIP 满减能和生鲜直降券叠加吗？"},
+      ]
+      res = client.chat_completions(messages=messages)
+      answer = (res.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+      print("ShopPilot 回复:", answer)
+
+      assertions.check("flat_chunk_missed_context", len(flat_hits) == 0, "纯扁平分块丢失了活动码与 VIP 背景前缀，无法精准命中")
+      assertions.check("contextual_rrf_hits_top1", top_doc["id"] == "doc_vip_promo", "上下文感知前缀 + RRF 融合应将 doc_vip_promo 召回至 Top-1")
+      assertions.check("grounded_policy_answer", "不支持" in answer or "不能" in answer, "最终回复应准确告知不支持叠加")
+challengeHints:
+  - 'TODO 1 中遍历每个 ranking 并用 enumerate(ranking, start=1) 累加 scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (k + idx)，最后按分数降序 sorted(..., reverse=True)。'
+  - 'TODO 2 中把 bm25_rank 的打分文本改为 d["context_prefix"] + " " + d["raw_chunk"]。'
 extensionTiers:
   l1Ids:
     - ext-02-l1

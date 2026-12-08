@@ -1,5 +1,5 @@
 import { cases, chapters, extensions, quizzes } from '#site/content';
-import { Award } from 'lucide-react';
+import { Award, BookMarked, ExternalLink, GitCommitHorizontal } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChapterLabClient } from '@/components/workbench/ChapterLabClient';
@@ -78,6 +78,9 @@ export default async function ChapterWorkbenchPage({
   const currentIdx = sortedChapters.findIndex((c) => c.id === chapter.id);
   const prevChapter = currentIdx > 0 ? sortedChapters[currentIdx - 1] : null;
   const nextChapter = currentIdx < sortedChapters.length - 1 ? sortedChapters[currentIdx + 1] : null;
+  const prereqChapters = chapter.prerequisites
+    .map((pid) => sortedChapters.find((c) => c.id === pid))
+    .filter((c): c is NonNullable<typeof c> => Boolean(c));
 
   const sidebar = (
     <InteractiveSidebar
@@ -104,6 +107,23 @@ export default async function ChapterWorkbenchPage({
         </div>
         <h1 className="mt-3 text-xl font-bold text-slate-50">{chapter.title}</h1>
         <p className="mt-1.5 text-sm leading-relaxed text-slate-300">{chapter.subtitle}</p>
+        {prereqChapters.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-800/80 pt-2.5 text-[11px] text-slate-400">
+            <span className="inline-flex items-center gap-1 text-slate-400">
+              <GitCommitHorizontal className="h-3.5 w-3.5 text-sky-400" />
+              建议前置章节：
+            </span>
+            {prereqChapters.map((pre) => (
+              <Link
+                key={pre.id}
+                href={`/learn/${pre.stageSlug}/${pre.id}`}
+                className="rounded border border-slate-700 bg-slate-950 px-2 py-0.5 font-mono text-sky-300 hover:border-sky-500/50 hover:text-sky-200"
+              >
+                Ch {pre.stage}.{pre.order} · {pre.title}
+              </Link>
+            ))}
+          </div>
+        )}
       </header>
 
       <ChapterNotesAndStatus
@@ -171,6 +191,35 @@ export default async function ChapterWorkbenchPage({
         <ChapterQuizClient key={chapterQuiz.id} quizId={chapterQuiz.id} questions={chapterQuiz.questions} />
       )}
 
+      {chapter.references.length > 0 && (
+        <section className="rounded-xl border border-slate-800 bg-slate-900/50 p-4 text-xs">
+          <h2 className="inline-flex items-center gap-1.5 font-semibold text-slate-200">
+            <BookMarked className="h-3.5 w-3.5 text-sky-400" />
+            权威参考论文与官方规范（最近复核：{chapter.lastReviewedAt}）
+          </h2>
+          <ul className="mt-2.5 space-y-1.5 text-slate-300">
+            {chapter.references.map((ref) => (
+              <li key={`${ref.title}-${ref.source}`} className="flex flex-wrap items-baseline justify-between gap-2">
+                {ref.url ? (
+                  <a
+                    href={ref.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-medium text-sky-300 hover:text-sky-200 hover:underline"
+                  >
+                    {ref.title}
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                ) : (
+                  <span className="font-medium text-slate-100">{ref.title}</span>
+                )}
+                <span className="font-mono text-[11px] text-slate-400">{ref.source}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <div className="flex items-center justify-between pt-2 text-xs">
         {prevChapter ? (
           <Link
@@ -194,16 +243,16 @@ export default async function ChapterWorkbenchPage({
     </div>
   );
 
-  const primaryLabId = chapter.labIds[0] ?? 'lab-00-03';
+  const primaryLabId = chapter.labIds[0] ?? chapter.id.replace(/^ch-/, 'lab-');
   const t3Sources = chapter.labKind === 't3_cli' ? loadT3LabSources(primaryLabId) : [];
 
   const labPanel =
     chapter.labKind === 't1_token_sim' ? (
-      <TokenTemperatureSimulator key={`sim-${chapter.id}`} />
+      <TokenTemperatureSimulator key={`sim-${chapter.id}`} chapterId={chapter.id} labId={primaryLabId} />
     ) : chapter.labKind === 't1_eval_sandbox' ? (
-      <EvalStatsSandbox key={`eval-${chapter.id}`} />
+      <EvalStatsSandbox key={`eval-${chapter.id}`} chapterId={chapter.id} labId={primaryLabId} />
     ) : chapter.labKind === 't1_topology_viz' ? (
-      <MultiAgentTopologyVisualizer key={`topo-${chapter.id}`} />
+      <MultiAgentTopologyVisualizer key={`topo-${chapter.id}`} chapterId={chapter.id} labId={primaryLabId} />
     ) : chapter.labKind === 't3_cli' ? (
       <ChapterT3LabClient
         key={`t3-${chapter.id}`}
@@ -222,6 +271,8 @@ export default async function ChapterWorkbenchPage({
         chapterId={chapter.id}
         labId={primaryLabId}
         starterCode={chapter.starterCode}
+        challengeCode={chapter.challengeCode}
+        challengeHints={chapter.challengeHints}
       />
     );
 

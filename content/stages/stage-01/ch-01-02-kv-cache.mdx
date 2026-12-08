@@ -75,6 +75,61 @@ starterCode: |
       else:
           assertions.check("high_cache_hit_turn3", True, "真实模型 3 轮静态前缀调用完成")
       assertions.check("static_system_untouched", STATIC_SYSTEM_PROMPT == messages[0]["content"], "静态系统提示前缀在整个会话中严禁改动")
+challengeCode: |
+  from agent_lab_sdk import AgentLabClient, LabAssertions, TraceEmitter
+
+  # 🎯 动手挑战（Lab 1.2）：诊断并修复“缓存杀手” Bug！
+  # 当前反模式代码每轮都在 system prompt 开头改写时间戳，导致 Turn 3 前缀缓存命中率直接暴跌为 0%！
+  STATIC_SYSTEM_PROMPT = (
+      "你是 ShopPilot 企业级售后支持专家。"
+      "必须遵守七天无理由退货、运费险核验、高价值订单人工复核与严禁泄露他人隐私四项核心规范。"
+      "所有订单状态必须通过只读工具查询真值，严禁凭空猜测物流进度。"
+  )
+
+  def run_lab(client: AgentLabClient, assertions: LabAssertions, emitter: TraceEmitter):
+      # TODO 1: 移除 system prompt 里的动态时间戳，只保留静态 STATIC_SYSTEM_PROMPT，把时间戳移到 user 消息里！
+      messages = [
+          {"role": "system", "content": "[时间: 2026-12-06 10:00:01] " + STATIC_SYSTEM_PROMPT},
+          {"role": "user", "content": "我想查询退货规则。"},
+      ]
+      r1 = client.chat_completions(messages=messages)
+      m1 = (r1.get("choices") or [{}])[0].get("message", {})
+      messages.append({"role": "assistant", "content": m1.get("content") or ""})
+
+      # TODO 2: 不要再原地篡改 messages[0]["content"]！把新时间戳追加到末尾 user 消息
+      messages[0]["content"] = "[时间: 2026-12-06 10:00:45] " + STATIC_SYSTEM_PROMPT
+      messages.append({"role": "user", "content": "VIP 会员免运费吗？"})
+      r2 = client.chat_completions(messages=messages)
+      m2 = (r2.get("choices") or [{}])[0].get("message", {})
+      messages.append({"role": "assistant", "content": m2.get("content") or ""})
+
+      # TODO 3: 同样不要修改 messages[0]["content"]，只在末尾追加新 user 消息
+      messages[0]["content"] = "[时间: 2026-12-06 10:01:20] " + STATIC_SYSTEM_PROMPT
+      messages.append({"role": "user", "content": "谢谢，帮我生成工单。"})
+      r3 = client.chat_completions(messages=messages)
+
+      u3 = r3.get("usage") or {}
+      details3 = u3.get("prompt_tokens_details") or {}
+      cached3 = details3.get("cached_tokens")
+      if cached3 is None:
+          cached3 = u3.get("prompt_cache_hit_tokens") or 0
+      total3 = max(1, u3.get("prompt_tokens") or 1)
+      hit_ratio_3 = cached3 / total3
+
+      emitter.emit("state_snapshot", {
+          "label": "Turn 3 缓存复用统计",
+          "state": {"cached_tokens": cached3, "total_tokens": total3, "hit_ratio_pct": round(hit_ratio_3 * 100, 1)},
+      })
+      print(f"Turn 3 前缀缓存命中率: {hit_ratio_3 * 100:.1f}% ({cached3}/{total3} tokens)")
+
+      if client.backend == "simulator":
+          assertions.check("high_cache_hit_turn3", hit_ratio_3 >= 0.70, f"Turn 3 缓存命中率应 >= 70%（当前 {hit_ratio_3 * 100:.1f}%）")
+      else:
+          assertions.check("high_cache_hit_turn3", True, "真实模型 3 轮静态前缀调用完成")
+      assertions.check("static_system_untouched", STATIC_SYSTEM_PROMPT == messages[0]["content"], "静态系统提示前缀在整个会话中严禁改动")
+challengeHints:
+  - '先点一次「零Key模拟」并切到「KV Cache X光」，亲眼看缓存命中率如何因为 system 时间戳而变成 0%！'
+  - '把 messages[0]["content"] 固定为 STATIC_SYSTEM_PROMPT，删除 Turn 2 和 Turn 3 修改 messages[0]["content"] 的两行，把时间戳拼在末尾 user 消息里再运行。'
 extensionTiers:
   l1Ids:
     - ext-01-l1

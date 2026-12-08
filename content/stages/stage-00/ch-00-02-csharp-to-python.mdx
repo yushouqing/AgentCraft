@@ -61,6 +61,45 @@ starterCode: |
       assertions.check("two_turns_completed", len(history) == 4, "应完整保留 4 条结构化消息历史")
       assertions.check("policy_grounded", "7" in reply1 or "七" in reply1, "首轮应准确回答 7 天无理由退货政策")
       assertions.check("followup_answered", len(reply2) > 5, "第二轮追问应获得有效回复")
+challengeCode: |
+  from dataclasses import dataclass
+  from agent_lab_sdk import AgentLabClient, LabAssertions, TraceEmitter
+
+  # 🎯 动手挑战（Lab 0.2）：补全 TODO，把 C# record 思维翻译为 Python 多轮上下文数组
+  @dataclass
+  class ChatTurn:
+      role: str
+      content: str
+
+      def to_api_dict(self) -> dict[str, str]:
+          # TODO 1: 返回符合 OpenAI messages 协议的字典 {"role": ..., "content": ...}
+          return {}
+
+  def run_lab(client: AgentLabClient, assertions: LabAssertions, emitter: TraceEmitter):
+      history: list[ChatTurn] = [
+          ChatTurn("system", "你是 ShopPilot 技术支持助手。标准退货政策为签收起 7 天无理由退货（未拆封电子产品同样适用），回答简洁准确。"),
+          ChatTurn("user", "你好，帮我确认一下退货时效是几天？"),
+      ]
+
+      emitter.emit("state_snapshot", {"label": "Turn 1 发送前", "state": {"turns": len(history)}})
+      res1 = client.chat_completions(messages=[m.to_api_dict() for m in history])
+      reply1 = (res1.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+      print("Turn 1 回复:", reply1)
+
+      # TODO 2: 把第一轮助手回复 (role="assistant") 与第二轮用户追问 ("那如果是未拆封的电子产品呢？") 追加进 history
+      # 提示：调用 history.append(ChatTurn(...)) 两次
+      emitter.emit("state_snapshot", {"label": "Turn 2 发送前", "state": {"turns": len(history)}})
+
+      res2 = client.chat_completions(messages=[m.to_api_dict() for m in history])
+      reply2 = (res2.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+      print("Turn 2 回复:", reply2)
+
+      assertions.check("two_turns_completed", len(history) == 4, "应完整保留 4 条结构化消息历史")
+      assertions.check("policy_grounded", "7" in reply1 or "七" in reply1, "首轮应准确回答 7 天无理由退货政策")
+      assertions.check("followup_answered", len(reply2) > 5, "第二轮追问应获得有效回复")
+challengeHints:
+  - 'TODO 1 中将 return {} 改为 return {"role": self.role, "content": self.content}，让每个 ChatTurn 都能序列化成标准消息字典。'
+  - 'TODO 2 中添加两行：history.append(ChatTurn("assistant", reply1)) 与 history.append(ChatTurn("user", "那如果是未拆封的电子产品呢？"))。'
 extensionTiers:
   l1Ids:
     - ext-00-l1
@@ -124,15 +163,48 @@ history: list[ChatTurn] = [
 payload = [m.to_api_dict() for m in history]
 ```
 
-> **C# 工程师最容易踩的 3 个 Python 小坑**：
-> 1. **默认参数可变陷阱**：严禁写 `def fn(items: list = []):`，列表会被所有调用共享！正确写法是 `items: list | None = None`；
-> 2. **JSON 中文转义**：Python `json.dumps()` 默认会把中文转成 `\u4e2d\u6587`，浪费 3 倍 Token！发给大模型前**务必加 `ensure_ascii=False`**；
-> 3. **安全嵌套取值**：`res["choices"][0]["message"]` 在异常返回时会抛 `KeyError`，工程代码应习惯使用 `(res.get("choices") or [{}])[0].get("message", {})`。
+> **C# 工程师最容易踩的 4 个 Python 语法细节**：
+> 1. **靠 4 空格缩进划分代码块（没有 `{ }` 和 `;`）**：函数体、`if`/`for` 下方统一缩进 4 个空格，冒号 `:` 标志块开始；
+> 2. **默认参数可变陷阱**：严禁写 `def fn(items: list = []):`，列表会被所有调用共享！正确写法是 `items: list | None = None`；
+> 3. **JSON 中文转义**：Python `json.dumps()` 默认会把中文转成 `\u4e2d\u6587`，浪费 3 倍 Token！发给大模型前 **务必加 `ensure_ascii=False`**；
+> 4. **安全嵌套取值与空值**：Python 里用 `None` 对应 C# `null`，用 `try / except KeyError:` 处理异常；字典防崩溃取值习惯写 `(res.get("choices") or [{}])[0].get("message", {})`。
 
-## 3. 动手实践（Lab 0.2）：在浏览器跑通你的首个多轮 Python 对话
+## 3. 揭开底层黑盒：原始 HTTP 协议 vs 官方 OpenAI SDK vs 沙盒客户端
 
-右侧编辑器已经内置了零依赖的浏览器 Python 3.12 沙箱（Pyodide）：
+为了避免“只会调封装好的方法却不懂底层协议”，先看清任意主流大模型（OpenAI / DeepSeek / Gemini OpenAI 兼容端点）最真实的 **原始 HTTP 请求与响应**：
 
-1. 点击 **「零Key模拟」**，无需配置 API Key 即可真实执行右侧 Python 代码并跑通 3 项确定性断言；
-2. 运行完成后，依次切换下方的 **「KV Cache X光」** 和 **「状态 Diff」** 标签页，观察 Turn 2 携带完整 `history`（4 条消息）时，如何自动复用 Turn 1 的前缀 Token；
-3. **进阶小挑战**：试着把右侧第 53 行 `history.append(ChatTurn("assistant", reply1))` 注释掉再点「零Key模拟」，观察断言如何立刻报警，然后点击工具栏 **「重置」** 恢复原代码！（你的修改会自动保存为草稿。）
+```http
+POST https://api.openai.com/v1/chat/completions HTTP/1.1
+Authorization: Bearer sk-...
+Content-Type: application/json
+
+{
+  "model": "gpt-4o-mini",
+  "temperature": 0.2,
+  "messages": [
+    { "role": "system", "content": "你是 ShopPilot 技术支持助手。" },
+    { "role": "user", "content": "退货时效是几天？" }
+  ]
+}
+```
+
+在生产 Python 项目里，你只需 4 行官方 `openai` SDK 代码就能发出完全相同的请求（本网站沙盒里的 `client.chat_completions(...)` 保持完全一致的入参与返回结构，方便你在零 Key 模拟与真实 API 之间无缝切换）：
+
+```python
+from openai import OpenAI
+
+client = OpenAI()  # 自动读取环境变量 OPENAI_API_KEY
+res = client.chat.completions.create(
+    model="gpt-4o-mini",
+    messages=[m.to_api_dict() for m in history],
+)
+print(res.choices[0].message.content)
+```
+
+## 4. 动手挑战（Lab 0.2）：亲手补全 TODO 跑通你的首个多轮 Python 对话
+
+右侧编辑器默认开启 **「🎯 动手挑战（TODO）」** 模式，内置零依赖浏览器 Python 3.12 沙箱（Pyodide）：
+
+1. 先直接点一次 **「零Key模拟」**，你会看到红灯报错——因为 `TODO 1` 和 `TODO 2` 尚未补全；
+2. 补全 `ChatTurn.to_api_dict()` 与第二轮 `history.append(...)`（卡壳时可点右上角 **「查看分步提示」**，或切到 **「参考解答」** 对照）；
+3. 全绿通关后，依次切换下方 **「KV Cache X光」** 与 **「状态 Diff」**，观察 Turn 2 携带完整 4 条历史时如何自动复用 Turn 1 前缀缓存！
