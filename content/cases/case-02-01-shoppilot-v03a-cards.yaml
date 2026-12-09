@@ -13,4 +13,22 @@ rootCause: >
   无结构文本笔记缺乏显式的实体主键（entity / serial）、归属人（person）、生效状态（status）与演进背景（backstory），模型在长文本中极易混淆同类实体的历史与当前状态。
 productionFix: >
   升级为 Advanced JSON Cards 结构化记忆卡片，写入前显式标记设备状态与归属关系，检索时优先按 person + status 过滤当前生效实体，彻底消除跨周消歧错误。
+codeLanguage: python
+impactMetrics:
+  - '跨周设备消歧错误 → 0%'
+  - '多实体召回精确率 97%'
+antiPatternCode: |
+  # 反模式：纯文本自由笔记混合新旧设备，检索易张冠李戴
+  memory_store.append("张三买了笔记本A，退货了，又买了笔记本B，订单号分别为...")
+  snippets = vector_search("张三 电脑 保修")  # 命中已退货的旧设备记录
+fixedCode: |
+  # 生产改造：Advanced JSON Cards 显式建模主体、状态与有效区间
+  card = {
+      "entity": "device",
+      "owner": "user:zhangsan",
+      "serial": "SN-2026-B",
+      "status": "active",  # 旧设备已置为 "returned"
+      "warranty_until": "2028-05-01",
+  }
+  active_cards = card_repo.query(owner="user:zhangsan", status="active")
 lastReviewedAt: '2026-12-06'

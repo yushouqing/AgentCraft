@@ -13,4 +13,21 @@ rootCause: >
   缺乏操作系统级的竞态原子锁（RaceCoordinator）与父亡子灭的级联取消控制平面。
 productionFix: >
   采用 OS 同构控制平面：首胜者抢占原子锁写入 WORM /artifacts 后，立即向其余全部 Worker 广播 SIGTERM，宽限期超时者强制 SIGKILL 回收工作树，实现零孤儿任务与零重复提交。
+codeLanguage: python
+impactMetrics:
+  - '孤儿 Worker 任务 → 0'
+  - '重复提交事故 0 次'
+  - '并行查单 P95 -64%'
+antiPatternCode: |
+  # 反模式：并行起 10 个子 Agent 后拿到首个结果直接返回，其余继续空转
+  tasks = [asyncio.create_task(run_worker(ch)) for ch in channels]
+  done, _pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+  return next(iter(done)).result()  # 剩余 9 路继续烧钱并可能重复写入
+fixedCode: |
+  # 生产改造：原子首胜锁 + WORM 产出 + SIGTERM→SIGKILL 级联回收
+  if winner_lock.try_acquire(worker_id):
+      worm_artifacts.write_once(artifact_id, payload)
+      for peer in active_workers:
+          if peer.id != worker_id:
+              await supervisor.terminate_with_grace(peer, sigterm_grace_s=2.0)
 lastReviewedAt: '2026-12-06'

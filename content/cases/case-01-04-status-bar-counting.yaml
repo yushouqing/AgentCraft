@@ -13,4 +13,20 @@ rootCause: >
   Transformer 注意力是软检索引擎而非精确计数器，在长上下文里跨轮汇总状态极易漏算错算。
 productionFix: >
   用确定性 Python 代码精准统计联系次数与剩余额度，每轮以 <agent_status> 追加到末尾 user 消息中，越界率降至 0% 且思考 Token 消耗大幅下降。
+codeLanguage: python
+impactMetrics:
+  - '催单越界率 → 0%'
+  - '每轮思考 Token -45%'
+antiPatternCode: |
+  # 反模式：依赖 LLM 在 20 轮对话历史中自己“默数”已催单几次
+  system_prompt = "你最多只能提醒客户 3 次，请自行数清历史里提醒过几次。"
+  # 第 16 轮后模型频频数错，继续重复骚扰客户
+fixedCode: |
+  # 生产改造：由确定性代码精确计数，每轮追加 <agent_status> 进度条
+  reminders_left = max(0, MAX_REMINDERS - state.reminder_count)
+  status_bar = (
+      f"<agent_status reminders_used=\"{state.reminder_count}\" "
+      f"reminders_left=\"{reminders_left}\" />"
+  )
+  messages.append({"role": "user", "content": f"{user_msg}\n{status_bar}"})
 lastReviewedAt: '2026-12-06'

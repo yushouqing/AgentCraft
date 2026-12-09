@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { defineCollection, defineConfig, s } from 'velite';
 import { isValidIsoCalendarDate, validateContentIntegrity } from './src/lib/content/validate-refs';
-import { highlightMarkdownHtml } from './src/lib/syntax/highlight';
+import { highlightCode, highlightMarkdownHtml } from './src/lib/syntax/highlight';
 
 const isoDate = s
   .string()
@@ -59,27 +59,42 @@ const chapters = defineCollection({
       )
       .default([]),
     lastReviewedAt: isoDate,
-    body: s.markdown().transform((html) => highlightMarkdownHtml(html)),
+    body: s.markdown().transform((html) => highlightMarkdownHtml(html, true)),
   }),
 });
 
 const cases = defineCollection({
   name: 'CaseStudy',
   pattern: 'cases/**/*.yaml',
-  schema: s.object({
-    id: s.string(),
-    stage: s.number().int().min(0).max(6),
-    difficulty: s.enum(['1', '2', '3']),
-    isShopPilot: s.boolean().default(false),
-    shopPilotVersion: s.string().optional(),
-    title: s.string(),
-    maturity: s.enum(['production', 'frontier', 'mixed']),
-    context: s.string(),
-    failurePattern: s.string(),
-    rootCause: s.string(),
-    productionFix: s.string(),
-    lastReviewedAt: isoDate,
-  }),
+  schema: s
+    .object({
+      id: s.string(),
+      stage: s.number().int().min(0).max(6),
+      difficulty: s.enum(['1', '2', '3']),
+      isShopPilot: s.boolean().default(false),
+      shopPilotVersion: s.string().optional(),
+      title: s.string(),
+      maturity: s.enum(['production', 'frontier', 'mixed']),
+      context: s.string(),
+      failurePattern: s.string(),
+      rootCause: s.string(),
+      productionFix: s.string(),
+      codeLanguage: s.string().optional(),
+      antiPatternCode: s.string().optional(),
+      fixedCode: s.string().optional(),
+      impactMetrics: s.array(s.string()).default([]),
+      lastReviewedAt: isoDate,
+    })
+    .transform((item) => {
+      const lang = item.codeLanguage ?? 'python';
+      return {
+        ...item,
+        antiPatternHtml: item.antiPatternCode
+          ? highlightCode(item.antiPatternCode.trimEnd(), lang)
+          : undefined,
+        fixedHtml: item.fixedCode ? highlightCode(item.fixedCode.trimEnd(), lang) : undefined,
+      };
+    }),
 });
 
 const extensions = defineCollection({
@@ -94,7 +109,7 @@ const extensions = defineCollection({
     maturity: s.enum(['production', 'frontier', 'mixed']),
     readingMinutes: s.number().int().min(1),
     lastReviewedAt: isoDate,
-    body: s.markdown().transform((html) => highlightMarkdownHtml(html)),
+    body: s.markdown().transform((html) => highlightMarkdownHtml(html, false)),
   }),
 });
 

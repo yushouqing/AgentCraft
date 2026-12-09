@@ -13,4 +13,24 @@ rootCause: >
   工具层违反了 ACI 参数传递保真性底线，静默篡改入参或返回值，且错误信息未指明失配原因与合法修复方向。
 productionFix: >
   彻底移除工具层的隐式字符转换，强制原样保真透传，同时对未命中错误返回带候选 ID 与全角/半角排查指引的结构化 actionable_hint，一次调用即可自愈。
+codeLanguage: python
+impactMetrics:
+  - '模板编辑死循环 12 轮 → 1 轮成功'
+  - 'ACI 参数失真故障 0 次'
+antiPatternCode: |
+  # 反模式：工具层偷偷改写中文标点 + 抛出模糊报错
+  def edit_template(path: str, old_str: str, new_str: str):
+      old_str = old_str.replace("：", ":")  # 静默破坏保真性
+      if old_str not in text:
+          raise ValueError("匹配失败")  # 模型不知所措，死循环重试 12 轮
+fixedCode: |
+  # 生产改造：严格原样保真透传 + 返回可行动自愈提示
+  def edit_template(path: str, old_str: str, new_str: str):
+      if old_str not in text:
+          return {
+              "ok": False,
+              "error": "EXACT_MATCH_NOT_FOUND",
+              "actionable_hint": "请检查全角/半角标点或先调用 read_template(lines=...) 核对原文",
+          }
+      return {"ok": True, "updated": text.replace(old_str, new_str, 1)}
 lastReviewedAt: '2026-12-06'

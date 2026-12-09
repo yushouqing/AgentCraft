@@ -1,5 +1,11 @@
 import { techRadar } from '#site/content';
+import type { Metadata } from 'next';
 import { TechRadarBoard } from '@/components/radar/TechRadarBoard';
+
+export const metadata: Metadata = {
+  title: 'Agent 工程技术雷达',
+  description: '交互式四环（Adopt / Trial / Assess / Hold）AI Agent 工程技术雷达与 C#/.NET 9 选型建议。',
+};
 
 export default function TechRadarPage() {
   const latest = techRadar[0];

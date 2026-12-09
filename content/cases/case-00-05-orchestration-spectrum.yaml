@@ -13,4 +13,24 @@ rootCause: >
   违背“从简到繁”编排原则，把本该确定性执行的合规流程交给了概率自由探索。
 productionFix: >
   改为混合编排：80% 标准化退货走确定性工作流（单次意图分类 + 固定代码步骤，延迟 <1s、零越权）；仅将 20% 复杂疑难理赔路由给带步数与权限护栏的自主 Agent。
+codeLanguage: python
+impactMetrics:
+  - '常规退货延迟 8s → 0.7s'
+  - 'LLM 调用成本 -78%'
+  - '财务越权 0 次'
+antiPatternCode: |
+  # 反模式：无论简单还是复杂售后，全部交给开放式自主 Agent
+  result = autonomous_agent.run(
+      user_query=ticket.text,
+      tools=[query_order, check_risk, issue_refund, notify_user],
+      max_steps=12,  # 简单 7 天无理由退货也耗 4 轮 LLM
+  )
+fixedCode: |
+  # 生产改造：混合编排 — 80% 标品走确定性工作流，20% 疑难走受限 Agent
+  intent = classify_ticket(ticket.text)  # 单次轻量分类
+  if intent == "STANDARD_7DAY_RETURN":
+      order = db.get_order(ticket.order_id)
+      risk = deterministic_risk_check(order)  # 确定性风控绝不跳过
+      return execute_standard_refund(order, risk)
+  return guarded_agent.run(ticket, max_steps=6, require_human_approval=True)
 lastReviewedAt: '2026-12-06'

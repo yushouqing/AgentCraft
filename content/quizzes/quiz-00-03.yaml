@@ -2,27 +2,26 @@ id: quiz-00-03
 stage: 0
 questions:
   - id: q-00-03-1
-    prompt: 关于大模型 Function Calling（工具调用），以下哪项理解是正确的？
+    prompt: 关于大模型 Function Calling（工具调用），以下哪项理解符合真实运行机制？
     options:
-      - 大模型在云端 GPU 内部直接连接你的公司数据库执行 SQL
-      - 大模型只输出结构化的工具调用意图（函数名与 JSON 参数），由你的宿主程序执行后将结果以 role="tool" 回传
-      - 一旦注册了工具，大模型就永远不会再产生幻觉
+      - '大模型在云端推理集群内直接通过安全隧道连入企业数据库执行只读 SQL 查询'
+      - '模型只返回结构化 tool_calls 意图，宿主程序本地执行后以 role="tool" 回传'
+      - '只要在请求里挂载了 tools 数组，模型就会强制在每一轮都先调工具再回复用户'
     correctIndex: 1
-    explanation: 模型只负责决策与生成调用参数；真正执行代码、控制权限和回传观察结果的是你写的确定性宿主程序。
-
+    explanation: 模型始终运行在无状态推理端，不会直接触碰你的代码或数据库；所有执行与权限边界都牢牢掌握在你的确定性宿主程序手中。
   - id: q-00-03-2
-    prompt: 在标准的 Function Calling / ReAct 工具循环中，究竟是谁真正执行了 get_order_status() 函数？
+    prompt: 当工具函数查不到用户提供的订单号（如 ORD-9999）时，宿主程序的最佳实践是什么？
     options:
-      - 大模型云端服务器直接连入你的内网数据库执行
-      - 模型只返回结构化 tool_calls JSON 意图，真正执行本地函数并将结果以 role="tool" 回传的是你的确定性宿主程序
-      - 用户的浏览器自动执行 SQL
-    correctIndex: 1
-    explanation: 模型只负责输出调用意图，所有外部副作用和查询都在宿主程序可控边界内执行。
+      - '直接抛出未捕获异常中断整个 Agent 进程，让前端网关统一返回 500 系统错误页'
+      - '静默吞掉错误并向模型返回一个空字符串，让模型自行决定如何安抚用户情绪'
+      - '返回结构化错误 JSON 作为 role="tool" 内容，引导模型礼貌向用户核实单号'
+    correctIndex: 2
+    explanation: 业务级可预期错误应作为清晰的结构化观察反馈给模型，让 ReAct 循环在对话内自然纠偏而不是直接崩溃。
   - id: q-00-03-3
-    prompt: 向主流大模型 API 回传工具执行结果（role="tool"）时，最容易触发 400 Invalid Request 的协议错误是什么？
+    prompt: 回传工具结果（role="tool"）时，最容易触发主流大模型 API 返回 400 Invalid Request 的错误是什么？
     options:
-      - 忘了先把包含对应 tool_calls[].id 的上一条 assistant 消息追加进 messages，导致出现悬空孤立的 tool_call_id
-      - 工具返回结果是合法 JSON 字符串
-      - system 提示词使用了中文
+      - '遗漏前置含匹配 tool_calls[].id 的 assistant 消息，产生悬空 tool_call_id'
+      - '工具返回的 content 字段采用了紧凑 JSON 字符串格式而非带缩进的 Markdown 表格'
+      - '在第二轮请求中继续保留了首轮传入的 tools Schema 定义数组导致协议字段重复'
     correctIndex: 0
-    explanation: OpenAI / Anthropic / Gemini 均严格校验每条 tool 消息必须配对紧邻前序 assistant 的 tool_calls ID。
+    explanation: 协议强不变量要求每条 role="tool" 必须紧跟对应的 assistant(tool_calls) 且 tool_call_id 严格匹配，否则 API 直接拒收。

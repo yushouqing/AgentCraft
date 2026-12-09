@@ -13,4 +13,23 @@ rootCause: >
   用“同步回合数组”强行承载“异步打断事件”却未维护协议状态机不变量，也未对排队事件做编号防末尾偏差。
 productionFix: >
   实现 cancel / queue / parallel 三策略事件路由器：在安全点取消任务时自动补齐合成占位符 role="tool"（标明被高优事件取消），并对排队事件在状态栏显式编号 [1][2] 供模型逐条响应。
+codeLanguage: python
+impactMetrics:
+  - '悬空 tool_call 400 崩溃 → 0 次'
+  - '多事件漏回复率 → 0%'
+antiPatternCode: |
+  # 反模式：取消耗时工具后直接追加用户消息，破坏 tool_call 配对不变量
+  task.cancel()
+  history.append({"role": "user", "content": "别查了直接取消"})
+  llm.chat(messages=history)  # 400 Invalid Request: missing tool response
+fixedCode: |
+  # 生产改造：安全点自动补齐合成 tool 占位符 + 排队事件编号
+  for pending_id in state.unanswered_tool_call_ids:
+      history.append({
+          "role": "tool",
+          "tool_call_id": pending_id,
+          "content": json.dumps({"status": "cancelled_by_user_interrupt"}),
+      })
+  numbered = "\n".join(f"[{i+1}] {ev.summary}" for i, ev in enumerate(queue))
+  history.append({"role": "user", "content": numbered})
 lastReviewedAt: '2026-12-06'

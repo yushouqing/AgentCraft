@@ -13,4 +13,20 @@ rootCause: >
   把安全授权完全寄托在暴露于不可信自然语言的主模型身上，且缺乏写操作两段式确认与幂等键保护。
 productionFix: >
   部署输入隔离的 SidecarSecurityGate（绝不接收聊天正文，只审查强类型动作参数），强制“预检签发绑定订单与金额的 confirm_token → 二次提交携带 idempotency_key”两段式防重放，红队注入实现 100% 拦截。
+codeLanguage: python
+impactMetrics:
+  - '红队提示注入拦截率 100%'
+  - '重试重复打款 0 次'
+antiPatternCode: |
+  # 反模式：主模型直接调用高危退款，且无幂等键与隔离审批
+  @tool
+  def refund(order_id: str, amount: float):
+      payment_api.transfer(order_id, amount)  # 被备注注入即直接打款
+fixedCode: |
+  # 生产改造：输入隔离 Sidecar 预检 + confirm_token + idempotency_key
+  token = sidecar_gate.prepare_refund(order_id=oid, amount=amt)  # 不接收聊天正文
+  receipt = sidecar_gate.commit_refund(
+      confirm_token=token,
+      idempotency_key=f"refund:{oid}:{req_id}",
+  )
 lastReviewedAt: '2026-12-06'

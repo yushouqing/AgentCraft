@@ -2,27 +2,26 @@ id: quiz-01-01
 stage: 1
 questions:
   - id: q-01-01-1
-    prompt: 在多步工具调用的现代思考模型（Reasoning Model）循环中，为什么不建议剥离历史助手消息中的 reasoning_content / thinking block？
+    prompt: 平台严格区分“思考（Reasoning）”与“推理（Inference）”，在讨论首字延迟 TTFT 与 KV Cache 显存时，准确术语是？
     options:
-      - 因为不回传会直接导致 JSON 语法错误
-      - 剥离思考过程会让模型在后续轮次“失忆”，忘记自己为何排除某条路径从而反复试错
-      - 历史思考块完全不消耗任何上下文窗口
-    correctIndex: 1
-    explanation: 长程任务中保留前序思考轨迹能让模型维持决策连贯性，避免重复踩已排雷的坑。
-
-  - id: q-01-01-2
-    prompt: '为什么现代 Agent 工程严禁把多轮历史手工拼成单条纯文本 "USER: ... ASSISTANT: ..." 发给模型？'
-    options:
-      - 会破坏模型微调对齐时的 Chat Template 特殊控制符分布，并彻底瓦解 system/user/tool 的安全角色边界
-      - 纯文本字符串不能超过 100 个字节
-      - Python 不支持字符串拼接
+      - '推理（Inference），指 GPU 引擎执行前向计算生成输出的系统运行过程'
+      - '思考（Reasoning），指推理引擎在显卡上调度多批次请求与分配分页显存的过程'
+      - '两者在工程语境下完全等价，讨论首字延迟和思维链质量时可以随意互换混用'
     correctIndex: 0
-    explanation: '手拼纯文本既会大幅降低多步工具调用准确率，也会让用户轻易通过输入 "SYSTEM: ..." 实施角色越权注入。'
-  - id: q-01-01-3
-    prompt: 在中文 Agent 工程讨论中，“思考（Reasoning）”与“推理（Inference）”的准确区别是什么？
+    explanation: 统一术语边界（Reasoning 指模型内部思维链推演，Inference 指底层 GPU 计算与服务延迟）能避免团队在调优和成本复盘时鸡同鸭讲。
+  - id: q-01-01-2
+    prompt: '为什么不能把多轮历史记录手拼成 "USER: ...\nASSISTANT: ..." 纯文本塞进单条 user 消息？'
     options:
-      - 两者完全等价，可以随意混用
-      - 思考指模型生成内部思维链规划的过程；推理指底层引擎执行前向计算输出 Token 的系统运行过程
-      - 思考只在 CPU 上跑，推理只在浏览器里跑
+      - '因为单条 user 消息的长度上限远低于多条 messages 数组累计允许的总窗口大小'
+      - '因为会绕过训练时的 Chat Template 控制符，破坏角色隔离并加剧工具调用退化'
+      - '因为主流云端网关在收到含换行符的纯文本消息时会自动关闭前缀缓存复用机制'
     correctIndex: 1
-    explanation: 清晰区分思考与推理，才能准确讨论思考预算控制与推理引擎延迟/显存优化。
+    explanation: 模型在后训练阶段依靠 Chat Template 特殊控制符辨别系统指令与外部输入，手拼纯文本会瞬间击穿角色边界并放大注入风险。
+  - id: q-01-01-3
+    prompt: 在同一用户任务尚未完结的多步工具排查循环中，对思考模型的 `reasoning_content` 应采用什么策略？
+    options:
+      - '每产生一轮工具调用就立即丢弃全部历史思考链，以最小化上下文输入 Token 体积'
+      - '把历史思考链拼接进 system 提示词开头，确保模型在后续轮次优先关注过往推演'
+      - '同一任务内原样保留中间思考链避免重复排雷，跨全新无关话题再按需裁剪'
+    correctIndex: 2
+    explanation: Interleaved Thinking 依赖前轮已排除假设的连续性；同一任务丢弃思考链会导致兜圈子，而修改 system 开头则会炸毁缓存。

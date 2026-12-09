@@ -13,4 +13,20 @@ rootCause: >
   全量暴露海量工具 Schema 引发严重的上下文膨胀与注意力干扰，违背了渐进式能力披露原则。
 productionFix: >
   在 MCP 网关层改为仅常驻 1 个轻量的 tool_search 目录发现工具，按需按关键词/语义召回 Top-K 目标工具 Schema，输入开销直降一半以上且选型准确率反超基线。
+codeLanguage: python
+impactMetrics:
+  - '首轮输入 Token 52K → 3.4K（-93%）'
+  - '工具选错率 19% → 1.8%'
+antiPatternCode: |
+  # 反模式：启动时将 5 个 MCP Server 全部 118 个工具 Schema 塞入上下文
+  all_tools = []
+  for server in mcp_servers:
+      all_tools.extend(server.list_tools())  # 52,000 Token 静态膨胀
+  resp = llm.chat(messages=history, tools=all_tools)
+fixedCode: |
+  # 生产改造：常驻 1 个 tool_search 发现入口，按需挂载 Top-K Schema
+  active_tools = [TOOL_SEARCH_SCHEMA]
+  if matched := mcp_gateway.search_tools(query="快递 物流轨迹", top_k=3):
+      active_tools.extend(matched)  # 动态仅加载 3 个相关工具
+  resp = llm.chat(messages=history, tools=active_tools)
 lastReviewedAt: '2026-12-06'

@@ -15,6 +15,7 @@ const labSubmissionSchema = z.object({
   passedAssertions: z.number().int().min(0),
   totalAssertions: z.number().int().min(0),
   verifiedVia: z.enum(['replay', 'pyodide_sim', 'pyodide_live', 'cli_receipt', 't1_interactive']),
+  solvedMode: z.enum(['challenge', 'solution_assisted']).optional(),
   receiptHash: z.string().optional(),
   updatedAt: z.string().min(1),
 });

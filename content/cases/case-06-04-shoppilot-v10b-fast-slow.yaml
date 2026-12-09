@@ -13,4 +13,20 @@ rootCause: >
   试图用单一推理速度同时满足“毫秒级对话节奏”和“秒级深度多步工具规划”两个相互冲突的物理约束。
 productionFix: >
   落地快慢双系统解耦：前台快模型在 180ms（≤300ms SLA）内完成语音应答并随时响应 Barge-in 静音打断；后台慢思考军师独立在后台持续完成深度查单，完成后经 <background_status> 状态栏契约无痛注入前台上下文。
+codeLanguage: python
+impactMetrics:
+  - '前台语音首字延迟 8.0s → 180ms'
+  - '插话误杀后台任务 0 次'
+antiPatternCode: |
+  # 反模式：单模型同步阻塞，前台语音等慢思考跑完才开口
+  async def on_user_speech(audio):
+      deep_plan = await slow_reasoning_model.solve(audio)  # 冷场 8 秒
+      await tts.speak(deep_plan)  # 用户插话直接 cancel 整个查询
+fixedCode: |
+  # 生产改造：快慢双系统解耦 + <background_status> 异步契约注入
+  bg_job = slow_planner.spawn_detached(query)  # 独立生命周期，Barge-in 不误杀
+  await fast_voice_agent.reply_within_sla(
+      user_audio,
+      status_contract=f"<background_status job=\"{bg_job.id}\" state=\"{bg_job.state}\" />",
+  )
 lastReviewedAt: '2026-12-06'

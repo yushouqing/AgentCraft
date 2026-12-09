@@ -13,4 +13,19 @@ rootCause: >
   积极的历史压缩不断改写前序消息数组，频繁打断原本可以 90% 复用的前缀 KV Cache，两项优化存在强烈的负向非线性耦合。
 productionFix: >
   建立联合成本分解评测矩阵，将前缀缓存命中率与压缩触发阈值联合寻优（改为长程高水位阈值触发 + 锚定前序缓存断点），最终稳定拿到 62% 真实净省费。
+codeLanguage: python
+impactMetrics:
+  - '联合净成本降幅 30% → 62%'
+  - '长程关键细节保真率 98%'
+antiPatternCode: |
+  # 反模式：开启前缀缓存的同时每 2 轮就激进重写历史，反复击穿缓存
+  if len(history) >= 4:
+      history = rewrite_history_from_top(history)  # 每 2 轮失效一次 Prefix Cache
+fixedCode: |
+  # 生产改造：高水位触发压缩 + 锚定前序缓存断点（Cache Breakpoint）
+  if token_usage_ratio(history) >= 0.80:
+      history = compact_after_breakpoint(
+          history,
+          keep_cached_prefix_tokens=CACHE_ANCHOR_LEN,
+      )
 lastReviewedAt: '2026-12-06'

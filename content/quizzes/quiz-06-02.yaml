@@ -2,26 +2,26 @@ id: quiz-06-02
 stage: 6
 questions:
   - id: q-06-02-1
-    prompt: 在跨服务或跨语言（如 C# .NET 9 中台对接 Python 集群）的多 Agent 架构中，MCP 与 A2A 协议的正交分工是什么？
+    prompt: 在跨服务或跨语言（如 C# `.NET 9` 中台对接 Python 集群）的多 Agent 架构中，MCP 与 A2A 协议的正交分工是什么？
     options:
-      - MCP 面向垂直的工具/资源接入，A2A 面向水平的不透明跨 Agent 异步任务发现（Agent Card）与状态机协作（含 max_hops 防活锁）
-      - A2A 用来取代 SQL 数据库，MCP 用来取代 HTTP 协议
-      - 两者功能完全重复，只能二选一
-    correctIndex: 0
-    explanation: MCP 标准化 Agent 与工具/数据的连接，A2A 标准化跨边界 Agent 与 Agent 之间的异步任务委派，两者正交互补。
+      - '两者面向同一场景且功能重叠，企业选型时只需统一押注 A2A 即可同时取代所有 MCP 工具网关'
+      - 'MCP 管垂直工具/资源接入，A2A 管水平黑盒 Agent 间能力发现（Agent Card）与异步任务流转'
+      - 'A2A 专门负责同步只读 SQL 数据库查询，MCP 专门负责跨组织长时间人工审批工作流移交'
+    correctIndex: 1
+    explanation: MCP 标准化 Agent 与确定性工具/数据的垂直连接，A2A 标准化跨边界独立 Agent 间的水平异步委派，两者正交互补。
   - id: q-06-02-2
-    prompt: 在去中心化 Handoff 拓扑与独立交叉评审中，为什么要同时配置 max_hops 最大跳数上限和“递归剥离前序 reasoning_content / CoT”？
+    prompt: 在去中心化 Handoff 拓扑与独立交叉评审中，为什么要同时配置 `max_hops` 上限与“递归剥离前序 CoT”？
     options:
-      - 'max_hops 防止专家 Agent 之间互相踢皮球陷入无限活锁；剥离前序 CoT 防止独立评审者被上游自洽的错误推理锚定，阻断级联错误放大'
-      - '仅用于压缩 JSON 载荷体积以降低微服务间网络带宽，对评审准确率没有实质影响'
-      - '为了强制所有 A2A 任务都在单个 Agent 内部串行执行，避免任何跨服务移交'
-    correctIndex: 0
-    explanation: 防活锁（max_hops）与防认知锚定（剥离前序 CoT）是去中心化多 Agent 系统走向拜占庭容错的核心工程守卫。
+      - '仅用于压缩跨节点 JSON 载荷字节数以节约内网带宽，对防范级联错误放大没有直接作用'
+      - '为了强制关闭所有跨专家移交能力，把全部去中心化拓扑强制收敛为单节点串行执行流水线'
+      - '`max_hops` 防互相踢皮球陷入活锁，剥离前序 CoT 防评审者被上游自洽幻觉认知锚定'
+    correctIndex: 2
+    explanation: 防活锁（`max_hops`）与防认知锚定（剥离前序 `reasoning_content` / CoT）是去中心化多 Agent 拜占庭容错的双核心守卫。
   - id: q-06-02-3
-    prompt: 在 C# .NET 9 的 ShopPilotA2ABridge Minimal API 中，为什么 /a2a/tasks 的幂等缓存键必须按 (X-Tenant-Id, Idempotency-Key) 元组隔离，并强制校验 capability 白名单？
+    prompt: 在 C# `.NET 9` 的 `ShopPilotA2ABridge` 中，为何 `/a2a/tasks` 幂等键要按 `(X-Tenant-Id, Idempotency-Key)` 元组隔离并校验能力白名单？
     options:
-      - '防止不同租户碰巧使用相同 Idempotency-Key 造成跨租户响应泄露，并阻止未在 Agent Card 声明的越权能力被远程调用'
-      - '仅用于在分布式缓存分片时改善哈希均匀度，单字符串幂等键同样满足租户安全隔离'
-      - '为了跳过 OIDC 令牌验签流程，直接用幂等键替代企业身份鉴权'
+      - '防跨租户撞键泄密响应，并阻断未在 Agent Card 声明的越权能力被远程调用'
+      - '仅用于改善高并发下 `ConcurrentDictionary` 的哈希分片均匀度，单键同样满足租户安全隔离'
+      - '为了在微服务内网跳过 OIDC 令牌验签，直接凭 `Idempotency-Key` 字符串证明调用方合法身份'
     correctIndex: 0
-    explanation: 跨租户缓存撞键是极高危的横向越权漏洞；元组级租户隔离 + 能力白名单是企业级 A2A 网关的强制底线。
+    explanation: 跨租户幂等缓存撞键是高危横向越权漏洞；元组级租户隔离 + 能力白名单校验是企业级 A2A 网关的强制红线。

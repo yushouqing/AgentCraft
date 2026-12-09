@@ -14,4 +14,27 @@ rootCause: >
   大语言模型本质上是基于训练语料的概率文本生成器，它既没有访问实时订单数据库的权限（缺少动作空间），上下文中也没有该订单的任何真实记录（缺少观察空间）。
 productionFix: >
   为模型注册只读工具 get_order_status(order_id)，并改写为显式 ReAct 循环：模型输出结构化 tool_calls -> 确定性后端代码查库 -> 将真实 JSON 作为 role="tool" 追加回上下文 -> 模型基于真值生成回复。
+codeLanguage: python
+impactMetrics:
+  - '订单幻觉率 38% → 0%'
+  - '首期查单准确率 99.4%'
+antiPatternCode: |
+  # 反模式：无工具裸聊，模型被迫凭空编造物流状态
+  resp = llm.chat(
+      messages=[
+          {"role": "system", "content": "你是热情专业的客服"},
+          {"role": "user", "content": "订单 ORD-1001 到哪了？"},
+      ]
+  )
+  return resp.content  # 幻觉：“已到上海分拨中心，明天送达”
+fixedCode: |
+  # 生产改造：注册只读工具 + 显式 ReAct 真值闭环
+  resp = llm.chat(messages=history, tools=[GET_ORDER_SCHEMA])
+  if resp.tool_calls:
+      call = resp.tool_calls[0]
+      order_json = db.get_order_status(call.args["order_id"])
+      history.append({"role": "assistant", "tool_calls": [call]})
+      history.append({"role": "tool", "tool_call_id": call.id, "content": order_json})
+      resp = llm.chat(messages=history)  # 严格基于真值总结
+  return resp.content
 lastReviewedAt: '2026-12-06'

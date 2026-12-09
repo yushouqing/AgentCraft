@@ -13,4 +13,18 @@ rootCause: >
   未在配对样本上执行统计学假设检验：当分歧样本仅 b=8、c=4 时，精确双侧 McNemar 检验 p = 0.3877（远大于 0.05），毫无统计显著性。
 productionFix: >
   将配对 McNemar 检验与多重比较 Bonferroni 校正纳入发布门禁，要求扩大样本量并在真实显著提升（p < 0.05）后才放行上线。
+codeLanguage: python
+impactMetrics:
+  - '假阳性灰度放行率 → 0%'
+  - '线上回归事故 -100%'
+antiPatternCode: |
+  # 反模式：仅凭 50 题样本的肉眼均值差（+8%）草率全量上线
+  if candidate_pass_rate - baseline_pass_rate >= 0.05:
+      deploy_prompt_to_prod(candidate_prompt)  # 随机噪声触发误上线
+fixedCode: |
+  # 生产改造：同题配对 McNemar 检验 + Bonferroni 多重比较门禁
+  p_val = mcnemar_exact(both_pass, base_only_pass, cand_only_pass, both_fail)
+  alpha_adj = 0.05 / num_prompt_variants
+  if cand_only_pass > base_only_pass and p_val < alpha_adj:
+      deploy_prompt_to_prod(candidate_prompt)
 lastReviewedAt: '2026-12-06'

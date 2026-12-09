@@ -6,8 +6,19 @@ import { HeaderNav } from '@/components/nav/HeaderNav';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'AgentCraft — C# 工程师的 AI Agent 专家养成平台',
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'https://agentcraft.dev'),
+  title: {
+    default: 'AgentCraft — C# 工程师的 AI Agent 专家养成平台',
+    template: '%s | AgentCraft',
+  },
   description: '从 0 基础小白到 AI Agent 专家的渐进式交互学习、零 Key 网页 Python 沙箱与工程实战平台',
+  openGraph: {
+    type: 'website',
+    locale: 'zh_CN',
+    siteName: 'AgentCraft',
+    title: 'AgentCraft — C# 工程师的 AI Agent 专家养成平台',
+    description: '7 大阶段 31 章硬核课程、零 Key 网页 Python 实验沙箱、ShopPilot v0.1 → v1.0 全程生产案例演化与 7 维专家能力雷达。',
+  },
 };
 
 function buildSearchIndex(): SearchIndexItem[] {

@@ -19,7 +19,7 @@ _RAW_LATEX_RE = re.compile(r"(?<!\\)\$[A-Za-z\\][^$\n]{1,60}\$")
 
 def _load_pyodide_chapters() -> list[dict]:
     if not VELITE_CHAPTERS.exists():
-        pytest.skip("Velite chapters.json not built yet; run prepare:assets first.")
+        return []
     chapters = json.loads(VELITE_CHAPTERS.read_text(encoding="utf-8"))
     return [c for c in chapters if c.get("labKind") == "pyodide" and c.get("starterCode")]
 
@@ -91,6 +91,10 @@ def test_all_chapters_and_extensions_have_clean_rendered_html_and_depth():
             f"Chapter {ch['id']} contains double-escaped HTML entities in highlighted code block"
         )
         assert len(ch.get("labIds") or []) >= 1, f"Chapter {ch['id']} must declare at least 1 labId"
+        refs = ch.get("references") or []
+        assert any(str(r.get("url", "")).startswith("https://") for r in refs), (
+            f"Chapter {ch['id']} must include at least one clickable https:// reference URL"
+        )
 
     for ext in extensions:
         html = ext.get("body", "")
@@ -152,6 +156,9 @@ def test_all_31_quizzes_have_at_least_3_valid_questions():
     assert len(quizzes) == 31, f"Expected 31 quizzes, got {len(quizzes)}"
 
     total_questions = 0
+    index_counts = {0: 0, 1: 0, 2: 0}
+    longest_is_correct = 0
+
     for quiz in quizzes:
         questions = quiz.get("questions") or []
         assert len(questions) >= 3, (
@@ -168,5 +175,39 @@ def test_all_31_quizzes_have_at_least_3_valid_questions():
             assert q.get("prompt") and q.get("explanation"), (
                 f"Quiz {quiz['id']} question {q.get('id')} missing prompt or explanation"
             )
+            if idx in index_counts:
+                index_counts[idx] += 1
+            max_len = max(len(o) for o in opts)
+            if len(opts[idx]) == max_len:
+                longest_is_correct += 1
 
     assert total_questions >= 93, f"Expected at least 93 total quiz questions, got {total_questions}"
+    for pos, cnt in index_counts.items():
+        assert cnt >= 25, (
+            f"Quiz correctIndex={pos} is imbalanced ({cnt} < 25); distribution={index_counts}"
+        )
+    longest_ratio = longest_is_correct / total_questions
+    assert longest_ratio <= 0.50, (
+        f"Quiz length bias too high: {longest_is_correct}/{total_questions} ({longest_ratio:.1%}) have longest option as correct"
+    )
+
+
+def test_all_25_shoppilot_cases_have_code_diffs_and_metrics():
+    cases_path = VELITE_DIR / "cases.json"
+    if not cases_path.exists():
+        pytest.skip("Velite cases.json not built yet; run prepare:assets first.")
+    cases = json.loads(cases_path.read_text(encoding="utf-8"))
+    sp_cases = [c for c in cases if c.get("isShopPilot")]
+    assert len(sp_cases) >= 25, f"Expected at least 25 ShopPilot cases, got {len(sp_cases)}"
+    for cs in sp_cases:
+        cid = cs["id"]
+        assert cs.get("antiPatternCode") and cs.get("fixedCode"), (
+            f"ShopPilot case {cid} missing antiPatternCode or fixedCode"
+        )
+        assert cs.get("antiPatternHtml") and cs.get("fixedHtml"), (
+            f"ShopPilot case {cid} missing build-time highlighted HTML"
+        )
+        assert len(cs.get("impactMetrics") or []) >= 2, (
+            f"ShopPilot case {cid} must define at least 2 quantified impactMetrics"
+        )
+

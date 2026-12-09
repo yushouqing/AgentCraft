@@ -13,4 +13,18 @@ rootCause: >
   试图用静态列举的窄工具覆盖开放世界的长尾组合需求，缺少通用的文件系统操作与脚本执行元能力。
 productionFix: >
   升级为极简七工具 Coding Agent 内核（Read/Write/Edit/Glob/Grep/Bash/Code），配以行号头尾截断、唯一匹配编辑与写入自动语法/测试检查，让 Agent 自主编写分析脚本并在隔离工作区跑通验证。
+codeLanguage: python
+impactMetrics:
+  - '非标排查需求交付 3 天 → 5 分钟'
+  - '超长日志爆窗 0 次'
+antiPatternCode: |
+  # 反模式：每个新排查需求都要等后端加专用 API，或硬塞整份日志
+  @tool
+  def get_promo_bug_logs_2026_q4():
+      return Path("/var/log/orders.log").read_text()  # 瞬间撑爆上下文
+fixedCode: |
+  # 生产改造：极简 7 工具内核（Grep 定位 + Read 行号截断 + Bash 验证）
+  hits = grep_tool(pattern="ERR_PROMO_STACK", path="workspace/logs/")
+  snippet = read_tool(path=hits[0].file, start_line=hits[0].line - 10, end_line=hits[0].line + 20)
+  verify = bash_tool("python scripts/repro_promo.py")  # 沙箱内跑通断言
 lastReviewedAt: '2026-12-06'

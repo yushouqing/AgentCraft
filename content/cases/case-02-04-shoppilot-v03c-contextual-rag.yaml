@@ -13,4 +13,20 @@ rootCause: >
   扁平机械分块割裂了段落与文档级上下文的关联，同时纯稠密向量对精确活动码、型号 SKU 的字面匹配天生薄弱。
 productionFix: >
   在索引期引入 Contextual Retrieval，为每个分块补全 1–2 句锚定来源、活动码与适用对象的上下文前缀，再使用 BM25 稀疏检索 + 稠密向量双路召回并经 RRF 融合，Top-1 命中率大幅跃升。
+codeLanguage: python
+impactMetrics:
+  - 'Top-1 规则命中率 41% → 93%'
+  - '长尾活动码漏召回 -85%'
+antiPatternCode: |
+  # 反模式：按固定 500 字扁平切块，丢失活动码与章节上下文
+  chunks = fixed_size_split(policy_doc, size=500)
+  # 切出的片段只剩“满 1000 减 150，不支持与生鲜直降券叠加”，无活动码
+fixedCode: |
+  # 生产改造：Contextual Retrieval 前缀增强 + BM25/Dense RRF 混合检索
+  contextual_chunk = (
+      f"[来源: 黑五 VIP 满减规则 | 活动码: PROMO-BF26]\n{raw_chunk}"
+  )
+  bm25_hits = bm25_index.search(query, top_k=20)
+  dense_hits = vector_index.search(query, top_k=20)
+  ranked = rrf_fuse(bm25_hits, dense_hits, k=60)[:5]
 lastReviewedAt: '2026-12-06'

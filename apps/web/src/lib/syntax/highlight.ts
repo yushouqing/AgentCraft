@@ -22,8 +22,14 @@ const NAMED_UNESCAPE: Record<string, string> = {
 export function unescapeHtml(input: string): string {
   // Single-pass decoder handling named, decimal (&#60;), and hex (&#x3C;) entities without double-decoding
   return input.replace(/&(amp|lt|gt|quot|apos);|&#(\d+);|&#x([0-9a-fA-F]+);/g, (full, _named, dec, hex) => {
-    if (dec !== undefined) return String.fromCodePoint(Number.parseInt(dec, 10));
-    if (hex !== undefined) return String.fromCodePoint(Number.parseInt(hex, 16));
+    if (dec !== undefined) {
+      const cp = Number.parseInt(dec, 10);
+      return cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : full;
+    }
+    if (hex !== undefined) {
+      const cp = Number.parseInt(hex, 16);
+      return cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : full;
+    }
     return NAMED_UNESCAPE[full] ?? full;
   });
 }
@@ -214,8 +220,35 @@ export function highlightCode(code: string, lang?: string): string {
   });
 }
 
-export function highlightMarkdownHtml(html: string): string {
-  return html.replace(
+export interface HeadingTocItem {
+  id: string;
+  level: 2 | 3;
+  text: string;
+}
+
+export function extractHeadingsFromHtml(html: string): HeadingTocItem[] {
+  const items: HeadingTocItem[] = [];
+  const re = /<h([23])\s+id="([^"]+)"[^>]*>([\s\S]*?)<\/h\1>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) !== null) {
+    const level = Number(m[1]) as 2 | 3;
+    const id = m[2];
+    const text = unescapeHtml(m[3].replace(/<[^>]+>/g, '')).trim();
+    if (text) items.push({ id, level, text });
+  }
+  return items;
+}
+
+export function highlightMarkdownHtml(html: string, addHeadingAnchors = true): string {
+  let headingCounter = 0;
+  const withAnchors = addHeadingAnchors
+    ? html.replace(/<h([23])>([\s\S]*?)<\/h\1>/gi, (_full, level: string, inner: string) => {
+        headingCounter += 1;
+        return `<h${level} id="sec-${headingCounter}" class="scroll-mt-20">${inner}</h${level}>`;
+      })
+    : html;
+
+  return withAnchors.replace(
     /<pre><code class="language-([a-zA-Z0-9_+#-]+)">([\s\S]*?)<\/code><\/pre>/g,
     (_full, rawLang: string, encodedCode: string) => {
       const lang = String(rawLang).toLowerCase();

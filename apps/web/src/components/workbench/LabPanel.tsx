@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Copy,
   Eye,
+  GitCompareArrows,
   KeyRound,
   Lightbulb,
   Play,
@@ -21,6 +22,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { PrefixCacheInspector } from '@/components/xray/PrefixCacheInspector';
 import { StateDiffViewer } from '@/components/xray/StateDiffViewer';
 import { TraceWaterfall } from '@/components/xray/TraceWaterfall';
+import { computeLineDiff } from '@/lib/diff/line-diff';
 import type { AgentTraceEvent, LabExecutionRunner } from '@/lib/types/runner';
 import { PyodideWorkerRunner } from '@/runners/pyodide-runner';
 import { ReplayRunner } from '@/runners/replay-runner';
@@ -40,6 +42,7 @@ interface LabPanelProps {
     passed: number;
     total: number;
     mode: 'simulator' | 'live';
+    solvedMode: 'challenge' | 'solution_assisted';
     code: string;
   }) => void;
 }
@@ -67,10 +70,12 @@ export function LabPanel({
 }: LabPanelProps) {
   const hasChallenge = Boolean(challengeCode && challengeCode.trim().length > 0);
   const baseCode = hasChallenge ? (challengeCode as string) : starterCode;
-  const [editorMode, setEditorMode] = useState<'challenge' | 'solution'>(hasChallenge ? 'challenge' : 'solution');
+  const [editorMode, setEditorMode] = useState<'challenge' | 'diff' | 'solution'>(hasChallenge ? 'challenge' : 'solution');
   const [code, setCode] = useState(initialDraftCode ?? baseCode);
   const [revealedHints, setRevealedHints] = useState(0);
   const [events, setEvents] = useState<AgentTraceEvent[]>([]);
+  const [lastSolvedMode, setLastSolvedMode] = useState<'challenge' | 'solution_assisted' | null>(null);
+  const [draftRevision, setDraftRevision] = useState(0);
   const [running, setRunning] = useState(false);
   const [byokOpen, setByokOpen] = useState(false);
   const [byok, setByok] = useState<ByokSelection | null>(null);
@@ -94,15 +99,17 @@ export function LabPanel({
     setCode(initialDraftCode ?? nextBase);
     challengeDraftRef.current = initialDraftCode ?? nextBase;
     setRevealedHints(0);
+    setLastSolvedMode(null);
     setEvents([]);
   }, [labId, starterCode, challengeCode]);
 
-  const editorModeRef = useRef<'challenge' | 'solution'>(hasChallenge ? 'challenge' : 'solution');
+  const editorModeRef = useRef<'challenge' | 'diff' | 'solution'>(hasChallenge ? 'challenge' : 'solution');
   editorModeRef.current = editorMode;
 
   useEffect(() => {
     if (initialDraftCode !== undefined && !dirtyRef.current) {
       challengeDraftRef.current = initialDraftCode;
+      setDraftRevision((r) => r + 1);
       if (!hasChallenge || editorModeRef.current === 'challenge') {
         setCode(initialDraftCode);
       }
@@ -145,6 +152,27 @@ export function LabPanel({
   const assertions = events.filter((e) => e.kind === 'assertion_result');
   const stdoutLines = events.filter((e) => e.kind === 'stdout' || e.kind === 'stderr');
   const lastComplete = [...events].reverse().find((e) => e.kind === 'run_complete');
+  const tokenSummary = useMemo(() => {
+    let prompt = 0;
+    let completion = 0;
+    for (const ev of events) {
+      if (ev.kind !== 'llm_response') continue;
+      const src =
+        (ev.payload.usage as Record<string, unknown> | undefined) ??
+        (ev.payload as Record<string, unknown>);
+      const p = Number(src.prompt_tokens ?? 0);
+      const c = Number(src.completion_tokens ?? 0);
+      if (Number.isFinite(p) && p > 0) prompt += p;
+      if (Number.isFinite(c) && c > 0) completion += c;
+    }
+    const estUsd = (prompt / 1_000_000) * 0.5 + (completion / 1_000_000) * 1.5;
+    return { prompt, completion, total: prompt + completion, estUsd };
+  }, [events]);
+
+  const diffLines = useMemo(
+    () => (hasChallenge && editorMode === 'diff' ? computeLineDiff(challengeDraftRef.current, starterCode) : []),
+    [hasChallenge, editorMode, starterCode, code, draftRevision]
+  );
 
   const execute = async (kind: 'simulator' | 'live' | 'replay') => {
     if (kind === 'live' && !byok?.apiKey) {
@@ -157,12 +185,16 @@ export function LabPanel({
     setRunning(true);
     const collected: AgentTraceEvent[] = [];
 
+    const runCode = editorMode === 'diff' ? challengeDraftRef.current : code;
+    const activeSolvedMode: 'challenge' | 'solution_assisted' =
+      !hasChallenge || editorMode !== 'solution' ? 'challenge' : 'solution_assisted';
+
     const runner = kind === 'replay' ? runners.replay : runners.pyodide;
     try {
       await runner.run(
         {
           labId,
-          files: { 'main.py': code },
+          files: { 'main.py': runCode },
           entryPoint: 'main.py',
           mode: kind === 'replay' ? 'replay' : 'pyodide',
           pyodideBackend: kind === 'live' ? 'live' : 'simulator',
@@ -196,7 +228,8 @@ export function LabPanel({
     const total = assertionEvents.length;
     const ok = Boolean(collected.at(-1)?.payload.ok);
     if (kind !== 'replay' && ok && total > 0 && passed === total) {
-      onPass?.({ passed, total, mode: kind, code });
+      setLastSolvedMode(activeSolvedMode);
+      onPass?.({ passed, total, mode: kind, solvedMode: activeSolvedMode, code: runCode });
     }
   };
 
@@ -249,13 +282,18 @@ export function LabPanel({
           )}
           <button
             type="button"
-            disabled={running || code === (editorMode === 'challenge' ? baseCode : starterCode)}
+            disabled={
+              running ||
+              editorMode === 'diff' ||
+              code === (editorMode === 'challenge' ? baseCode : starterCode)
+            }
             onClick={() => {
               const target = editorMode === 'challenge' ? baseCode : starterCode;
               dirtyRef.current = true;
               setCode(target);
               if (!hasChallenge || editorMode === 'challenge') {
                 challengeDraftRef.current = target;
+                setDraftRevision((r) => r + 1);
                 onDraftChange?.(target);
               }
             }}
@@ -268,12 +306,20 @@ export function LabPanel({
           <button
             type="button"
             onClick={() => {
+              const textToCopy = editorMode === 'diff' ? challengeDraftRef.current : code;
               if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                void navigator.clipboard.writeText(code);
-                setCopied(true);
-                setTimeout(() => {
-                  if (mountedRef.current) setCopied(false);
-                }, 1500);
+                void navigator.clipboard
+                  .writeText(textToCopy)
+                  .then(() => {
+                    if (!mountedRef.current) return;
+                    setCopied(true);
+                    setTimeout(() => {
+                      if (mountedRef.current) setCopied(false);
+                    }, 1500);
+                  })
+                  .catch(() => {
+                    // ignore clipboard permission rejections
+                  });
               }
             }}
             className="inline-flex items-center gap-1 rounded-md border border-slate-700 px-2 py-1 text-xs text-slate-300 hover:bg-slate-800"
@@ -315,8 +361,24 @@ export function LabPanel({
             <button
               type="button"
               onClick={() => {
+                if (editorMode === 'diff') return;
+                if (editorMode === 'challenge') challengeDraftRef.current = code;
+                setEditorMode('diff');
+              }}
+              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-medium transition ${
+                editorMode === 'diff'
+                  ? 'bg-violet-500/20 text-violet-200 ring-1 ring-violet-500/40'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <GitCompareArrows className="h-3 w-3" />
+              Diff 对比
+            </button>
+            <button
+              type="button"
+              onClick={() => {
                 if (editorMode === 'solution') return;
-                challengeDraftRef.current = code;
+                if (editorMode === 'challenge') challengeDraftRef.current = code;
                 setEditorMode('solution');
                 setCode(starterCode);
               }}
@@ -360,20 +422,55 @@ export function LabPanel({
       )}
 
       <div className="min-h-[260px] flex-1 overflow-auto border-b border-slate-800 bg-slate-950 text-xs">
-        <CodeMirror
-          value={code}
-          height="320px"
-          theme="dark"
-          extensions={[python()]}
-          onChange={(val) => {
-            dirtyRef.current = true;
-            setCode(val);
-            if (!hasChallenge || editorMode === 'challenge') {
-              challengeDraftRef.current = val;
-              onDraftChange?.(val);
-            }
-          }}
-        />
+        {hasChallenge && editorMode === 'diff' ? (
+          <div className="h-[320px] overflow-auto p-3 font-mono text-[11px] leading-relaxed" aria-label="挑战代码与参考解答逐行差异对比">
+            <div className="mb-2 flex items-center justify-between border-b border-slate-800 pb-1.5 text-[10px] text-slate-400">
+              <span>- 你的当前挑战草稿（红） vs + 参考解答（绿）</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditorMode('challenge');
+                  setCode(challengeDraftRef.current);
+                }}
+                className="rounded border border-slate-700 px-2 py-0.5 text-sky-300 hover:bg-slate-800"
+              >
+                返回编辑草稿
+              </button>
+            </div>
+            {diffLines.map((line, idx) => (
+              <div
+                key={`${idx}-${line.kind}`}
+                className={`whitespace-pre px-2 py-0.5 ${
+                  line.kind === 'added'
+                    ? 'bg-emerald-950/50 text-emerald-200'
+                    : line.kind === 'removed'
+                      ? 'bg-rose-950/50 text-rose-200'
+                      : 'text-slate-400'
+                }`}
+              >
+                <span className="mr-2 inline-block w-3 select-none opacity-70">
+                  {line.kind === 'added' ? '+' : line.kind === 'removed' ? '-' : ' '}
+                </span>
+                {line.text}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <CodeMirror
+            value={code}
+            height="320px"
+            theme="dark"
+            extensions={[python()]}
+            onChange={(val) => {
+              dirtyRef.current = true;
+              setCode(val);
+              if (!hasChallenge || editorMode === 'challenge') {
+                challengeDraftRef.current = val;
+                onDraftChange?.(val);
+              }
+            }}
+          />
+        )}
       </div>
 
       <div className="max-h-96 overflow-auto p-3 text-xs">
@@ -405,17 +502,35 @@ export function LabPanel({
             ))}
           </div>
 
-          {lastComplete && (
-            <span
-              className={`rounded px-2 py-0.5 font-mono text-[11px] ${
-                lastComplete.payload.ok
-                  ? 'bg-emerald-500/15 text-emerald-300'
-                  : 'bg-rose-500/15 text-rose-300'
-              }`}
-            >
-              {lastComplete.payload.ok ? 'PASS' : 'FAILED'}
-            </span>
-          )}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {tokenSummary.total > 0 && (
+              <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-slate-300">
+                {tokenSummary.total} tok · ~${tokenSummary.estUsd.toFixed(4)}
+              </span>
+            )}
+            {lastComplete && Boolean(lastComplete.payload.ok) && lastSolvedMode && (
+              <span
+                className={`rounded px-2 py-0.5 text-[10px] font-medium ${
+                  lastSolvedMode === 'challenge'
+                    ? 'bg-amber-500/20 text-amber-200'
+                    : 'bg-sky-500/20 text-sky-200'
+                }`}
+              >
+                {lastSolvedMode === 'challenge' ? '独立挑战通关' : '参考解答验证'}
+              </span>
+            )}
+            {lastComplete && (
+              <span
+                className={`rounded px-2 py-0.5 font-mono text-[11px] ${
+                  lastComplete.payload.ok
+                    ? 'bg-emerald-500/15 text-emerald-300'
+                    : 'bg-rose-500/15 text-rose-300'
+                }`}
+              >
+                {lastComplete.payload.ok ? 'PASS' : 'FAILED'}
+              </span>
+            )}
+          </div>
         </div>
 
         <div role="tabpanel" aria-label="实验输出与 X 光视图内容">

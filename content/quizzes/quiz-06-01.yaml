@@ -2,26 +2,26 @@ id: quiz-06-01
 stage: 6
 questions:
   - id: q-06-01-1
-    prompt: 在多 Agent 系统设计中，“信息增量黄金判据”的核心含义是什么？
+    prompt: 在多 Agent 系统架构设计中，“信息增量黄金判据”的核心含义是什么？
     options:
-      - Agent 数量越多，准确率必然线性上升
-      - 只有在存在上下文容量隔离、并行独立工具探索或引入新验证器/独立视角等真实信息增量时，拆分多 Agent 才有价值；无新信息的同源纯文本辩论反而降准增本
-      - 所有子 Agent 必须共享同一个可变全局变量字典
+      - '只要把单模型拆成“策划/执行/复核”三个同源角色互相辩论，即使无新信息准确率也能线性翻倍'
+      - '仅在上下文隔离、并行独立工具探索或独立视角验核带来真实信息增量时才拆分多 Agent'
+      - '为降低通信开销，所有拆分出的子 Agent 必须共享同一个全局可变内存字典实时读写上下文'
     correctIndex: 1
-    explanation: 拆分多 Agent 必须服从信息增量与操作系统隔离原则，避免无意义的多模型传话与共模偏误放大。
+    explanation: 无新外部信息或新验证视角的同源纯文本辩论只会增本降准；拆分多 Agent 必须服从信息增量与操作系统隔离原则。
   - id: q-06-01-2
-    prompt: 在多 Agent 数据平面 VFS 四区设计中，为什么 /ipc 信封只传递 /artifacts 句柄与哈希，而严禁把 50KB 原始日志直接拷贝进多条 Agent 消息？
+    prompt: 在多 Agent 数据平面 VFS 四区设计中，为什么 `/ipc` 信封只传 `/artifacts` 句柄与哈希，而严禁直接拷贝 50KB 原始日志？
     options:
-      - '避免大文本在多个 Agent 上下文中反复复制造成 Token 账单指数膨胀和注意力稀释，同时保证 /artifacts 具备 WORM 不可变归档特性'
-      - '因为把原始日志放进消息体会破坏多进程之间的 TCP 端口复用'
-      - '仅在单次会话超过 50 个 Worker 时才有必要，中小规模系统直接透传全量原始日志更省事'
+      - '避免大文本在多进程上下文反复复制引发 Token 爆炸与注意力稀释，兼顾 WORM 归档'
+      - '因为把 50KB 文本写入 JSON 信封会突破单条 TCP 报文长度上限并破坏微服务连接池复用'
+      - '仅在单次任务并发超过 50 个 Worker 时才有必要，中小规模集群直接广播全量日志最稳妥'
     correctIndex: 0
     explanation: 传句柄（Pass-by-Reference）而不是传巨型上下文拷贝，是操作系统 IPC 与生产级多 Agent 降本提效的共同铁律。
   - id: q-06-01-3
-    prompt: 在并行多路竞态（First-Wins Race）场景中，一旦 Worker-A 抢到原子首胜锁，控制平面应当如何处置仍在运行的 Worker-B 和 Worker-C？
+    prompt: 并行多路竞态（First-Wins Race）中，一旦 Worker-A 抢到原子首胜锁，控制平面应如何处置仍在运行的其余 Worker？
     options:
-      - '放任它们继续跑完 20 轮工具调用再丢弃结果'
-      - '立即广播 SIGTERM 优雅取消，对超时未退出者升级 SIGKILL 强杀并记录 WAL 账本，确保 0 孤儿计费任务'
-      - '立刻重启整个集群宿主机'
-    correctIndex: 1
-    explanation: 级联取消（类比 C# CancellationTokenSource.Cancel() + SIGTERM → SIGKILL）能彻底杜绝后台孤儿 Worker 持续烧 Token 与并发写冲突。
+      - '允许它们自然跑完剩余工具循环后再在汇聚节点静默丢弃输出，以免触发异常日志告警'
+      - '等待主控节点整个 HTTP 请求超时释放后再由容器调度器按 30 分钟空闲回收机制统一清理'
+      - '立即广播 SIGTERM 优雅取消，超时未退出者升级 SIGKILL 并记 WAL，保证 0 孤儿任务'
+    correctIndex: 2
+    explanation: 级联取消（类比 C# `CancellationTokenSource.Cancel()` + `SIGTERM → SIGKILL`）能彻底消灭后台僵尸烧钱任务。

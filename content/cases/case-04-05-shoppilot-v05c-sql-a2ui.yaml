@@ -13,4 +13,20 @@ rootCause: >
   让大语言模型充当海量数据搬运工与原始 HTML 拼接器，既破坏成本与延迟又打开客户端注入风险。
 productionFix: >
   引入只读 SQL Artifact 旁路机制（10 万行数据直出前端 uiPayload，仅向 LLM 返回 artifactId 与 5 行预览摘要），并采用强 Schema 白名单校验的 A2UI 声明式组件树安全渲染，彻底消灭 XSS 与上下文爆炸。
+codeLanguage: python
+impactMetrics:
+  - '报表 Token 消耗 -99.2%'
+  - '前端 XSS 风险 → 0'
+antiPatternCode: |
+  # 反模式：10 万行 SQL 结果全量塞给 LLM 拼接未转义 HTML
+  rows = db.query_readonly(sql)  # 100,000 行
+  html = llm.chat(f"请把以下数据拼成 HTML 表格：{json.dumps(rows)}")
+  return Response(html, media_type="text/html")  # 爆窗 + 存储型 XSS
+fixedCode: |
+  # 生产改造：Artifact 旁路直出前端 + 白名单 A2UI 声明式组件树
+  artifact_id = artifact_store.save_table(rows)
+  return {
+      "llm_summary": {"artifactId": artifact_id, "rowCount": len(rows), "preview": rows[:5]},
+      "a2ui": {"component": "DataTable", "artifactId": artifact_id, "columns": SAFE_COLS},
+  }
 lastReviewedAt: '2026-12-06'

@@ -57,6 +57,7 @@ export function ChapterLabClient({
               passedAssertions: existing?.passedAssertions ?? 0,
               totalAssertions: existing?.totalAssertions ?? 0,
               verifiedVia: existing?.verifiedVia ?? 'pyodide_sim',
+              solvedMode: existing?.solvedMode,
               receiptHash: existing?.receiptHash,
               updatedAt: new Date().toISOString(),
             });
@@ -72,6 +73,7 @@ export function ChapterLabClient({
     passed: number;
     total: number;
     mode: 'simulator' | 'live';
+    solvedMode: 'challenge' | 'solution_assisted';
     code: string;
   }) => {
     if (saveTimerRef.current) {
@@ -81,12 +83,17 @@ export function ChapterLabClient({
     const db = getAgentCraftDb();
     const now = new Date().toISOString();
     await db.transaction('rw', db.labSubmissions, db.chapterProgress, async () => {
+      const existing = await db.labSubmissions.get(labId);
+      const preservedSolvedMode =
+        existing?.solvedMode === 'challenge' ? 'challenge' : summary.solvedMode;
       await db.labSubmissions.put({
         labId,
-        codeFiles: { 'main.py': summary.code },
+        codeFiles: { ...(existing?.codeFiles ?? {}), 'main.py': summary.code },
         passedAssertions: summary.passed,
         totalAssertions: summary.total,
         verifiedVia: summary.mode === 'live' ? 'pyodide_live' : 'pyodide_sim',
+        solvedMode: preservedSolvedMode,
+        receiptHash: existing?.receiptHash,
         updatedAt: now,
       });
       await db.chapterProgress.put({

@@ -13,4 +13,26 @@ rootCause: >
   Prompt Cache 按字节级最长公共前缀匹配；首行时间戳每秒都在变，导致后面 4000 Token 的静态 SOP 与历史消息全盘失效重算。
 productionFix: >
   将系统提示词与工具定义彻底冻结为纯静态前缀，把当前时间与会话变量挪到末尾最新一条 user 消息中追加，跨轮缓存命中率跃升至 88%，输入成本直降 75%。
+codeLanguage: python
+impactMetrics:
+  - 'Prompt Cache 命中率 0% → 88%'
+  - '输入 Token 账单 -75%'
+  - 'TTFT 4.0s → 0.9s'
+antiPatternCode: |
+  # 反模式：系统提示词首行插入秒级时间戳，每轮击穿整段前缀缓存
+  system_prompt = (
+      f"当前时间: {datetime.now().isoformat()}\n"
+      + STATIC_SOP_4000_TOKENS
+  )
+  messages = [{"role": "system", "content": system_prompt}, *history]
+fixedCode: |
+  # 生产改造：静态前缀彻底冻结，动态时间放到末尾最新 user 消息
+  messages = [
+      {"role": "system", "content": STATIC_SOP_4000_TOKENS},  # 字节级稳定前缀
+      *history,
+      {
+          "role": "user",
+          "content": f"{user_input}\n<session_time>{now_iso}</session_time>",
+      },
+  ]
 lastReviewedAt: '2026-12-06'

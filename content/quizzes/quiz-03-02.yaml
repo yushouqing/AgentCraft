@@ -2,26 +2,26 @@ id: quiz-03-02
 stage: 3
 questions:
   - id: q-03-02-1
-    prompt: 当企业接入多个业务 MCP Server 时，防止“第三方工具注册同名核心工具实施劫持（Tool Shadowing）”与“100+ 工具 Schema 撑爆上下文”的正确组合做法是什么？
+    prompt: 企业接入多个 MCP Server 时，如何同时防范“第三方注册同名核心工具劫持（Tool Shadowing）”与“海量 Schema 撑爆上下文”？
     options:
-      - 把所有工具描述翻译成英文即可解决
-      - 网关层强制 server__tool 命名空间隔离与重复短名拒绝，并通过轻量 tool_search 按需发现装载目标工具 Schema
-      - 关闭所有 JSON Schema 参数校验
+      - '在系统提示词里把内部核心工具排在列表最前，并把全部第三方工具说明翻译为简短英文缩写'
+      - '网关层强制命名空间隔离与重名拒绝，并配合轻量 tool_search 按需发现目标工具 Schema'
+      - '为每个第三方 MCP Server 单独部署一套独立的大模型实例，并在每次对话开头关闭参数校验'
     correctIndex: 1
-    explanation: 命名空间强隔离 + 拒绝重名注册可彻底阻断 Tool Shadowing，而按需 tool_search 能把海量工具的常驻上下文开销砍掉一半以上。
+    explanation: 命名空间强隔离 + 拒绝重名注册彻底阻断 Tool Shadowing，按需 tool_search 则把百级工具常驻上下文开销砍半以上。
   - id: q-03-02-2
-    prompt: 在 MCP（Model Context Protocol）生态中，Tools、Resources 与 Prompts 三类原语的核心分工是什么？
+    prompt: 在 MCP（Model Context Protocol）规范中，Tools、Resources 与 Prompts 三类原语的核心分工是什么？
     options:
-      - '三者完全等价，只是起名不同'
-      - 'Tools 负责由模型主动触发的动作/计算，Resources 负责由应用/用户按 URI 挂载的只读数据，Prompts 负责可复用的标准任务模板'
-      - 'Resources 专门用来执行数据库 DROP TABLE 操作'
-    correctIndex: 1
-    explanation: 清晰区分“模型自主决策调用（Tools）”与“受控只读上下文供给（Resources）”，能大幅降低权限边界混乱与提示注入风险。
-  - id: q-03-02-3
-    prompt: 为什么大型企业不应在每次对话第 1 轮就把 200 个 MCP 工具的完整 JSON Schema 全部塞进系统请求？
-    options:
-      - '海量工具 Schema 会立刻吞噬数万 Token、拖慢首字延迟，还会引发工具选择混淆；应只常驻高频核心工具 + tool_search 按需装载'
-      - '仅当单个工具的 JSON Schema 超过 128KB 时才需要按需发现，200 个普通工具全量常驻反而更利于模型全局路由'
-      - '因为按需发现工具会在每一轮都修改 system 前缀，从而强制刷新过期的上下文缓存'
+      - 'Tools 由模型自主触发动作，Resources 由宿主按 URI 挂载只读数据，Prompts 为可复用模板'
+      - 'Tools 仅限只读数据库查询，Resources 专门用来执行文件写操作，Prompts 用于配置 OAuth 密钥'
+      - '三类原语在运行时拥有完全相同的模型自主触发权限，仅在客户端侧边栏图标展示上有所区别'
     correctIndex: 0
-    explanation: 渐进式工具发现（Progressive Tool Discovery）既保护了静态前缀缓存稳定性，又显著提升了工具路由准确率。
+    explanation: 清晰区分“模型自主决策调用（Tools）”与“受控只读上下文供给（Resources）”，能大幅降低权限混淆与注入面。
+  - id: q-03-02-3
+    prompt: 为什么大型企业不应在每次对话第 1 轮就把 200 个 MCP 工具的完整 JSON Schema 全部常驻塞进请求？
+    options:
+      - '因为超过 50 个工具的 JSON Schema 在传输过程中会被 HTTP/2 网关自动截断丢弃尾部定义'
+      - '因为只有通过每轮动态替换顶层 tools 数组，才能持续刷新并维持云端推理引擎的前缀缓存'
+      - '会吞噬数万 Token、拖慢首字延迟并引发选工具混淆；应常驻高频核心 + tool_search 按需装载'
+    correctIndex: 2
+    explanation: 渐进式工具发现（Progressive Tool Discovery）既稳住静态前缀缓存，又避免海量无关工具定义稀释路由准确率。

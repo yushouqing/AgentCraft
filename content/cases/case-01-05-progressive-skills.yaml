@@ -13,4 +13,18 @@ rootCause: >
   将低频、场景化的操作规程静态常驻在全局前缀，造成严重的注意力稀释与成本浪费。
 productionFix: >
   改造成三层渐进式 Skills：静态前缀仅留 400 Token 路由清单（含何时用与反例），命中后再按需注入对应 SKILL.md 核心流程，平均输入 Token 降幅超 65%。
+codeLanguage: python
+impactMetrics:
+  - '平均输入 Token -65%'
+  - 'SOP 串台错误 -82%'
+antiPatternCode: |
+  # 反模式：30 套完整售后 SOP 全量塞入 system prompt（28K Token）
+  system_prompt = "\n\n".join(load_all_30_sops())
+  # 哪怕用户只发“你好”，首轮就白烧 28K Token 且条款互相串台
+fixedCode: |
+  # 生产改造：三层渐进式 Agent Skills（400 Token 目录常驻 + 按需加载）
+  system_prompt = SKILLS_CATALOG_400_TOKENS  # 仅含技能名、触发时机与反例
+  if tool_call.name == "load_skill":
+      skill_md = skill_registry.read_body(tool_call.args["skill_id"])
+      history.append({"role": "tool", "tool_call_id": tool_call.id, "content": skill_md})
 lastReviewedAt: '2026-12-06'

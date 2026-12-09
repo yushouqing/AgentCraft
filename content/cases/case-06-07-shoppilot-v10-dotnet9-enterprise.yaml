@@ -13,4 +13,24 @@ rootCause: >
   未利用 MCP + A2A 双开放标准在系统边界实现清晰的职责解耦与企业级治理贯通。
 productionFix: >
   采用双栈企业级融合架构：ASP.NET Core 9 Minimal API 通过 /.well-known/agent.json 与 /a2a/tasks（强制 X-Tenant-Id 与 Idempotency-Key）叠加官方 MCP C# SDK 暴露受控核心业务；Python 集群承接多 Agent 编排、OTel 追踪、FinOps 成本归属与多活容灾网关，顺利通过 12 项专家架构毕业验收。
+codeLanguage: csharp
+impactMetrics:
+  - '12 项企业架构门禁 100% 通过'
+  - '跨租户越权 0 次'
+  - '.NET 领域审计 100% 复用'
+antiPatternCode: |
+  // 反模式：Python 脚本绕过 .NET 领域服务直连 SQL Server 财务表，跳过审计与幂等校验
+  // python_agent -> pyodbc.connect("Driver={ODBC Driver 18 for SQL Server};...")
+  // UPDATE Orders SET Status = 'REFUNDED' WHERE Id = @p0; -- 无租户隔离、无幂等键
+fixedCode: |
+  // 生产改造：ASP.NET Core 9 A2A/MCP 受控桥接（强制租户头 + 幂等键 + 审计）
+  app.MapPost("/a2a/tasks", async (HttpContext ctx, A2ATaskRequest req, IOrderRefundService svc) =>
+  {
+      var tenantId = ctx.Request.Headers["X-Tenant-Id"].ToString();
+      var idempotencyKey = ctx.Request.Headers["Idempotency-Key"].ToString();
+      if (string.IsNullOrWhiteSpace(tenantId) || string.IsNullOrWhiteSpace(idempotencyKey))
+          return Results.BadRequest(new { error = "MISSING_TENANT_OR_IDEMPOTENCY_KEY" });
+      var result = await svc.ExecuteAuditedAsync(tenantId, idempotencyKey, req);
+      return Results.Ok(result);
+  });
 lastReviewedAt: '2026-12-06'

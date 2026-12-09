@@ -4,6 +4,9 @@
   "features": {
     "ghcr.io/devcontainers/features/node:1": {
       "version": "22"
+    },
+    "ghcr.io/devcontainers/features/dotnet:2": {
+      "version": "9.0"
     }
   },
   "postCreateCommand": "python3 -m pip install --no-cache-dir uv && uv --directory labs sync",
@@ -11,7 +14,8 @@
     "vscode": {
       "extensions": [
         "ms-python.python",
-        "charliermarsh.ruff"
+        "charliermarsh.ruff",
+        "ms-dotnettools.csdevkit"
       ]
     }
   },

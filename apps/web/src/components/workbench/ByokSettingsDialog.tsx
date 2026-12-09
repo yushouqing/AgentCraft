@@ -1,7 +1,7 @@
 'use client';
 
-import { KeyRound, ShieldAlert, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { CheckCircle2, KeyRound, Loader2, ShieldAlert, Wifi, X, XCircle } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { byokKeyStore, type ByokProvider } from '@/store/key-store';
 
 export interface ByokSelection {
@@ -31,9 +31,23 @@ export function ByokSettingsDialog({
   const [model, setModel] = useState('gpt-4o-mini');
   const [apiKey, setApiKey] = useState('');
   const [persistLocal, setPersistLocal] = useState(false);
+  const [pinging, setPinging] = useState(false);
+  const [pingResult, setPingResult] = useState<{ ok: boolean; msg: string } | null>(null);
+  const pingAbortRef = useRef<AbortController | null>(null);
+  const pingSeqRef = useRef(0);
+
+  const cancelPendingPing = () => {
+    pingSeqRef.current += 1;
+    pingAbortRef.current?.abort();
+    pingAbortRef.current = null;
+    setPinging(false);
+  };
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      cancelPendingPing();
+      return;
+    }
     const savedProfile = byokKeyStore.getProfile();
     const nextProvider: ByokProvider = savedProfile?.provider ?? 'openai';
     const meta = PUBLIC_PROVIDERS.find((p) => p.id === nextProvider);
@@ -41,16 +55,83 @@ export function ByokSettingsDialog({
     setModel(savedProfile?.model ?? meta?.defaultModel ?? 'gpt-4o-mini');
     setApiKey(byokKeyStore.getKey(nextProvider) ?? '');
     setPersistLocal(byokKeyStore.isPersistedLocally(nextProvider));
+    setPingResult(null);
+    return () => {
+      cancelPendingPing();
+    };
   }, [open]);
 
   if (!open) return null;
 
   const handleProviderChange = (next: ByokProvider) => {
+    cancelPendingPing();
     setProvider(next);
     const meta = PUBLIC_PROVIDERS.find((p) => p.id === next);
     if (meta) setModel(meta.defaultModel);
     setApiKey(byokKeyStore.getKey(next) ?? '');
     setPersistLocal(byokKeyStore.isPersistedLocally(next));
+    setPingResult(null);
+  };
+
+  const handlePing = async () => {
+    const trimmedKey = apiKey.trim();
+    const trimmedModel = model.trim();
+    if (!trimmedKey) {
+      setPingResult({ ok: false, msg: '请先输入 API Key 再测试连通性。' });
+      return;
+    }
+    if (!trimmedModel) {
+      setPingResult({ ok: false, msg: '请先填写模型名称再测试连通性。' });
+      return;
+    }
+    cancelPendingPing();
+    const seq = ++pingSeqRef.current;
+    const controller = new AbortController();
+    pingAbortRef.current = controller;
+    setPinging(true);
+    setPingResult(null);
+    const started = performance.now();
+    try {
+      const res = await fetch('/api/llm-proxy', {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          'content-type': 'application/json',
+          'x-llm-provider': provider,
+          'x-llm-api-key': trimmedKey,
+        },
+        body: JSON.stringify({
+          model: trimmedModel,
+          messages: [{ role: 'user', content: 'ping' }],
+          max_tokens: 16,
+        }),
+      });
+      if (seq !== pingSeqRef.current) return;
+      const elapsed = Math.round(performance.now() - started);
+      if (res.ok) {
+        setPingResult({ ok: true, msg: `连通正常 · ${provider}/${trimmedModel} (${elapsed}ms)` });
+      } else {
+        let detail = '鉴权或模型名称异常';
+        try {
+          const data = (await res.json()) as { error?: unknown; message?: unknown };
+          if (typeof data.error === 'string' && data.error.trim()) detail = data.error.trim().slice(0, 160);
+          else if (typeof data.message === 'string' && data.message.trim()) detail = data.message.trim().slice(0, 160);
+        } catch {
+          // non-JSON upstream error body; avoid dumping raw HTML
+        }
+        if (seq !== pingSeqRef.current) return;
+        setPingResult({ ok: false, msg: `HTTP ${res.status}：${detail}` });
+      }
+    } catch (err) {
+      if (seq !== pingSeqRef.current) return;
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      setPingResult({ ok: false, msg: err instanceof Error ? err.message : '网络请求失败' });
+    } finally {
+      if (seq === pingSeqRef.current) {
+        pingAbortRef.current = null;
+        setPinging(false);
+      }
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -128,20 +209,49 @@ export function ByokSettingsDialog({
             公网代理严格无状态、零日志，仅通过请求头透传至官方白名单域名。
           </p>
 
-          <div className="flex justify-end gap-2 pt-2">
+          {pingResult && (
+            <div
+              className={`flex items-start gap-1.5 rounded-md border px-2.5 py-2 text-xs ${
+                pingResult.ok
+                  ? 'border-emerald-500/40 bg-emerald-950/30 text-emerald-200'
+                  : 'border-rose-500/40 bg-rose-950/30 text-rose-200'
+              }`}
+            >
+              {pingResult.ok ? (
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+              ) : (
+                <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" />
+              )}
+              <span className="break-all">{pingResult.msg}</span>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
             <button
               type="button"
-              onClick={onClose}
-              className="rounded-md border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800"
+              disabled={pinging}
+              onClick={() => void handlePing()}
+              className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/40 bg-emerald-950/20 px-3 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-950/40 disabled:opacity-50"
             >
-              取消
+              {pinging ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wifi className="h-3.5 w-3.5" />}
+              {pinging ? '测试中...' : '测试连通性'}
             </button>
-            <button
-              type="submit"
-              className="rounded-md bg-sky-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400"
-            >
-              保存设置
-            </button>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-md border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800"
+              >
+                取消
+              </button>
+              <button
+                type="submit"
+                className="rounded-md bg-sky-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400"
+              >
+                保存设置
+              </button>
+            </div>
           </div>
         </form>
       </div>

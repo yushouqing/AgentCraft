@@ -13,4 +13,18 @@ rootCause: >
   大模型擅长语义理解，但并不适合充当精确财务状态机与累加计数器；用自然语言摘要替代不可变事件流还会丢失审计精度。
 productionFix: >
   引入 User as Code 范式（对应 C# Event Sourcing + CQRS 投影）：所有审批事实以只增 WAL 日志持久化，每次对话前由确定性 Python/Pydantic 投影代码精确累加并触发强校验预警，准确率直达 100%。
+codeLanguage: python
+impactMetrics:
+  - '年度退款累加准确率 100%'
+  - '超额自动放行资损 0 次'
+antiPatternCode: |
+  # 反模式：让 LLM 在长对话里心算历史退款总额
+  prompt = f"历史记录：{notes_text}\n若本年累计退款 <= 1000 元则自动批准。"
+  # 320 + 450 + 380 = 1150，模型长程心算漏掉一笔直接放行
+fixedCode: |
+  # 生产改造：User as Code（只增 WAL + 确定性 CQRS 投影校验）
+  events = wal.read_events(user_id=uid, year=2026, kind="refund_approved")
+  ytd_total = sum(e.amount_cents for e in events)
+  if ytd_total + req.amount_cents > 100_000:
+      return Decision(approved=False, reason="EXCEEDS_ANNUAL_AUTO_LIMIT")
 lastReviewedAt: '2026-12-06'

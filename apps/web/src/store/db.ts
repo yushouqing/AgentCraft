@@ -12,6 +12,7 @@ export interface LabSubmissionRecord {
   passedAssertions: number;
   totalAssertions: number;
   verifiedVia: 'replay' | 'pyodide_sim' | 'pyodide_live' | 'cli_receipt' | 't1_interactive';
+  solvedMode?: 'challenge' | 'solution_assisted';
   receiptHash?: string;
   updatedAt: string;
 }

@@ -10,6 +10,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @agentcraft/web run prepare:assets
       - uses: astral-sh/setup-uv@v5
       - run: uv --directory labs sync
       - run: uv --directory labs run pytest -v
@@ -28,3 +35,12 @@ jobs:
       - run: pnpm test
       - run: pnpm lint
       - run: pnpm build
+
+  dotnet-bridge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - run: dotnet build labs/dotnet_bridge_samples/ShopPilotA2ABridge/ShopPilotA2ABridge.csproj --configuration Release

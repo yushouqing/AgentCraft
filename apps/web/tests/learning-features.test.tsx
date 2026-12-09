@@ -3,12 +3,17 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { CasesExplorer } from '../src/components/cases/CasesExplorer';
 import { GlobalSearchModal } from '../src/components/nav/GlobalSearchModal';
+import { ProgressDashboard } from '../src/components/progress/ProgressDashboard';
 import { ChapterNotesAndStatus } from '../src/components/workbench/ChapterNotesAndStatus';
 import { ChapterT3LabClient } from '../src/components/workbench/ChapterT3LabClient';
 import { notifyProgressUpdated } from '../src/components/workbench/InteractiveSidebar';
 import { LabPanel } from '../src/components/workbench/LabPanel';
+import { ProseArticle } from '../src/components/workbench/ProseArticle';
+import { QuizCard } from '../src/components/workbench/QuizCard';
+import { WorkbenchShell } from '../src/components/workbench/WorkbenchShell';
 import { TechRadarBoard } from '../src/components/radar/TechRadarBoard';
-import { highlightCode, highlightMarkdownHtml } from '../src/lib/syntax/highlight';
+import { computeLineDiff } from '../src/lib/diff/line-diff';
+import { extractHeadingsFromHtml, highlightCode, highlightMarkdownHtml } from '../src/lib/syntax/highlight';
 import { getAgentCraftDb } from '../src/store/db';
 
 describe('Enhanced learning UX features', () => {
@@ -246,5 +251,220 @@ describe('Enhanced learning UX features', () => {
       'href',
       '/learn/stage-03/ch-03-01'
     );
+  });
+
+  it('computes line-level diff cleanly and renders LabPanel Diff tab against reference starterCode', () => {
+    const diff = computeLineDiff('a\nb\nc', 'a\nx\nc\nd');
+    expect(diff.some((l) => l.kind === 'removed' && l.text === 'b')).toBe(true);
+    expect(diff.some((l) => l.kind === 'added' && l.text === 'x')).toBe(true);
+    expect(diff.some((l) => l.kind === 'added' && l.text === 'd')).toBe(true);
+
+    render(
+      <LabPanel
+        labId="lab-01-02"
+        starterCode={'prefix = STATIC\nreturn prefix'}
+        challengeCode={'# TODO\nprefix = DYNAMIC\nreturn prefix'}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Diff 对比/ }));
+    expect(screen.getByText(/你的当前挑战草稿/)).toBeInTheDocument();
+    expect(screen.getByText(/prefix = DYNAMIC/)).toBeInTheDocument();
+    expect(screen.getByText(/prefix = STATIC/)).toBeInTheDocument();
+  });
+
+  it('highlights right and wrong options with explicit badges in QuizCard after submit', () => {
+    render(
+      <QuizCard
+        quizId="quiz-test-1"
+        questions={[
+          {
+            id: 'q-test-1',
+            prompt: '前缀缓存失效的根因是什么？',
+            options: ['动态时间戳放在第 1 行', '使用 JSON Schema', '温度设为 0'],
+            correctIndex: 0,
+            explanation: 'Prefix Cache 按最长公共前缀匹配。',
+          },
+        ]}
+      />
+    );
+
+    fireEvent.click(screen.getByLabelText('使用 JSON Schema'));
+    fireEvent.click(screen.getByRole('button', { name: '提交自测' }));
+
+    expect(screen.getByText('正确答案')).toBeInTheDocument();
+    expect(screen.getByText('你的选择')).toBeInTheDocument();
+    expect(screen.getByText(/Prefix Cache 按最长公共前缀匹配/)).toBeInTheDocument();
+  });
+
+  it('renders ProseArticle TOC anchor links and attaches copy buttons to highlighted code blocks', () => {
+    const html = highlightMarkdownHtml(
+      '<h2>第一章：前缀缓存</h2><p>正文</p><h2>第二章：压缩</h2><pre><code class="language-python">x = 1</code></pre>'
+    );
+    const headings = extractHeadingsFromHtml(html);
+    expect(headings).toHaveLength(2);
+
+    render(<ProseArticle html={html} headings={headings} />);
+    expect(screen.getByRole('navigation', { name: '本章内容目录' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '第一章：前缀缓存' })).toHaveAttribute('href', '#sec-1');
+    expect(screen.getByRole('button', { name: '复制代码块' })).toBeInTheDocument();
+  });
+
+  it('supports desktop sidebar collapse and layout mode switching in WorkbenchShell', () => {
+    render(
+      <WorkbenchShell
+        sidebar={<div>SIDEBAR_NAV</div>}
+        content={<div>CHAPTER_PROSE</div>}
+        labPanel={<div>LAB_WORKSPACE</div>}
+      />
+    );
+
+    expect(screen.getByRole('button', { name: /折叠目录/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /折叠目录/ }));
+    expect(screen.getByRole('button', { name: /展开章节目录/ })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '专注阅读' }));
+    const proseSection = screen.getByText('CHAPTER_PROSE').closest('section');
+    expect(proseSection?.className).toContain('lg:col-span-8');
+  });
+
+  it('shows wrong-question notebook and supports deleting deep-linked notes on ProgressDashboard', async () => {
+    const db = getAgentCraftDb();
+    await db.quizAttempts.put({
+      quizId: 'quiz-01-02',
+      score: 0,
+      answers: [1],
+      completedAt: new Date().toISOString(),
+    });
+    await db.notesAndBookmarks.put({
+      id: 'note:ch-01-02',
+      targetId: 'ch-01-02',
+      title: 'Ch 1.2 KV Cache',
+      markdown: '静态前缀必须保持字节级稳定',
+      updatedAt: new Date().toISOString(),
+    });
+
+    render(
+      <ProgressDashboard
+        chapters={[
+          {
+            id: 'ch-01-02',
+            stage: 1,
+            order: 2,
+            title: 'KV Cache 铁律',
+            href: '/learn/stage-01/ch-01-02',
+            quizId: 'quiz-01-02',
+          },
+        ]}
+        quizzes={[
+          {
+            id: 'quiz-01-02',
+            title: 'Ch 1.2 自测',
+            questions: [
+              {
+                id: 'q-01-02-1',
+                prompt: '哪项会击穿 Prefix Cache？',
+                options: ['首行塞秒级时间戳', '末尾追加用户问题'],
+                correctIndex: 0,
+                explanation: '首行变化使整段缓存失效。',
+              },
+            ],
+          },
+        ]}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/错题本与间隔复习/)).toBeInTheDocument();
+      expect(screen.getByText(/哪项会击穿 Prefix Cache/)).toBeInTheDocument();
+    });
+    expect(screen.getByRole('link', { name: /重做本章测验/ })).toHaveAttribute(
+      'href',
+      '/learn/stage-01/ch-01-02'
+    );
+
+    const deleteBtn = screen.getByRole('button', { name: /删除笔记 Ch 1\.2 KV Cache/ });
+    fireEvent.click(deleteBtn);
+    await waitFor(async () => {
+      expect(await db.notesAndBookmarks.get('note:ch-01-02')).toBeUndefined();
+    });
+  });
+
+  it('expands Before/After syntax-highlighted code diff and displays impactMetrics in CasesExplorer', () => {
+    render(
+      <CasesExplorer
+        items={[
+          {
+            id: 'case-01-02',
+            stage: 1,
+            difficulty: '1',
+            isShopPilot: true,
+            shopPilotVersion: 'v0.2a',
+            title: 'ShopPilot v0.2a 缓存击穿',
+            maturity: 'production',
+            context: 'ctx',
+            failurePattern: 'fail',
+            rootCause: 'root',
+            productionFix: 'fix',
+            codeLanguage: 'python',
+            impactMetrics: ['Prompt Cache 命中率 0% → 88%', '输入账单 -75%'],
+            antiPatternHtml: highlightCode('ts = datetime.now()', 'python'),
+            fixedHtml: highlightCode('static_prefix = SOP', 'python'),
+            chapterHref: '/learn/stage-01/ch-01-02',
+            chapterLabel: 'Ch 1.2',
+          },
+        ]}
+      />
+    );
+
+    expect(screen.getByText('Prompt Cache 命中率 0% → 88%')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /展开反模式 vs 生产修复代码对照/ }));
+    expect(screen.getByText(/失败初版反模式/)).toBeInTheDocument();
+    expect(screen.getByText(/生产改造写法/)).toBeInTheDocument();
+  });
+
+  it('accumulates top-level prompt_tokens and completion_tokens from llm_response events in LabPanel', async () => {
+    const fakeReplay = {
+      mode: 'replay' as const,
+      async isAvailable() {
+        return true;
+      },
+      async run(
+        _req: unknown,
+        onEvent: (ev: {
+          eventId: string;
+          timestampMs: number;
+          kind: 'llm_response' | 'run_complete';
+          payload: Record<string, unknown>;
+        }) => void
+      ) {
+        onEvent({
+          eventId: 'e1',
+          timestampMs: 1,
+          kind: 'llm_response',
+          payload: { prompt_tokens: 1200, completion_tokens: 300, model: 'sim' },
+        });
+        onEvent({
+          eventId: 'e2',
+          timestampMs: 2,
+          kind: 'run_complete',
+          payload: { ok: true },
+        });
+      },
+      async abort() {},
+    };
+
+    render(
+      <LabPanel
+        labId="lab-01-02"
+        starterCode="print('ok')"
+        replayRunner={fakeReplay}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /只读回放/ }));
+    await waitFor(() => {
+      expect(screen.getByText(/1500 tok/)).toBeInTheDocument();
+    });
   });
 });

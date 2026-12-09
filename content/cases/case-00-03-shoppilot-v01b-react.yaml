@@ -13,4 +13,27 @@ rootCause: >
   误以为 Function Calling 只需调一次 LLM；实际上工具结果必须作为 role="tool" 追加回上下文，由第二轮 LLM 消化后再生成自然语言回复。
 productionFix: >
   补全标准 ReAct 两段闭环（模型提议 tool_calls → 宿主确定性查库 → 追加 role="tool" → 模型基于真值总结回复），客服幻觉率从 38% 降至 0%。
+codeLanguage: python
+impactMetrics:
+  - '客服幻觉率 38% → 0%'
+  - '原始 JSON 泄漏 0 次'
+antiPatternCode: |
+  # 反模式：拿到 tool_calls 后直接把原始 JSON 甩给用户
+  resp = llm.chat(messages=history, tools=TOOLS)
+  if resp.tool_calls:
+      raw = dispatch_tool(resp.tool_calls[0])
+      return raw  # 终端用户看到 {"status":"IN_TRANSIT","eta":...}
+fixedCode: |
+  # 生产改造：完整两段 ReAct 循环，回填 role="tool" 并设步数上限
+  for _ in range(MAX_STEPS):
+      resp = llm.chat(messages=history, tools=TOOLS)
+      if not resp.tool_calls:
+          return resp.content
+      history.append({"role": "assistant", "tool_calls": resp.tool_calls})
+      for tc in resp.tool_calls:
+          history.append({
+              "role": "tool",
+              "tool_call_id": tc.id,
+              "content": dispatch_tool(tc),
+          })
 lastReviewedAt: '2026-12-06'

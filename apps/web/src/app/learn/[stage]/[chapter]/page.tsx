@@ -1,7 +1,9 @@
 import { cases, chapters, extensions, quizzes } from '#site/content';
 import { Award, BookMarked, ExternalLink, GitCommitHorizontal } from 'lucide-react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { CaseMetricsAndDiff } from '@/components/cases/CaseMetricsAndDiff';
 import { ChapterLabClient } from '@/components/workbench/ChapterLabClient';
 import { ChapterNotesAndStatus } from '@/components/workbench/ChapterNotesAndStatus';
 import { ChapterQuizClient } from '@/components/workbench/ChapterQuizClient';
@@ -10,11 +12,13 @@ import { CSharpAnalogyCard } from '@/components/workbench/CSharpAnalogyCard';
 import { ExtensionHub } from '@/components/workbench/ExtensionHub';
 import { InteractiveSidebar, type SidebarStageGroup } from '@/components/workbench/InteractiveSidebar';
 import { MaturityBadge } from '@/components/workbench/MaturityBadge';
+import { ProseArticle } from '@/components/workbench/ProseArticle';
 import { WorkbenchShell } from '@/components/workbench/WorkbenchShell';
 import { EvalStatsSandbox } from '@/components/xray/EvalStatsSandbox';
 import { MultiAgentTopologyVisualizer } from '@/components/xray/MultiAgentTopologyVisualizer';
 import { TokenTemperatureSimulator } from '@/components/xray/TokenTemperatureSimulator';
 import { loadT3LabSources } from '@/lib/content/t3-sources';
+import { extractHeadingsFromHtml } from '@/lib/syntax/highlight';
 
 const STAGE_TITLES: Record<number, string> = {
   0: 'Stage 0 · 零基础启蒙与首个 Agent',
@@ -28,6 +32,30 @@ const STAGE_TITLES: Record<number, string> = {
 
 export function generateStaticParams() {
   return chapters.map((ch) => ({ stage: ch.stageSlug, chapter: ch.id }));
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ stage: string; chapter: string }>;
+}): Promise<Metadata> {
+  const { stage, chapter: chapterId } = await params;
+  const chapter = chapters.find((c) => c.stageSlug === stage && c.id === chapterId);
+  if (!chapter) {
+    return { title: '章节未找到' };
+  }
+  const fullTitle = `Ch ${chapter.stage}.${chapter.order} · ${chapter.title}`;
+  return {
+    title: fullTitle,
+    description: chapter.subtitle,
+    openGraph: {
+      siteName: 'AgentCraft',
+      locale: 'zh_CN',
+      title: `${fullTitle} | AgentCraft`,
+      description: chapter.subtitle,
+      type: 'article',
+    },
+  };
 }
 
 export default async function ChapterWorkbenchPage({
@@ -134,10 +162,7 @@ export default async function ChapterWorkbenchPage({
 
       <CSharpAnalogyCard items={chapter.csharpAnalogies} />
 
-      <article
-        className="prose max-w-none rounded-xl border border-slate-800 bg-slate-900/60 p-6 text-slate-200"
-        dangerouslySetInnerHTML={{ __html: chapter.body }}
-      />
+      <ProseArticle html={chapter.body} headings={extractHeadingsFromHtml(chapter.body)} />
 
       <section className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-5">
         <div className="flex items-center justify-between">
@@ -162,6 +187,12 @@ export default async function ChapterWorkbenchPage({
               <p><strong className="text-amber-300">根因剖析：</strong>{cs.rootCause}</p>
               <p><strong className="text-emerald-300">生产改造：</strong>{cs.productionFix}</p>
             </div>
+            <CaseMetricsAndDiff
+              impactMetrics={cs.impactMetrics}
+              codeLanguage={cs.codeLanguage}
+              antiPatternHtml={cs.antiPatternHtml}
+              fixedHtml={cs.fixedHtml}
+            />
           </div>
         ))}
       </section>

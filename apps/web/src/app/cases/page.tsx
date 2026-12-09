@@ -1,6 +1,12 @@
 import { cases, chapters } from '#site/content';
 import { Briefcase } from 'lucide-react';
+import type { Metadata } from 'next';
 import { CasesExplorer, type CaseExplorerItem } from '@/components/cases/CasesExplorer';
+
+export const metadata: Metadata = {
+  title: '全站生产案例库 · ShopPilot v0.1 → v1.0',
+  description: '覆盖 Stage 0–6 的原创 AI Agent 生产故障复盘、ShopPilot 演化主线与反模式/修复代码对照。',
+};
 
 export default function CasesPage() {
   const sortedCases = [...cases].sort((a, b) => a.stage - b.stage || a.id.localeCompare(b.id));
@@ -18,6 +24,10 @@ export default function CasesPage() {
       failurePattern: cs.failurePattern,
       rootCause: cs.rootCause,
       productionFix: cs.productionFix,
+      codeLanguage: cs.codeLanguage,
+      antiPatternHtml: cs.antiPatternHtml,
+      fixedHtml: cs.fixedHtml,
+      impactMetrics: cs.impactMetrics,
       chapterHref: ch ? `/learn/${ch.stageSlug}/${ch.id}` : '/learn/stage-00/ch-00-01',
       chapterLabel: ch ? `Ch ${ch.stage}.${ch.order} ${ch.title}` : 'Stage 0 课程',
     };

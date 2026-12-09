@@ -2,27 +2,26 @@ id: quiz-00-02
 stage: 0
 questions:
   - id: q-00-02-1
-    prompt: 在 Python 中编写生产级 Agent 时，哪项最等价于 C# 的 record class + xUnit 工程习惯？
+    prompt: 在 Python 中编写生产级 Agent 时，哪种工程实践最等价于 C# 的 record class + xUnit 契约测试？
     options:
-      - 全程用未校验的裸 dict 与 print 人工肉眼观察
-      - 用 @dataclass / Pydantic 定义结构化消息与工具载荷，并用 pytest 编写自动化断言
-      - 把所有业务逻辑写进超长系统提示词替代代码
-    correctIndex: 1
-    explanation: 强类型数据模型与自动化断言能将字段拼写错误、参数畸形等低级故障消灭在提交前。
-
+      - '全程使用动态无类型 dict 传递载荷，并在上线前靠人工在终端里试跑几轮对话确认效果'
+      - '把业务校验规则全部写入超长系统提示词里，利用大模型的语义理解替代后端数据结构约束'
+      - '用 @dataclass / Pydantic 定义消息与工具契约，并配合 pytest 编写自动化断言'
+    correctIndex: 2
+    explanation: 强类型数据模型与确定性回归断言可以无缝从 C# 迁移到 Python，显著降低工具参数与状态演进的维护风险。
   - id: q-00-02-2
-    prompt: 在 Python 中把含中文字段的字典序列化为 JSON 发给大模型时，为什么要显式加上 ensure_ascii=False？
+    prompt: 在 Python 中把含中文的字典序列化为 JSON 发给大模型时，为什么要显式传入 ensure_ascii=False？
     options:
-      - 否则 Python 会抛出语法错误
-      - 默认 ensure_ascii=True 会把汉字转义为 \uXXXX 序列，白白浪费约 3 倍输入 Token 且降低语义可读性
-      - 加上后可以绕过 HTTPS 加密
-    correctIndex: 1
-    explanation: 保留原生 UTF-8 中文不仅大幅节省 Token 账单，也更贴近模型训练时的中文 Token 分布。
+      - '避免中文被转义为 \uXXXX 序列，防止 Token 暴涨约 3 倍并保持语义可读'
+      - '防止 json.dumps 在遇到嵌套字典与中文标点混排时抛出 UnicodeEncodeError 异常'
+      - '确保生成的 JSON 字符串在经过 HTTPS 代理转发后保持键名顺序与字段类型完全不变'
+    correctIndex: 0
+    explanation: Python 的 json.dumps 默认 ensure_ascii=True，会把每个汉字展开成 6 字符的 \uXXXX 转义串，既烧 Token 又破坏可读性。
   - id: q-00-02-3
-    prompt: C# 工程师迁移到 Python 写 Agent 时，以下哪种默认参数写法隐藏着跨请求数据串扰 Bug？
+    prompt: C# 工程师迁移到 Python 写 Agent 时，以下哪种写法隐藏着跨会话数据串扰的经典 Bug？
     options:
-      - "def add_msg(history: list | None = None):"
-      - "def add_msg(history: list = []):"
-      - "@dataclass class ChatTurn: role: str; content: str"
+      - 'def add_msg(history: list | None = None): history = history or []'
+      - 'def add_msg(history: list = []): history.append("ping")'
+      - '@dataclass(frozen=True) class ChatTurn: role: str; content: str'
     correctIndex: 1
-    explanation: Python 的可变默认参数在函数定义时只创建一次，多次调用会共享同一个列表对象，必须改为 None 并在函数体内初始化。
+    explanation: Python 默认参数在函数定义时只求值一次，使用可变列表 [] 作为默认值会导致多个请求意外共享并污染同一列表实例。

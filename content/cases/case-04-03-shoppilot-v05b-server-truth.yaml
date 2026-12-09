@@ -13,4 +13,21 @@ rootCause: >
   把权威业务真值与风控边界建立在概率模型的参数复述之上，而非服务端权威数据源。
 productionFix: >
   部署确定性服务端真值校验层（ServerTruthRefundVerifier）：模型仅传递 order_id，实际退款金额与 7 天退货窗口一律由服务端直查订单库与服务端时钟核算，忽略模型自报金额并记录异常偏差告警。
+codeLanguage: python
+impactMetrics:
+  - '篡改金额/超期欺诈拦截率 100%'
+  - '异常偏差告警覆盖率 100%'
+antiPatternCode: |
+  # 反模式：盲信 LLM 传入的金额与天数参数直接执行退款
+  def approve_refund(order_id: str, claimed_amount: float, days_since_paid: int):
+      if days_since_paid <= 7:
+          return payment.refund(order_id, claimed_amount)  # 被注入篡改为 9999 元
+fixedCode: |
+  # 生产改造：服务端直查订单真值与服务端时钟，严禁信任模型自报数值
+  def approve_refund(order_id: str):
+      order = order_db.get_authoritative(order_id)
+      elapsed_days = (server_clock.utcnow() - order.paid_at).days
+      if elapsed_days > 7:
+          raise PolicyViolation("REFUND_WINDOW_EXPIRED")
+      return payment.refund(order.id, order.paid_amount_cents)
 lastReviewedAt: '2026-12-06'

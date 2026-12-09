@@ -13,4 +13,22 @@ rootCause: >
   无差别把高噪声工具输出塞入主上下文，压缩时未区分硬约束优先级，且缺少压缩失败熔断机制。
 productionFix: >
   落地五层压缩与“隔离优于压缩”架构：海量日志交由独立上下文子 Agent 提炼 300 Token 结论回传；主压缩严格锁定硬约束不摘要，并配置连续 3 次失败熔断器。
+codeLanguage: python
+impactMetrics:
+  - '硬约束遗忘率 → 0%'
+  - '压缩异常熔断零雪崩'
+  - '长程输入体积 -72%'
+antiPatternCode: |
+  # 反模式：140K 原始日志直接拼主上下文 + 无熔断全量摘要
+  history.append({"role": "tool", "content": raw_140k_logs})
+  while True:  # 压缩接口超时触发无限重试风暴，且顺手摘要掉了硬约束
+      history = summarize_entire_history(history)
+fixedCode: |
+  # 生产改造：子 Agent 隔离提炼日志 + 锁定硬约束 + 3 次失败熔断
+  digest = subagent.extract(raw_140k_logs, max_tokens=300)  # 隔离优于压缩
+  if compactor.consecutive_failures < 3:
+      history = compactor.compact(
+          history,
+          pinned_prefixes=["[CONSTRAINT]"],  # 硬约束绝不参与摘要
+      )
 lastReviewedAt: '2026-12-06'

@@ -1,7 +1,20 @@
 'use client';
 
-import { Bookmark, CheckCircle2, Download, FileText, FlaskConical, Upload } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  Bookmark,
+  CheckCircle2,
+  Download,
+  FileText,
+  FlaskConical,
+  RotateCcw,
+  Trash2,
+  Trophy,
+  Upload,
+} from 'lucide-react';
+import Link from 'next/link';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart } from 'recharts';
 import { notifyProgressUpdated } from '@/components/workbench/InteractiveSidebar';
 import { ReceiptImporterCard } from '@/components/workbench/ReceiptImporterCard';
@@ -12,6 +25,7 @@ import {
   type ChapterProgressRecord,
   type LabSubmissionRecord,
   type NoteBookmarkRecord,
+  type QuizAttemptRecord,
   type SkillRadarPoint,
 } from '@/store/db';
 import {
@@ -20,33 +34,75 @@ import {
   importLearnerBackup,
 } from '@/store/export-import';
 
-export function ProgressDashboard() {
+export interface ProgressChapterMeta {
+  id: string;
+  stage: number;
+  order: number;
+  title: string;
+  href: string;
+  quizId?: string;
+}
+
+export interface ProgressQuizMeta {
+  id: string;
+  title: string;
+  questions: Array<{
+    id: string;
+    prompt: string;
+    options: string[];
+    correctIndex: number;
+    explanation: string;
+  }>;
+}
+
+export interface ProgressDashboardProps {
+  chapters?: ProgressChapterMeta[];
+  quizzes?: ProgressQuizMeta[];
+}
+
+export function ProgressDashboard({
+  chapters = [],
+  quizzes = [],
+}: ProgressDashboardProps = {}) {
   const mountedRef = useRef(true);
+  const refreshSeqRef = useRef(0);
+  const chartBoxRef = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false);
+  const [chartWidth, setChartWidth] = useState(320);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [radar, setRadar] = useState<SkillRadarPoint[]>(() =>
     computeSkillRadar({ chapterProgress: [], labSubmissions: [], quizAttempts: [] })
   );
   const [completedChapters, setCompletedChapters] = useState<ChapterProgressRecord[]>([]);
   const [passedLabs, setPassedLabs] = useState<LabSubmissionRecord[]>([]);
+  const [quizAttempts, setQuizAttempts] = useState<QuizAttemptRecord[]>([]);
   const [notes, setNotes] = useState<NoteBookmarkRecord[]>([]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [importText, setImportText] = useState('');
 
   const refresh = async (isCancelled?: () => boolean) => {
-    const db = getAgentCraftDb();
-    const [chapterProgress, labSubmissions, quizAttempts, savedNotes] = await Promise.all([
-      db.chapterProgress.toArray(),
-      db.labSubmissions.toArray(),
-      db.quizAttempts.toArray(),
-      db.notesAndBookmarks.toArray(),
-    ]);
-    if (isCancelled?.() || !mountedRef.current) return;
-    setRadar(computeSkillRadar({ chapterProgress, labSubmissions, quizAttempts }));
-    setCompletedChapters(chapterProgress.filter((c) => c.status === 'completed'));
-    setPassedLabs(
-      labSubmissions.filter((l) => l.totalAssertions > 0 && l.passedAssertions === l.totalAssertions)
-    );
-    setNotes(savedNotes);
+    const seq = ++refreshSeqRef.current;
+    try {
+      const db = getAgentCraftDb();
+      const [chapterProgress, labSubmissions, attempts, savedNotes] = await Promise.all([
+        db.chapterProgress.toArray(),
+        db.labSubmissions.toArray(),
+        db.quizAttempts.toArray(),
+        db.notesAndBookmarks.toArray(),
+      ]);
+      if (isCancelled?.() || !mountedRef.current || seq !== refreshSeqRef.current) return;
+      setRadar(computeSkillRadar({ chapterProgress, labSubmissions, quizAttempts: attempts }));
+      setCompletedChapters(chapterProgress.filter((c) => c.status === 'completed'));
+      setPassedLabs(
+        labSubmissions.filter((l) => l.totalAssertions > 0 && l.passedAssertions === l.totalAssertions)
+      );
+      setQuizAttempts(attempts);
+      setNotes(savedNotes);
+    } catch {
+      if (mountedRef.current && seq === refreshSeqRef.current) {
+        setStatusMsg('读取本地 IndexedDB 进度失败，请检查浏览器存储权限。');
+      }
+    }
   };
 
   useEffect(() => {
@@ -60,6 +116,85 @@ export function ProgressDashboard() {
     };
   }, []);
 
+  useEffect(() => {
+    const el = chartBoxRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = el.clientWidth;
+      if (w > 0) {
+        setChartWidth(Math.min(420, Math.max(250, Math.floor(w))));
+      }
+    };
+    measure();
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(measure);
+      observer.observe(el);
+      return () => observer.disconnect();
+    }
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [mounted]);
+
+  const chapterById = useMemo(
+    () => new Map(chapters.map((c) => [c.id, c])),
+    [chapters]
+  );
+
+  const chapterByQuizId = useMemo(() => {
+    const map = new Map<string, ProgressChapterMeta>();
+    for (const ch of chapters) {
+      if (ch.quizId) map.set(ch.quizId, ch);
+    }
+    return map;
+  }, [chapters]);
+
+  const quizById = useMemo(
+    () => new Map(quizzes.map((q) => [q.id, q])),
+    [quizzes]
+  );
+
+  const wrongQuestions = useMemo(() => {
+    const items: Array<{
+      key: string;
+      quizTitle: string;
+      chapterLabel: string;
+      chapterHref: string;
+      prompt: string;
+      selectedText: string;
+      correctText: string;
+      explanation: string;
+      completedAt: string;
+    }> = [];
+
+    for (const attempt of quizAttempts) {
+      const quiz = quizById.get(attempt.quizId);
+      if (!quiz) continue;
+      const chapter = chapterByQuizId.get(attempt.quizId);
+      quiz.questions.forEach((q, idx) => {
+        const chosen = attempt.answers[idx];
+        if (typeof chosen === 'number' && chosen >= 0 && chosen !== q.correctIndex) {
+          items.push({
+            key: `${attempt.quizId}:${q.id}`,
+            quizTitle: quiz.title,
+            chapterLabel: chapter ? `Ch ${chapter.stage}.${chapter.order} · ${chapter.title}` : quiz.title,
+            chapterHref: chapter?.href ?? '/learn/stage-00/ch-00-01',
+            prompt: q.prompt,
+            selectedText: q.options[chosen] ?? `选项 ${chosen + 1}`,
+            correctText: q.options[q.correctIndex] ?? `选项 ${q.correctIndex + 1}`,
+            explanation: q.explanation,
+            completedAt: attempt.completedAt,
+          });
+        }
+      });
+    }
+    return items.sort((a, b) => b.completedAt.localeCompare(a.completedAt));
+  }, [quizAttempts, quizById, chapterByQuizId]);
+
+  const independentSolvedCount = useMemo(
+    () => passedLabs.filter((l) => l.solvedMode === 'challenge').length,
+    [passedLabs]
+  );
+
   const triggerDownload = (filename: string, content: string, mime: string) => {
     const blob = new Blob([content], { type: mime });
     const url = URL.createObjectURL(blob);
@@ -71,49 +206,83 @@ export function ProgressDashboard() {
   };
 
   const handleExportJson = async () => {
-    const json = await exportLearnerBackup(getAgentCraftDb());
-    if (!mountedRef.current) return;
-    triggerDownload('agentcraft-backup.json', json, 'application/json');
-    setStatusMsg('已导出学习进度 JSON 备份。');
+    try {
+      const json = await exportLearnerBackup(getAgentCraftDb());
+      if (!mountedRef.current) return;
+      triggerDownload('agentcraft-backup.json', json, 'application/json');
+      setStatusMsg('已导出学习进度 JSON 备份。');
+    } catch {
+      if (mountedRef.current) setStatusMsg('导出 JSON 备份失败，请检查浏览器存储权限。');
+    }
   };
 
   const handleExportNotes = async () => {
-    const md = await exportNotesAsMarkdown(getAgentCraftDb());
-    if (!mountedRef.current) return;
-    triggerDownload('agentcraft-notes.md', md, 'text/markdown');
-    setStatusMsg('已导出个人学习笔记 Markdown 手册。');
+    try {
+      const md = await exportNotesAsMarkdown(getAgentCraftDb());
+      if (!mountedRef.current) return;
+      triggerDownload('agentcraft-notes.md', md, 'text/markdown');
+      setStatusMsg('已导出个人学习笔记 Markdown 手册。');
+    } catch {
+      if (mountedRef.current) setStatusMsg('导出 Markdown 笔记失败，请检查浏览器存储权限。');
+    }
   };
 
   const handleImportJson = async () => {
-    const res = await importLearnerBackup(getAgentCraftDb(), importText);
-    if (!mountedRef.current) return;
-    if (!res.ok) {
-      setStatusMsg(`导入失败（原数据未受影响）：${res.error}`);
-      return;
+    try {
+      const res = await importLearnerBackup(getAgentCraftDb(), importText);
+      if (!mountedRef.current) return;
+      if (!res.ok) {
+        setStatusMsg(`导入失败（原数据未受影响）：${res.error}`);
+        return;
+      }
+      await refresh();
+      if (!mountedRef.current) return;
+      notifyProgressUpdated();
+      setStatusMsg(`导入成功：${JSON.stringify(res.importedCounts)}`);
+      setImportText('');
+    } catch {
+      if (mountedRef.current) setStatusMsg('导入失败：本地 IndexedDB 写入异常。');
     }
-    await refresh();
-    if (!mountedRef.current) return;
-    notifyProgressUpdated();
-    setStatusMsg(`导入成功：${JSON.stringify(res.importedCounts)}`);
-    setImportText('');
+  };
+
+  const handleDeleteNote = async (noteId: string, noteTitle: string) => {
+    setDeletingId(noteId);
+    try {
+      const db = getAgentCraftDb();
+      await db.notesAndBookmarks.delete(noteId);
+      await refresh();
+      if (!mountedRef.current) return;
+      notifyProgressUpdated();
+      setStatusMsg(`已删除笔记「${noteTitle}」。`);
+    } catch {
+      if (mountedRef.current) setStatusMsg(`删除笔记「${noteTitle}」失败，请稍后重试。`);
+    } finally {
+      if (mountedRef.current) setDeletingId((cur) => (cur === noteId ? null : cur));
+    }
   };
 
   const handleReceiptImported = async (receipt: VerifiedCliReceipt) => {
-    const db = getAgentCraftDb();
-    await db.labSubmissions.put({
-      labId: receipt.labId,
-      codeFiles: {},
-      passedAssertions: receipt.passed,
-      totalAssertions: receipt.total,
-      verifiedVia: 'cli_receipt',
-      receiptHash: receipt.receiptHash,
-      updatedAt: new Date().toISOString(),
-    });
-    await refresh();
-    if (!mountedRef.current) return;
-    notifyProgressUpdated();
-    setStatusMsg(`已同步 T3 实验室 ${receipt.labId} 的离线验收收据！`);
+    try {
+      const db = getAgentCraftDb();
+      await db.labSubmissions.put({
+        labId: receipt.labId,
+        codeFiles: {},
+        passedAssertions: receipt.passed,
+        totalAssertions: receipt.total,
+        verifiedVia: 'cli_receipt',
+        receiptHash: receipt.receiptHash,
+        updatedAt: new Date().toISOString(),
+      });
+      await refresh();
+      if (!mountedRef.current) return;
+      notifyProgressUpdated();
+      setStatusMsg(`已同步 T3 实验室 ${receipt.labId} 的离线验收收据！`);
+    } catch {
+      if (mountedRef.current) setStatusMsg('同步离线验收收据失败，请检查本地存储。');
+    }
   };
+
+  const isCompactChart = chartWidth < 340;
 
   return (
     <div className="space-y-6">
@@ -121,7 +290,7 @@ export function ProgressDashboard() {
         <div>
           <h1 className="text-2xl font-bold text-slate-50">7 维专家能力雷达与本地进度管理</h1>
           <p className="mt-1 text-sm text-slate-400">
-            全部进度、笔记与代码草稿保存在本地 IndexedDB，支持原子校验 JSON 备份迁移与 Markdown 笔记导出。
+            全部进度、错题复习记录、笔记与代码草稿保存在本地 IndexedDB，支持原子校验 JSON 备份迁移与 Markdown 笔记导出。
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -153,11 +322,20 @@ export function ProgressDashboard() {
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="flex flex-col items-center justify-center rounded-xl border border-slate-800 bg-slate-900/60 p-4 lg:col-span-5">
           <div className="mb-2 text-xs font-semibold text-sky-300">7 维专家能力星图</div>
-          <div className="flex w-full justify-center overflow-x-auto">
+          <div ref={chartBoxRef} className="flex w-full max-w-[420px] justify-center overflow-hidden">
             {mounted ? (
-              <RadarChart id="skill-radar-chart" width={420} height={300} outerRadius="62%" data={radar}>
+              <RadarChart
+                id="skill-radar-chart"
+                width={chartWidth}
+                height={isCompactChart ? 260 : 300}
+                outerRadius={isCompactChart ? '54%' : '62%'}
+                data={radar}
+              >
                 <PolarGrid stroke="#334155" />
-                <PolarAngleAxis dataKey="label" tick={{ fill: '#cbd5e1', fontSize: 10 }} />
+                <PolarAngleAxis
+                  dataKey="label"
+                  tick={{ fill: '#cbd5e1', fontSize: isCompactChart ? 9 : 10 }}
+                />
                 <PolarRadiusAxis angle={90} domain={[0, 100]} tick={{ fill: '#64748b', fontSize: 9 }} />
                 <Radar
                   name="能力值"
@@ -168,7 +346,7 @@ export function ProgressDashboard() {
                 />
               </RadarChart>
             ) : (
-              <div className="flex h-[300px] w-[420px] items-center justify-center text-xs text-slate-500">
+              <div className="flex h-[280px] w-full items-center justify-center text-xs text-slate-500">
                 正在载入 7 维能力雷达...
               </div>
             )}
@@ -182,6 +360,12 @@ export function ProgressDashboard() {
               <FlaskConical className="h-3.5 w-3.5 text-sky-400" />
               已通关 {passedLabs.length} 项实验
             </span>
+            {independentSolvedCount > 0 && (
+              <span className="inline-flex items-center gap-1 text-emerald-300">
+                <Trophy className="h-3.5 w-3.5 text-emerald-400" />
+                独立挑战 {independentSolvedCount} 项
+              </span>
+            )}
             <span className="inline-flex items-center gap-1">
               <Bookmark className="h-3.5 w-3.5 text-amber-400" />
               笔记与书签 {notes.length} 条
@@ -209,6 +393,78 @@ export function ProgressDashboard() {
         </div>
       </section>
 
+      {quizzes.length > 0 && (
+        <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="inline-flex items-center gap-2 text-sm font-semibold text-slate-100">
+              <RotateCcw className="h-4 w-4 text-rose-400" />
+              错题本与间隔复习
+              {wrongQuestions.length > 0 && (
+                <span className="rounded-full bg-rose-500/20 px-2 py-0.5 font-mono text-[11px] text-rose-300">
+                  {wrongQuestions.length} 题待攻克
+                </span>
+              )}
+            </h2>
+            <span className="text-[11px] text-slate-400">
+              已完成 {quizAttempts.length} / {quizzes.length} 套章节自测
+            </span>
+          </div>
+
+          {wrongQuestions.length > 0 ? (
+            <>
+              <p className="mt-1.5 text-[11px] text-slate-400">
+                建议在 24 小时与 7 天后点击跳转回原章节重做测验，全部答对后该题将自动移出错题本。
+              </p>
+              <div className="mt-3 space-y-2.5">
+                {wrongQuestions.map((item) => (
+                  <div
+                    key={item.key}
+                    className="rounded-lg border border-rose-500/25 bg-slate-950/70 p-3.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-amber-200">
+                        <AlertTriangle className="h-3.5 w-3.5 text-rose-400" />
+                        {item.chapterLabel}
+                      </span>
+                      <Link
+                        href={item.chapterHref}
+                        className="inline-flex items-center gap-1 rounded border border-sky-500/40 bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-300 hover:bg-sky-500/20"
+                      >
+                        重做本章测验
+                        <ArrowRight className="h-3 w-3" />
+                      </Link>
+                    </div>
+                    <p className="mt-2 font-medium text-slate-100">{item.prompt}</p>
+                    <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <div className="rounded border border-rose-500/30 bg-rose-950/25 px-2.5 py-1.5 text-[11px] text-rose-200">
+                        <span className="font-semibold text-rose-300">你的选择：</span>
+                        {item.selectedText}
+                      </div>
+                      <div className="rounded border border-emerald-500/30 bg-emerald-950/25 px-2.5 py-1.5 text-[11px] text-emerald-200">
+                        <span className="font-semibold text-emerald-300">正确答案：</span>
+                        {item.correctText}
+                      </div>
+                    </div>
+                    <p className="mt-2 text-[11px] leading-relaxed text-slate-300">
+                      <span className="font-semibold text-sky-300">专家解析：</span>
+                      {item.explanation}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : quizAttempts.length > 0 ? (
+            <p className="mt-2 rounded-lg border border-emerald-500/25 bg-emerald-950/20 px-3 py-2 text-[11px] text-emerald-200">
+              当前已作答的 {quizAttempts.length} 套章节自测全部零错题，掌握扎实！继续挑战后续章节吧。
+            </p>
+          ) : (
+            <p className="mt-2 text-[11px] text-slate-400">
+              完成任意章节底部的「章节自测」后，答错的题目会自动归集到这里，方便按间隔复习法定向复盘。
+            </p>
+          )}
+        </section>
+      )}
+
       {notes.length > 0 && (
         <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 text-xs">
           <h2 className="inline-flex items-center gap-2 text-sm font-semibold text-amber-200">
@@ -216,12 +472,41 @@ export function ProgressDashboard() {
             已保存的个人学习笔记与书签（{notes.length}）
           </h2>
           <div className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2">
-            {notes.map((n) => (
-              <div key={n.id} className="rounded-lg border border-slate-800 bg-slate-950/70 p-3">
-                <div className="font-semibold text-slate-100">{n.title}</div>
-                <p className="mt-1 whitespace-pre-wrap text-[11px] text-slate-300">{n.markdown}</p>
-              </div>
-            ))}
+            {notes.map((n) => {
+              const targetChapter = chapterById.get(n.targetId);
+              return (
+                <div key={n.id} className="rounded-lg border border-slate-800 bg-slate-950/70 p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    {targetChapter ? (
+                      <Link
+                        href={targetChapter.href}
+                        className="inline-flex items-center gap-1 font-semibold text-sky-300 hover:text-sky-200 hover:underline"
+                      >
+                        <span>
+                          Ch {targetChapter.stage}.{targetChapter.order} · {n.title}
+                        </span>
+                        <ArrowRight className="h-3 w-3 shrink-0" />
+                      </Link>
+                    ) : (
+                      <div className="font-semibold text-slate-100">{n.title}</div>
+                    )}
+                    <button
+                      type="button"
+                      disabled={deletingId === n.id}
+                      onClick={() => void handleDeleteNote(n.id, n.title)}
+                      aria-label={`删除笔记 ${n.title}`}
+                      className="rounded p-1 text-slate-500 hover:bg-rose-500/15 hover:text-rose-300 disabled:opacity-40"
+                      title="删除此笔记"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <p className="mt-1 whitespace-pre-wrap text-[11px] text-slate-300">
+                    {n.markdown || '（仅收藏书签，尚未填写正文笔记）'}
+                  </p>
+                </div>
+              );
+            })}
           </div>
         </section>
       )}

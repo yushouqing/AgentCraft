@@ -13,4 +13,17 @@ rootCause: >
   违背了 Agent 后训练的两条黄金纪律：未做 Fail-to-Pass 可验证任务双筛，以及 SFT 未执行严格 Assistant-Only Loss Masking。
 productionFix: >
   建立规范化后训练数据与环境管线：真实日志脱敏提炼蓝图 → Fail-to-Pass 严格过滤 → 校验 system/user/tool 全置 loss_mask=0 的冷启动 SFT → 切换 RLVR 二元可验证结果奖励叠加格式与冗长惩罚，小模型专精准确率大幅跃升。
+codeLanguage: python
+impactMetrics:
+  - '小模型工具调用准确率 61% → 94%'
+  - '工具输出背诵幻觉 -96%'
+antiPatternCode: |
+  # 反模式：全量对话 token 均计算 SFT 交叉熵损失，模型背诵 tool 报错
+  loss = cross_entropy(logits, all_tokens)  # system/user/tool 返回都算了梯度
+fixedCode: |
+  # 生产改造：严格 Loss Masking（仅 assistant 决策段=1）+ RLVR 二元可验证奖励
+  loss_mask = [1 if tok.role == "assistant" else 0 for tok in sequence]
+  sft_loss = masked_cross_entropy(logits, tokens, mask=loss_mask)
+  rl_reward = 1.0 if verifier.check(pred_outcome, gold_truth) else 0.0
+  rl_reward -= 0.1 * format_penalty(pred_text)
 lastReviewedAt: '2026-12-06'

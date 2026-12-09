@@ -93,27 +93,47 @@ export function QuizCard({
               <div className="space-y-1.5">
                 {q.options.map((opt, idx) => {
                   const chosen = picked === idx;
+                  const isOptionRight = idx === q.correctIndex;
+                  const optionStyle = submitted
+                    ? isOptionRight
+                      ? 'border-emerald-500/70 bg-emerald-950/30 text-emerald-100'
+                      : chosen
+                        ? 'border-rose-500/70 bg-rose-950/30 text-rose-100'
+                        : 'border-slate-800/80 bg-slate-950/40 text-slate-400'
+                    : chosen
+                      ? 'border-sky-500/60 bg-sky-950/30 text-slate-100'
+                      : 'border-slate-800 bg-slate-950/50 text-slate-300 hover:border-slate-700';
                   return (
                     <label
-                      key={opt}
-                      className={`flex cursor-pointer items-start gap-2 rounded-md border px-3 py-2 transition ${
-                        chosen
-                          ? 'border-sky-500/60 bg-sky-950/30 text-slate-100'
-                          : 'border-slate-800 bg-slate-950/50 text-slate-300 hover:border-slate-700'
-                      }`}
+                      key={`${q.id}-${idx}`}
+                      className={`flex items-start justify-between gap-2 rounded-md border px-3 py-2 transition ${
+                        submitted ? 'cursor-default' : 'cursor-pointer'
+                      } ${optionStyle}`}
                     >
-                      <input
-                        type="radio"
-                        name={q.id}
-                        checked={chosen}
-                        disabled={submitted}
-                        onChange={() => {
-                          userInteractedRef.current = true;
-                          setAnswers((prev) => ({ ...prev, [q.id]: idx }));
-                        }}
-                        className="mt-0.5"
-                      />
-                      <span>{opt}</span>
+                      <span className="flex items-start gap-2">
+                        <input
+                          type="radio"
+                          name={q.id}
+                          checked={chosen}
+                          disabled={submitted}
+                          onChange={() => {
+                            userInteractedRef.current = true;
+                            setAnswers((prev) => ({ ...prev, [q.id]: idx }));
+                          }}
+                          className="mt-0.5"
+                        />
+                        <span>{opt}</span>
+                      </span>
+                      {submitted && isOptionRight && (
+                        <span className="shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
+                          正确答案
+                        </span>
+                      )}
+                      {submitted && chosen && !isOptionRight && (
+                        <span className="shrink-0 rounded bg-rose-500/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-rose-300">
+                          你的选择
+                        </span>
+                      )}
                     </label>
                   );
                 })}

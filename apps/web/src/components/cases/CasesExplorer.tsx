@@ -3,6 +3,7 @@
 import { ArrowRight, Filter, Search, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
+import { CaseMetricsAndDiff } from '@/components/cases/CaseMetricsAndDiff';
 import { MaturityBadge } from '@/components/workbench/MaturityBadge';
 
 export interface CaseExplorerItem {
@@ -17,6 +18,10 @@ export interface CaseExplorerItem {
   failurePattern: string;
   rootCause: string;
   productionFix: string;
+  codeLanguage?: string;
+  antiPatternHtml?: string;
+  fixedHtml?: string;
+  impactMetrics?: string[];
   chapterHref: string;
   chapterLabel: string;
 }
@@ -143,6 +148,13 @@ export function CasesExplorer({ items }: { items: CaseExplorerItem[] }) {
                   {cs.productionFix}
                 </p>
               </div>
+
+              <CaseMetricsAndDiff
+                impactMetrics={cs.impactMetrics}
+                codeLanguage={cs.codeLanguage}
+                antiPatternHtml={cs.antiPatternHtml}
+                fixedHtml={cs.fixedHtml}
+              />
             </div>
 
             <div className="mt-4 border-t border-slate-800 pt-3">
