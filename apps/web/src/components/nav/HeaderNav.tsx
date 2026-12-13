@@ -7,7 +7,10 @@ import { useState } from 'react';
 
 const NAV_LINKS = [
   { href: '/learn/stage-00/ch-00-01', label: '交互工作台', matchPrefix: '/learn' },
-  { href: '/cases', label: '案例与 ShopPilot', matchPrefix: '/cases' },
+  { href: '/shoppilot', label: '演进全景图', matchPrefix: '/shoppilot' },
+  { href: '/drills', label: '排障与 ADR', matchPrefix: '/drills' },
+  { href: '/glossary', label: '术语大白话', matchPrefix: '/glossary' },
+  { href: '/cases', label: '生产案例', matchPrefix: '/cases' },
   { href: '/tech-radar', label: '技术雷达', matchPrefix: '/tech-radar' },
   { href: '/progress', label: '能力雷达', matchPrefix: '/progress' },
 ];
@@ -18,7 +21,7 @@ export function HeaderNav() {
 
   return (
     <>
-      <nav aria-label="主导航" className="hidden items-center gap-4 text-xs font-medium text-slate-300 md:flex">
+      <nav aria-label="主导航" className="hidden items-center gap-3.5 text-xs font-medium text-slate-300 lg:flex">
         {NAV_LINKS.map((item) => {
           const active = pathname.startsWith(item.matchPrefix);
           return (
@@ -35,7 +38,7 @@ export function HeaderNav() {
         })}
       </nav>
 
-      <div className="relative md:hidden">
+      <div className="relative lg:hidden">
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}

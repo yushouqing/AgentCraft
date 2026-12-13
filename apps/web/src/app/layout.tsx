@@ -1,4 +1,4 @@
-import { cases, chapters, extensions, techRadar } from '#site/content';
+import { cases, chapters, extensions, glossary, techRadar } from '#site/content';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { GlobalSearchModal, type SearchIndexItem } from '@/components/nav/GlobalSearchModal';
@@ -70,6 +70,17 @@ function buildSearchIndex(): SearchIndexItem[] {
         badge: r.ring.toUpperCase(),
       });
     }
+  }
+
+  for (const term of glossary[0]?.terms ?? []) {
+    items.push({
+      id: `glossary-${term.id}`,
+      kind: 'glossary',
+      title: `术语 · ${term.term}`,
+      subtitle: term.plainExplain,
+      href: `/glossary#${term.id}`,
+      badge: `S${term.stage} 大白话`,
+    });
   }
 
   return items;

@@ -1,9 +1,10 @@
-import { cases, chapters, extensions, quizzes } from '#site/content';
+import { cases, chapters, extensions, glossary, quizzes } from '#site/content';
 import { Award, BookMarked, ExternalLink, GitCommitHorizontal } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CaseMetricsAndDiff } from '@/components/cases/CaseMetricsAndDiff';
+import { BilingualPatternCard } from '@/components/workbench/BilingualPatternCard';
 import { ChapterLabClient } from '@/components/workbench/ChapterLabClient';
 import { ChapterNotesAndStatus } from '@/components/workbench/ChapterNotesAndStatus';
 import { ChapterQuizClient } from '@/components/workbench/ChapterQuizClient';
@@ -12,12 +13,18 @@ import { CSharpAnalogyCard } from '@/components/workbench/CSharpAnalogyCard';
 import { ExtensionHub } from '@/components/workbench/ExtensionHub';
 import { InteractiveSidebar, type SidebarStageGroup } from '@/components/workbench/InteractiveSidebar';
 import { MaturityBadge } from '@/components/workbench/MaturityBadge';
-import { ProseArticle } from '@/components/workbench/ProseArticle';
+import { ProseArticle, type GlossaryQuickEntry } from '@/components/workbench/ProseArticle';
 import { WorkbenchShell } from '@/components/workbench/WorkbenchShell';
+import { ContextCacheBudgetLab } from '@/components/xray/ContextCacheBudgetLab';
 import { EvalStatsSandbox } from '@/components/xray/EvalStatsSandbox';
+import { HybridRagLab } from '@/components/xray/HybridRagLab';
 import { MultiAgentTopologyVisualizer } from '@/components/xray/MultiAgentTopologyVisualizer';
+import { RedTeamSecurityArena } from '@/components/xray/RedTeamSecurityArena';
 import { TokenTemperatureSimulator } from '@/components/xray/TokenTemperatureSimulator';
+import { getBilingualPatternForChapter } from '@/lib/content/bilingual-patterns';
+import { T3_BROWSER_MICRO_CHALLENGES } from '@/lib/content/t3-browser-challenges';
 import { loadT3LabSources } from '@/lib/content/t3-sources';
+import { annotateGlossaryHtml } from '@/lib/syntax/glossary-annotate';
 import { extractHeadingsFromHtml } from '@/lib/syntax/highlight';
 
 const STAGE_TITLES: Record<number, string> = {
@@ -110,6 +117,25 @@ export default async function ChapterWorkbenchPage({
     .map((pid) => sortedChapters.find((c) => c.id === pid))
     .filter((c): c is NonNullable<typeof c> => Boolean(c));
 
+  const allGlossaryTerms = glossary[0]?.terms ?? [];
+  const annotated = annotateGlossaryHtml(chapter.body, allGlossaryTerms);
+  const matchedGlossaryMap: Record<string, GlossaryQuickEntry> = {};
+  for (const gid of annotated.matchedIds) {
+    const t = allGlossaryTerms.find((item) => item.id === gid);
+    if (!t) continue;
+    const hostCh = sortedChapters.find((c) => c.id === t.chapterId);
+    matchedGlossaryMap[gid] = {
+      id: t.id,
+      term: t.term,
+      stage: t.stage,
+      chapterHref: hostCh ? `/learn/${hostCh.stageSlug}/${hostCh.id}` : '/learn/stage-00/ch-00-01',
+      chapterLabel: hostCh ? `Ch ${hostCh.stage}.${hostCh.order} ${hostCh.title}` : 'Stage 0 课程',
+      plainExplain: t.plainExplain,
+      csharpAnalogy: t.csharpAnalogy,
+      pitfall: t.pitfall,
+    };
+  }
+
   const sidebar = (
     <InteractiveSidebar
       groups={sidebarGroups}
@@ -162,7 +188,16 @@ export default async function ChapterWorkbenchPage({
 
       <CSharpAnalogyCard items={chapter.csharpAnalogies} />
 
-      <ProseArticle html={chapter.body} headings={extractHeadingsFromHtml(chapter.body)} />
+      {(() => {
+        const bilingual = getBilingualPatternForChapter(chapter.id);
+        return bilingual ? <BilingualPatternCard pattern={bilingual} /> : null;
+      })()}
+
+      <ProseArticle
+        html={annotated.html}
+        headings={extractHeadingsFromHtml(chapter.body)}
+        glossaryTerms={matchedGlossaryMap}
+      />
 
       <section className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-5">
         <div className="flex items-center justify-between">
@@ -276,6 +311,14 @@ export default async function ChapterWorkbenchPage({
 
   const primaryLabId = chapter.labIds[0] ?? chapter.id.replace(/^ch-/, 'lab-');
   const t3Sources = chapter.labKind === 't3_cli' ? loadT3LabSources(primaryLabId) : [];
+  const t3BrowserChallenge =
+    chapter.labKind === 't3_cli' ? T3_BROWSER_MICRO_CHALLENGES[primaryLabId] : undefined;
+  const t3InteractiveSandbox =
+    primaryLabId === 'lab-02-04' ? (
+      <HybridRagLab key="rag-sim" chapterId={chapter.id} labId={primaryLabId} />
+    ) : primaryLabId === 'lab-04-03' ? (
+      <RedTeamSecurityArena key="redteam-sim" chapterId={chapter.id} labId={primaryLabId} />
+    ) : undefined;
 
   const labPanel =
     chapter.labKind === 't1_token_sim' ? (
@@ -295,16 +338,27 @@ export default async function ChapterWorkbenchPage({
         }
         runtimeBadges={chapter.runtimeBadges}
         sourceFiles={t3Sources}
+        browserChallenge={t3BrowserChallenge}
+        interactiveSandbox={t3InteractiveSandbox}
       />
     ) : (
-      <ChapterLabClient
-        key={chapter.id}
-        chapterId={chapter.id}
-        labId={primaryLabId}
-        starterCode={chapter.starterCode}
-        challengeCode={chapter.challengeCode}
-        challengeHints={chapter.challengeHints}
-      />
+      <div className="space-y-4">
+        <ChapterLabClient
+          key={chapter.id}
+          chapterId={chapter.id}
+          labId={primaryLabId}
+          starterCode={chapter.starterCode}
+          challengeCode={chapter.challengeCode}
+          challengeHints={chapter.challengeHints}
+        />
+        {chapter.id === 'ch-01-02' && (
+          <ContextCacheBudgetLab
+            chapterId={chapter.id}
+            labId="bonus-01-02-budget"
+            recordToRadar={false}
+          />
+        )}
+      </div>
     );
 
   return <WorkbenchShell sidebar={sidebar} content={content} labPanel={labPanel} />;

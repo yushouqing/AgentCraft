@@ -158,6 +158,82 @@ const techRadar = defineCollection({
   }),
 });
 
+const drills = defineCollection({
+  name: 'DrillsBundle',
+  pattern: 'drills.yaml',
+  schema: s.object({
+    id: s.string(),
+    incidents: s
+      .array(
+        s.object({
+          id: s.string(),
+          stage: s.number().int().min(0).max(6),
+          severity: s.enum(['P0', 'P1']),
+          title: s.string(),
+          plainSummary: s.string(),
+          chapterId: s.string(),
+          alertLog: s.string(),
+          options: s.array(s.string()).min(3),
+          correctIndex: s.number().int().min(0),
+          rootCause: s.string(),
+          postmortemGate: s.string(),
+        })
+      )
+      .min(1),
+    adrs: s
+      .array(
+        s.object({
+          id: s.string(),
+          stage: s.number().int().min(0).max(6),
+          title: s.string(),
+          plainSummary: s.string(),
+          chapterId: s.string(),
+          constraints: s.array(s.string()).min(2),
+          options: s
+            .array(
+              s.object({
+                id: s.string(),
+                label: s.string(),
+                recommended: s.boolean(),
+                scores: s.object({
+                  cost: s.number().int().min(0).max(100),
+                  latency: s.number().int().min(0).max(100),
+                  safety: s.number().int().min(0).max(100),
+                  maintainability: s.number().int().min(0).max(100),
+                }),
+                threeMonthOutcome: s.string(),
+              })
+            )
+            .min(3),
+          adrTemplate: s.string(),
+        })
+      )
+      .min(1),
+  }),
+});
+
+const glossary = defineCollection({
+  name: 'GlossaryBundle',
+  pattern: 'glossary.yaml',
+  schema: s.object({
+    id: s.string(),
+    terms: s
+      .array(
+        s.object({
+          id: s.string(),
+          term: s.string(),
+          aliases: s.array(s.string()).min(1),
+          stage: s.number().int().min(0).max(6),
+          chapterId: s.string(),
+          plainExplain: s.string(),
+          csharpAnalogy: s.string(),
+          pitfall: s.string(),
+        })
+      )
+      .min(1),
+  }),
+});
+
 function discoverFixtureLabIds(contentRoot: string): string[] {
   const dir = path.join(contentRoot, 'fixtures');
   if (!fs.existsSync(dir)) return [];
@@ -190,7 +266,7 @@ export default defineConfig({
     name: '[name]-[hash:6].[ext]',
     clean: true,
   },
-  collections: { chapters, cases, extensions, quizzes, techRadar },
+  collections: { chapters, cases, extensions, quizzes, techRadar, glossary, drills },
   complete(data) {
     const repoRoot = path.resolve(process.cwd(), '../..');
     const contentRoot = path.join(repoRoot, 'content');

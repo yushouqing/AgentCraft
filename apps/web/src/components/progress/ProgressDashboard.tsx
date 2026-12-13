@@ -3,10 +3,12 @@
 import {
   AlertTriangle,
   ArrowRight,
+  Award,
   Bookmark,
   CheckCircle2,
   Download,
   FileText,
+  Flame,
   FlaskConical,
   RotateCcw,
   Trash2,
@@ -16,16 +18,20 @@ import {
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart } from 'recharts';
+import { Sm2ReviewQueue, type GlossarySeedCard } from '@/components/progress/Sm2ReviewQueue';
 import { notifyProgressUpdated } from '@/components/workbench/InteractiveSidebar';
 import { ReceiptImporterCard } from '@/components/workbench/ReceiptImporterCard';
+import { buildExpertDossierMarkdown, determineMasteryRank } from '@/lib/progress/export-dossier';
 import type { VerifiedCliReceipt } from '@/lib/receipt/verify-receipt';
 import {
   computeSkillRadar,
   getAgentCraftDb,
   type ChapterProgressRecord,
+  type DrillAttemptRecord,
   type LabSubmissionRecord,
   type NoteBookmarkRecord,
   type QuizAttemptRecord,
+  type ReviewCardRecord,
   type SkillRadarPoint,
 } from '@/store/db';
 import {
@@ -58,11 +64,17 @@ export interface ProgressQuizMeta {
 export interface ProgressDashboardProps {
   chapters?: ProgressChapterMeta[];
   quizzes?: ProgressQuizMeta[];
+  glossarySeeds?: GlossarySeedCard[];
 }
 
+const EMPTY_CHAPTERS: ProgressChapterMeta[] = [];
+const EMPTY_QUIZZES: ProgressQuizMeta[] = [];
+const EMPTY_GLOSSARY_SEEDS: GlossarySeedCard[] = [];
+
 export function ProgressDashboard({
-  chapters = [],
-  quizzes = [],
+  chapters = EMPTY_CHAPTERS,
+  quizzes = EMPTY_QUIZZES,
+  glossarySeeds = EMPTY_GLOSSARY_SEEDS,
 }: ProgressDashboardProps = {}) {
   const mountedRef = useRef(true);
   const refreshSeqRef = useRef(0);
@@ -76,6 +88,8 @@ export function ProgressDashboard({
   const [completedChapters, setCompletedChapters] = useState<ChapterProgressRecord[]>([]);
   const [passedLabs, setPassedLabs] = useState<LabSubmissionRecord[]>([]);
   const [quizAttempts, setQuizAttempts] = useState<QuizAttemptRecord[]>([]);
+  const [drillAttempts, setDrillAttempts] = useState<DrillAttemptRecord[]>([]);
+  const [reviewCards, setReviewCards] = useState<ReviewCardRecord[]>([]);
   const [notes, setNotes] = useState<NoteBookmarkRecord[]>([]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [importText, setImportText] = useState('');
@@ -84,12 +98,15 @@ export function ProgressDashboard({
     const seq = ++refreshSeqRef.current;
     try {
       const db = getAgentCraftDb();
-      const [chapterProgress, labSubmissions, attempts, savedNotes] = await Promise.all([
-        db.chapterProgress.toArray(),
-        db.labSubmissions.toArray(),
-        db.quizAttempts.toArray(),
-        db.notesAndBookmarks.toArray(),
-      ]);
+      const [chapterProgress, labSubmissions, attempts, savedNotes, drillsList, cardsList] =
+        await Promise.all([
+          db.chapterProgress.toArray(),
+          db.labSubmissions.toArray(),
+          db.quizAttempts.toArray(),
+          db.notesAndBookmarks.toArray(),
+          db.drillAttempts.toArray(),
+          db.reviewCards.toArray(),
+        ]);
       if (isCancelled?.() || !mountedRef.current || seq !== refreshSeqRef.current) return;
       setRadar(computeSkillRadar({ chapterProgress, labSubmissions, quizAttempts: attempts }));
       setCompletedChapters(chapterProgress.filter((c) => c.status === 'completed'));
@@ -97,6 +114,8 @@ export function ProgressDashboard({
         labSubmissions.filter((l) => l.totalAssertions > 0 && l.passedAssertions === l.totalAssertions)
       );
       setQuizAttempts(attempts);
+      setDrillAttempts(drillsList);
+      setReviewCards(cardsList);
       setNotes(savedNotes);
     } catch {
       if (mountedRef.current && seq === refreshSeqRef.current) {
@@ -195,6 +214,73 @@ export function ProgressDashboard({
     [passedLabs]
   );
 
+  const passedDrillsCount = useMemo(
+    () => drillAttempts.filter((d) => d.passed).length,
+    [drillAttempts]
+  );
+
+  const overallAvg = useMemo(
+    () => (radar.length > 0 ? Math.round(radar.reduce((acc, r) => acc + r.score, 0) / radar.length) : 0),
+    [radar]
+  );
+
+  const handleExportDossier = () => {
+    const md = buildExpertDossierMarkdown({
+      radar,
+      completedChapters,
+      passedLabs,
+      quizAttempts,
+      drillAttempts,
+      reviewCards,
+    });
+    triggerDownload('agentcraft-expert-dossier.md', md, 'text/markdown');
+    setStatusMsg('已导出专家成长与工程能力档案（可直接用于简历/晋升答辩素材）。');
+  };
+
+  useEffect(() => {
+    if (wrongQuestions.length === 0) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const db = getAgentCraftDb();
+        const existing = await db.reviewCards.toArray();
+        if (cancelled) return;
+        const existingIds = new Set(existing.map((c) => c.cardId));
+        const now = new Date().toISOString();
+        const toAdd: ReviewCardRecord[] = [];
+        for (const wq of wrongQuestions) {
+          const cardId = `quiz:${wq.key}`;
+          if (existingIds.has(cardId)) continue;
+          const stageMatch = wq.chapterHref.match(/stage-0?(\d)/);
+          toAdd.push({
+            cardId,
+            sourceKind: 'quiz',
+            stage: stageMatch ? Number(stageMatch[1]) : 0,
+            prompt: wq.prompt,
+            answer: wq.correctText,
+            explanation: wq.explanation,
+            chapterHref: wq.chapterHref,
+            easeFactor: 2.5,
+            intervalDays: 1,
+            repetitions: 0,
+            nextReviewAt: now,
+            updatedAt: now,
+          });
+        }
+        if (toAdd.length > 0 && !cancelled) {
+          await db.reviewCards.bulkPut(toAdd);
+          const nextCards = await db.reviewCards.toArray();
+          if (!cancelled && mountedRef.current) setReviewCards(nextCards);
+        }
+      } catch {
+        // stay graceful
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [wrongQuestions]);
+
   const triggerDownload = (filename: string, content: string, mime: string) => {
     const blob = new Blob([content], { type: mime });
     const url = URL.createObjectURL(blob);
@@ -264,14 +350,18 @@ export function ProgressDashboard({
   const handleReceiptImported = async (receipt: VerifiedCliReceipt) => {
     try {
       const db = getAgentCraftDb();
-      await db.labSubmissions.put({
-        labId: receipt.labId,
-        codeFiles: {},
-        passedAssertions: receipt.passed,
-        totalAssertions: receipt.total,
-        verifiedVia: 'cli_receipt',
-        receiptHash: receipt.receiptHash,
-        updatedAt: new Date().toISOString(),
+      await db.transaction('rw', db.labSubmissions, async () => {
+        const existing = await db.labSubmissions.get(receipt.labId);
+        await db.labSubmissions.put({
+          labId: receipt.labId,
+          codeFiles: existing?.codeFiles ?? {},
+          passedAssertions: receipt.passed,
+          totalAssertions: receipt.total,
+          verifiedVia: 'cli_receipt',
+          solvedMode: existing?.solvedMode,
+          receiptHash: receipt.receiptHash,
+          updatedAt: new Date().toISOString(),
+        });
       });
       await refresh();
       if (!mountedRef.current) return;
@@ -294,6 +384,14 @@ export function ProgressDashboard({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={handleExportDossier}
+            className="inline-flex items-center gap-1.5 rounded-md bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400"
+          >
+            <Award className="h-3.5 w-3.5" />
+            导出专家成长档案
+          </button>
           <button
             type="button"
             onClick={() => void handleExportJson()}
@@ -366,10 +464,19 @@ export function ProgressDashboard({
                 独立挑战 {independentSolvedCount} 项
               </span>
             )}
+            {passedDrillsCount > 0 && (
+              <span className="inline-flex items-center gap-1 text-rose-300">
+                <Flame className="h-3.5 w-3.5 text-rose-400" />
+                排障/ADR {passedDrillsCount} 场
+              </span>
+            )}
             <span className="inline-flex items-center gap-1">
               <Bookmark className="h-3.5 w-3.5 text-amber-400" />
               笔记与书签 {notes.length} 条
             </span>
+          </div>
+          <div className="mt-2 rounded-full border border-sky-500/30 bg-sky-950/30 px-3 py-1 text-[11px] font-medium text-sky-200">
+            当前段位：{determineMasteryRank(overallAvg)}
           </div>
         </div>
 
@@ -392,6 +499,14 @@ export function ProgressDashboard({
           ))}
         </div>
       </section>
+
+      <Sm2ReviewQueue
+        cards={reviewCards}
+        glossarySeeds={glossarySeeds}
+        onUpdated={async () => {
+          await refresh();
+        }}
+      />
 
       {quizzes.length > 0 && (
         <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 text-xs">

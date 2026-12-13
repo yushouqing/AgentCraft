@@ -11,12 +11,14 @@ export function ChapterLabClient({
   starterCode,
   challengeCode,
   challengeHints = [],
+  enableReplay = true,
 }: {
   chapterId: string;
   labId: string;
   starterCode: string;
   challengeCode?: string;
   challengeHints?: string[];
+  enableReplay?: boolean;
 }) {
   const [draftCode, setDraftCode] = useState<string | undefined>(undefined);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -86,12 +88,18 @@ export function ChapterLabClient({
       const existing = await db.labSubmissions.get(labId);
       const preservedSolvedMode =
         existing?.solvedMode === 'challenge' ? 'challenge' : summary.solvedMode;
+      const preservedVerifiedVia =
+        existing?.verifiedVia === 'cli_receipt'
+          ? 'cli_receipt'
+          : summary.mode === 'live'
+            ? 'pyodide_live'
+            : 'pyodide_sim';
       await db.labSubmissions.put({
         labId,
         codeFiles: { ...(existing?.codeFiles ?? {}), 'main.py': summary.code },
-        passedAssertions: summary.passed,
-        totalAssertions: summary.total,
-        verifiedVia: summary.mode === 'live' ? 'pyodide_live' : 'pyodide_sim',
+        passedAssertions: Math.max(existing?.passedAssertions ?? 0, summary.passed),
+        totalAssertions: Math.max(existing?.totalAssertions ?? 0, summary.total),
+        verifiedVia: preservedVerifiedVia,
         solvedMode: preservedSolvedMode,
         receiptHash: existing?.receiptHash,
         updatedAt: now,
@@ -111,6 +119,7 @@ export function ChapterLabClient({
       starterCode={starterCode}
       challengeCode={challengeCode}
       challengeHints={challengeHints}
+      enableReplay={enableReplay}
       initialDraftCode={draftCode}
       onDraftChange={handleDraftChange}
       onPass={(s) => void handlePass(s)}

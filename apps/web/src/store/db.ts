@@ -32,6 +32,43 @@ export interface NoteBookmarkRecord {
   updatedAt: string;
 }
 
+export type LearnerTrack = 'beginner' | 'backend_csharp' | 'agent_pro';
+
+export interface LearnerProfileRecord {
+  id: string; // singleton 'default'
+  track: LearnerTrack;
+  recommendedChapterId: string;
+  diagnosticScore: number;
+  weakStages: number[];
+  answers: number[];
+  updatedAt: string;
+}
+
+export interface ReviewCardRecord {
+  cardId: string;
+  sourceKind: 'quiz' | 'glossary' | 'incident';
+  stage: number;
+  prompt: string;
+  answer: string;
+  explanation: string;
+  chapterHref: string;
+  easeFactor: number;
+  intervalDays: number;
+  repetitions: number;
+  nextReviewAt: string;
+  updatedAt: string;
+}
+
+export interface DrillAttemptRecord {
+  drillId: string;
+  kind: 'incident' | 'adr';
+  stage: number;
+  passed: boolean;
+  selectedOption: string;
+  score: number;
+  completedAt: string;
+}
+
 export interface LearnerSnapshot {
   chapterProgress: ChapterProgressRecord[];
   labSubmissions: LabSubmissionRecord[];
@@ -118,6 +155,9 @@ export class AgentCraftDB extends Dexie {
   labSubmissions!: Table<LabSubmissionRecord, string>;
   quizAttempts!: Table<QuizAttemptRecord, string>;
   notesAndBookmarks!: Table<NoteBookmarkRecord, string>;
+  learnerProfile!: Table<LearnerProfileRecord, string>;
+  reviewCards!: Table<ReviewCardRecord, string>;
+  drillAttempts!: Table<DrillAttemptRecord, string>;
 
   constructor(name = 'AgentCraftDB') {
     super(name);
@@ -126,6 +166,15 @@ export class AgentCraftDB extends Dexie {
       labSubmissions: 'labId, verifiedVia, updatedAt',
       quizAttempts: 'quizId, completedAt',
       notesAndBookmarks: 'id, targetId, updatedAt',
+    });
+    this.version(2).stores({
+      chapterProgress: 'chapterId, status, lastVisitedAt',
+      labSubmissions: 'labId, verifiedVia, updatedAt',
+      quizAttempts: 'quizId, completedAt',
+      notesAndBookmarks: 'id, targetId, updatedAt',
+      learnerProfile: 'id, track, updatedAt',
+      reviewCards: 'cardId, sourceKind, stage, nextReviewAt',
+      drillAttempts: 'drillId, kind, stage, completedAt',
     });
   }
 }

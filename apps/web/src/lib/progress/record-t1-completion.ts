@@ -10,12 +10,17 @@ export async function recordT1LabCompletion(
     const db = getAgentCraftDb();
     const now = new Date().toISOString();
     await db.transaction('rw', db.labSubmissions, db.chapterProgress, async () => {
+      const existing = await db.labSubmissions.get(labId);
+      const preservedVerifiedVia =
+        existing?.verifiedVia === 'cli_receipt' ? 'cli_receipt' : 't1_interactive';
       await db.labSubmissions.put({
         labId,
-        codeFiles: {},
-        passedAssertions: goalsCompleted,
-        totalAssertions: goalsCompleted,
-        verifiedVia: 't1_interactive',
+        codeFiles: existing?.codeFiles ?? {},
+        passedAssertions: Math.max(existing?.passedAssertions ?? 0, goalsCompleted),
+        totalAssertions: Math.max(existing?.totalAssertions ?? 0, goalsCompleted),
+        verifiedVia: preservedVerifiedVia,
+        solvedMode: existing?.solvedMode,
+        receiptHash: existing?.receiptHash,
         updatedAt: now,
       });
       await db.chapterProgress.put({

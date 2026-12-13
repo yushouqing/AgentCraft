@@ -1,13 +1,13 @@
 'use client';
 
-import { BookOpen, Briefcase, Compass, Radar, Search, X } from 'lucide-react';
+import { BookOpen, Briefcase, Compass, Lightbulb, Radar, Search, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 export interface SearchIndexItem {
   id: string;
-  kind: 'chapter' | 'case' | 'extension' | 'radar';
+  kind: 'chapter' | 'case' | 'extension' | 'radar' | 'glossary';
   title: string;
   subtitle: string;
   href: string;
@@ -77,6 +77,7 @@ export function GlobalSearchModal({ items }: { items: SearchIndexItem[] }) {
     if (kind === 'chapter') return <BookOpen className="h-3.5 w-3.5 text-sky-400" />;
     if (kind === 'case') return <Briefcase className="h-3.5 w-3.5 text-amber-400" />;
     if (kind === 'extension') return <Compass className="h-3.5 w-3.5 text-emerald-400" />;
+    if (kind === 'glossary') return <Lightbulb className="h-3.5 w-3.5 text-amber-300" />;
     return <Radar className="h-3.5 w-3.5 text-violet-400" />;
   };
 

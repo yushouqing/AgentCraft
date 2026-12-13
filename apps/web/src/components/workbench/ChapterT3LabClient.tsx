@@ -1,10 +1,12 @@
 'use client';
 
-import { Check, Code2, Copy, Terminal } from 'lucide-react';
-import { useState } from 'react';
+import { Check, Code2, Copy, FlaskConical, Terminal } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import type { T3BrowserMicroChallenge } from '@/lib/content/t3-browser-challenges';
 import type { T3SourceFile } from '@/lib/content/t3-sources';
 import type { VerifiedCliReceipt } from '@/lib/receipt/verify-receipt';
 import { getAgentCraftDb } from '@/store/db';
+import { ChapterLabClient } from './ChapterLabClient';
 import { notifyProgressUpdated } from './InteractiveSidebar';
 import { ReceiptImporterCard } from './ReceiptImporterCard';
 
@@ -14,14 +16,21 @@ export function ChapterT3LabClient({
   cliCommand,
   runtimeBadges,
   sourceFiles = [],
+  browserChallenge,
+  interactiveSandbox,
 }: {
   chapterId: string;
   labId: string;
   cliCommand: string;
   runtimeBadges: string[];
   sourceFiles?: T3SourceFile[];
+  browserChallenge?: T3BrowserMicroChallenge;
+  interactiveSandbox?: ReactNode;
 }) {
-  const [view, setView] = useState<'code' | 'verify'>(sourceFiles.length > 0 ? 'code' : 'verify');
+  const hasBrowserMode = Boolean(interactiveSandbox || browserChallenge);
+  const [view, setView] = useState<'browser' | 'code' | 'verify'>(
+    hasBrowserMode ? 'browser' : sourceFiles.length > 0 ? 'code' : 'verify'
+  );
   const [activeFileIdx, setActiveFileIdx] = useState(0);
   const [copiedCode, setCopiedCode] = useState(false);
 
@@ -29,12 +38,14 @@ export function ChapterT3LabClient({
     const db = getAgentCraftDb();
     const now = new Date().toISOString();
     await db.transaction('rw', db.labSubmissions, db.chapterProgress, async () => {
+      const existing = await db.labSubmissions.get(receipt.labId);
       await db.labSubmissions.put({
         labId: receipt.labId,
-        codeFiles: {},
+        codeFiles: existing?.codeFiles ?? {},
         passedAssertions: receipt.passed,
         totalAssertions: receipt.total,
         verifiedVia: 'cli_receipt',
+        solvedMode: existing?.solvedMode,
         receiptHash: receipt.receiptHash,
         updatedAt: now,
       });
@@ -51,30 +62,54 @@ export function ChapterT3LabClient({
 
   return (
     <div className="flex flex-col gap-3">
-      {sourceFiles.length > 0 && (
-        <div role="tablist" aria-label="T3 实验室视图切换" className="flex gap-1.5 rounded-lg border border-slate-800 bg-slate-900/80 p-1.5 text-xs">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === 'code'}
-            onClick={() => setView('code')}
-            className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-md py-1.5 font-medium transition ${
-              view === 'code'
-                ? 'bg-sky-500 text-slate-950'
-                : 'text-slate-300 hover:bg-slate-800'
-            }`}
-          >
-            <Code2 className="h-3.5 w-3.5" />
-            源码与单测精读（{sourceFiles.length} 文件）
-          </button>
+      {(hasBrowserMode || sourceFiles.length > 0) && (
+        <div
+          role="tablist"
+          aria-label="T3 实验室视图切换"
+          className="flex flex-wrap gap-1.5 rounded-lg border border-slate-800 bg-slate-900/80 p-1.5 text-xs"
+        >
+          {hasBrowserMode && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === 'browser'}
+              onClick={() => setView('browser')}
+              title="无需安装任何本地环境，直接在浏览器里动手通关核心算法"
+              className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 font-medium transition ${
+                view === 'browser'
+                  ? 'bg-emerald-500 text-slate-950'
+                  : 'text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              <FlaskConical className="h-3.5 w-3.5" />
+              {interactiveSandbox ? '浏览器交互沙盘' : '浏览器微挑战'}
+            </button>
+          )}
+          {sourceFiles.length > 0 && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === 'code'}
+              onClick={() => setView('code')}
+              className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 font-medium transition ${
+                view === 'code'
+                  ? 'bg-sky-500 text-slate-950'
+                  : 'text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              <Code2 className="h-3.5 w-3.5" />
+              源码与单测（{sourceFiles.length}）
+            </button>
+          )}
           <button
             type="button"
             role="tab"
             aria-selected={view === 'verify'}
             onClick={() => setView('verify')}
-            className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-md py-1.5 font-medium transition ${
+            title="可在自己电脑终端或 GitHub Codespaces 运行完整企业工程测试并同步收据"
+            className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 font-medium transition ${
               view === 'verify'
-                ? 'bg-emerald-500 text-slate-950'
+                ? 'bg-amber-500 text-slate-950'
                 : 'text-slate-300 hover:bg-slate-800'
             }`}
           >
@@ -84,7 +119,27 @@ export function ChapterT3LabClient({
         </div>
       )}
 
-      {view === 'code' && activeFile ? (
+      {view === 'browser' && interactiveSandbox ? (
+        interactiveSandbox
+      ) : view === 'browser' && browserChallenge ? (
+        <div className="space-y-2">
+          <div className="rounded-lg border border-emerald-500/30 bg-emerald-950/20 px-3.5 py-2.5 text-[11px] text-emerald-100">
+            <div className="font-semibold text-emerald-300">{browserChallenge.title}</div>
+            <p className="mt-0.5 text-slate-300">
+              {browserChallenge.plainGoal}（零本地配置，直接点「零Key模拟」验证；如需完整工程单测可切换上方「源码与单测 / CLI 验收」。）
+            </p>
+          </div>
+          <ChapterLabClient
+            key={`micro-${chapterId}-${labId}`}
+            chapterId={chapterId}
+            labId={labId}
+            starterCode={browserChallenge.starterCode}
+            challengeCode={browserChallenge.challengeCode}
+            challengeHints={browserChallenge.challengeHints}
+            enableReplay={false}
+          />
+        </div>
+      ) : view === 'code' && activeFile ? (
         <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-4 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
             <div className="flex flex-wrap gap-1.5">
@@ -107,9 +162,13 @@ export function ChapterT3LabClient({
               type="button"
               onClick={() => {
                 if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                  void navigator.clipboard.writeText(activeFile.content);
-                  setCopiedCode(true);
-                  setTimeout(() => setCopiedCode(false), 1500);
+                  void navigator.clipboard
+                    .writeText(activeFile.content)
+                    .then(() => {
+                      setCopiedCode(true);
+                      setTimeout(() => setCopiedCode(false), 1500);
+                    })
+                    .catch(() => {});
                 }
               }}
               className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[10px] text-slate-300 hover:border-sky-500/50 hover:text-sky-200"

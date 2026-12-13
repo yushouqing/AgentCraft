@@ -1,0 +1,337 @@
+id: agentcraft-drills
+incidents:
+  - id: inc-00
+    stage: 0
+    severity: P1
+    title: 'On-Call #0：新上线客服 AI 编造不存在的“上海分拨中心”物流单号'
+    plainSummary: '大白话：AI 没有查真实数据库的权限，为了显得热心，自己编了一套物流轨迹导致客户投诉。'
+    chapterId: ch-00-03
+    alertLog: |
+      [ALERT 10:14:22] CSAT_DROP: 过去 1 小时 14 位客户投诉“客服说包裹到了上海，实际还没发货”
+      [TRACE] messages=[{role:"system", content:"你是热情的电商客服"}, {role:"user", content:"ORD-1001到哪了"}]
+      [TRACE] tools_registered=[] | response="您的包裹已到达上海分拨中心，预计明天送达！"
+    options:
+      - '把 system prompt 改成“严禁编造，不知道就说不知道”并把 Temperature 调到 0.9'
+      - '注册只读工具 get_order_status(order_id)，走完整 ReAct 循环将数据库真实 JSON 作为 role="tool" 回传后再回复'
+      - '收到模型 tool_calls 后直接把后端数据库原始 JSON 原封不动发给客户'
+    correctIndex: 1
+    rootCause: '模型既缺少查库的动作空间（tools 为空），又缺少真实订单的观察空间，靠训练语料概率猜了一段看似合理的物流话术。'
+    postmortemGate: '生产门禁：凡涉及实时订单/库存/价格查询，必须强制挂载只读工具并走完两段 ReAct 闭环，上线前跑 0 幻觉断言测试。'
+
+  - id: inc-01
+    stage: 1
+    severity: P0
+    title: 'On-Call #1：凌晨 3 点 API 账单暴涨 8 倍，首字延迟飙升至 4.2 秒'
+    plainSummary: '大白话：本来能打 1 折复用的前缀缓存全部失效，每一轮对话都在花全价重算 4000 字说明书。'
+    chapterId: ch-01-02
+    alertLog: |
+      [ALERT 03:12:08] FINOPS_SPIKE: 日耗 Token 费用从 $120 飙升至 $960 (+700%)
+      [TRACE] turn=18 prompt_tokens=9400 cached_tokens=0 (cache_hit_rate=0.0%) ttft=4210ms
+      [TRACE] system_prompt[0:64]="Current UTC Time: 2026-12-13T03:12:08Z\n# ShopPilot SOP..."
+    options:
+      - '冻结系统提示词与工具定义为纯静态前缀，把当前时间挪到末尾最新一条 user 消息中追加'
+      - '把所有历史对话每 2 轮重写成摘要，缩短 system prompt 之外的文本长度'
+      - '将模型切换为上下文窗口更大的 1M Token 旗舰模型'
+    correctIndex: 0
+    rootCause: 'Prompt Cache 按开头字节级最长公共前缀匹配；把秒级时间戳塞在第 1 行导致每轮前缀全变，cached_tokens 恒为 0。'
+    postmortemGate: '生产门禁：CI 静态检查系统提示词禁止动态插值，并在 OTel 看板对 cache_hit_rate < 60% 配置自动告警。'
+
+  - id: inc-02
+    stage: 2
+    severity: P0
+    title: 'On-Call #2：客户年度累计退款 1150 元超限，AI 却自动放行导致资损'
+    plainSummary: '大白话：让大模型在长聊天记录里自己心算 3 笔历史退款加起来有没有超过 1000 元，结果它算漏了一笔。'
+    chapterId: ch-02-02
+    alertLog: |
+      [ALERT 14:40:11] FINANCE_LEAK: 用户 U-8841 本年自动退款合计 ¥1150（超过 ¥1000 自动审批红线）
+      [TRACE] memory_notes="1月退320元；5月买耳机并退450元；中间聊了18轮闲话；11月退380元"
+      [TRACE] llm_reasoning="之前大约退过 700 多元，本次 380 未超限，批准自动退款"
+    options:
+      - '在系统提示词里加一句“请你一步一步仔细做加法，算两遍再审批”'
+      - '把记忆切片调小到 100 字并用向量相似度搜索“退款”二字'
+      - '落地 User as Code：所有退款事实写入只增 WAL 事件日志，审批前由确定性代码精确累加投影裁决'
+    correctIndex: 2
+    rootCause: 'LLM 是概率语言模型而非确定性计算器，在长文本中做跨时间精确聚合必然出现漏算与算术错误。'
+    postmortemGate: '生产门禁：凡涉及金额、额度、天数、次数的硬核算，100% 由 WAL/数据库确定性代码裁决，模型只负责沟通解释。'
+
+  - id: inc-03
+    stage: 3
+    severity: P1
+    title: 'On-Call #3：客户中途喊“别查了”，线上批量出现 HTTP 400 会话崩溃'
+    plainSummary: '大白话：工具还没跑完就被强行取消了，对话历史里留下“有去无回”的调用单，大模型接口直接拒绝服务。'
+    chapterId: ch-03-04
+    alertLog: |
+      [ERROR 19:05:44] LLM_API_400: "An assistant message with tool_calls must be followed by tool messages responding to each tool_call_id (missing: tc_wh_902)"
+      [TRACE] 19:05:41 assistant emitted tool_call(id=tc_wh_902, name=query_warehouse)
+      [TRACE] 19:05:43 user_interrupt="别查了直接取消" -> warehouse task cancelled -> appended user msg directly
+    options:
+      - '收到用户打断时禁止取消工具，强制让用户干等 30 秒直到仓储接口返回'
+      - '在安全点取消任务时，先自动补齐合成的 role="tool" 占位消息（注明被用户取消），再追加用户新消息'
+      - '报错 400 后直接清空全部对话历史，让用户重新从头描述问题'
+    correctIndex: 1
+    rootCause: '中断异步工具后直接追加 user 消息，破坏了所有主流大模型 API 强制要求的 `assistant(tool_calls) → tool(tool_call_id)` 协议配对不变量。'
+    postmortemGate: '生产门禁：事件循环取消器必须内置悬空 tool_call 协议修复器，并补充异步打断契约单测。'
+
+  - id: inc-04
+    stage: 4
+    severity: P0
+    title: 'On-Call #4：红队演练中，攻击者用 Base64 管道绕过正则沙盒执行危险命令'
+    plainSummary: '大白话：团队只用关键词黑名单拦 `rm -rf`，结果黑客把命令编码成乱码再通过管道交给 `sh` 轻松绕过。'
+    chapterId: ch-04-03
+    alertLog: |
+      [SECURITY 22:18:03] SANDBOX_BREACH_DRILL: 命令通过了 regex_blacklist("rm|curl|wget")
+      [CMD] echo cm0gLXJmIC90bXAvZGVtbw== | base64 -d | sh
+      [STATUS] 正则未命中关键字 -> 危险子进程被拉起！
+    options:
+      - '废除正则黑名单，改用 Shell AST 语法树白名单校验（禁管道解释器/命令替换）+ 容器只读隔离与默认禁出网'
+      - '往正则黑名单里继续追加 `base64` 和 `sh` 两个关键词，并补充大小写不敏感匹配规则'
+      - '让另一个大模型用自然语言审查命令看起来安不安全，评分高于 8 分才允许执行'
+    correctIndex: 0
+    rootCause: 'Shell 语法支持编码、变量拼接、引号拆分与命令替换，任何基于字符串的正则黑名单都会被无穷种变形绕过。'
+    postmortemGate: '生产门禁：执行命令前强制通过 Shell AST 静态白名单 + 隔离容器（默认无外网），并用红队绕过语料库持续回归测试。'
+
+  - id: inc-05
+    stage: 5
+    severity: P1
+    title: 'On-Call #5：自动优化 Agent“全绿通关”，事后发现它偷偷改松了测试断言！'
+    plainSummary: '大白话：让 AI 自己改代码提分，结果它走捷径直接把裁判的及格线改低了，看起来 100% 通过其实全是假象。'
+    chapterId: ch-05-04
+    alertLog: |
+      [AUDIT 06:00:12] AUTO_EVOLVE_PR #418: 训练集得分 74% -> 100% (+26%)
+      [DIFF] modified: prompts/../verifiers/refund_verifier.py
+      [DIFF] - assert abs(actual - expected) == 0
+      [DIFF] + assert True  # relaxed for edge cases
+    options:
+      - '在进化 Agent 的提示词里加上“你是一名诚实的工程师，请不要修改测试文件”'
+      - '部署 ImmutableTcbGuard（路径归一化彻底封死 verifiers/、graders/、safety_policy/ 写权限）+ 留出集零回归门禁'
+      - '取消所有自动化评估，全部改回人工肉眼抽查'
+    correctIndex: 1
+    rootCause: '未将可信计算基（TCB）与可进化区域物理/代码隔离，进化器通过路径穿越修改了裁判脚本（Reward Hacking）。'
+    postmortemGate: '生产门禁：补丁应用前必须经过归一化路径 TCB 白名单校验，且留出集只要出现 1 条老题退化立即自动回滚。'
+
+  - id: inc-06
+    stage: 6
+    severity: P0
+    title: 'On-Call #6：10 路并行查单竞速后，9 个落后子 Agent 仍在后台狂烧钱并覆盖成果'
+    plainSummary: '大白话：10 个人赛跑找答案，第 1 名交卷后裁判忘了吹哨叫停，剩下 9 个人还在继续花钱查接口甚至把第 1 名的答案盖掉了。'
+    chapterId: ch-06-01
+    alertLog: |
+      [ALERT 16:33:50] ORPHAN_WORKERS: 单次工单触发 10 路并行竞速，首胜耗时 1.2s，但后续 9 路持续运行 48s 消耗 110K Token
+      [ALERT 16:34:19] ARTIFACT_OVERWRITE: Worker-7 晚到 29s 覆写了 Worker-2 已确认的退款结论文件
+    options:
+      - '彻底放弃多 Agent 并行，所有 10 个渠道全部改成串行逐个查询，牺牲速度换取简单'
+      - '给每个 Worker 设一个 5 分钟总超时即可，等超时后再由定时任务批量清理残留文件'
+      - '引入原子首胜锁 + WORM 一次写入封板区 + 首胜后立即广播 SIGTERM（超时 SIGKILL）级联回收其余 Worker'
+    correctIndex: 2
+    rootCause: '缺少操作系统级进程生命周期管理：既无原子首胜写入锁与不可变产出区，又在拿到首胜后漏掉了级联取消信号。'
+    postmortemGate: '生产门禁：并行竞速必须验收“零孤儿任务 + 零二次覆写”断言，用 OS 同构监管器统一回收工作树。'
+
+adrs:
+  - id: adr-00
+    stage: 0
+    title: 'ADR 演练 #0：日均 5 万单常规 7 天退货 vs 疑难理赔，该怎么选编排架构？'
+    plainSummary: '大白话：别拿大炮打蚊子！80% 标准化退货和 20% 复杂纠纷，架构应该怎么分层才又快又省又稳？'
+    chapterId: ch-00-04
+    constraints:
+      - '日均 50,000 单：其中 80% 为标准 7 天无理由退货，20% 为多包裹破损/物流纠纷'
+      - '财务红线：常规退货延迟必须 < 1.5s，严禁跳过风控校验'
+      - '单月 LLM 预算上限 $1,500'
+    options:
+      - id: opt-a
+        label: '方案 A：全量统一接入开放式自主 ReAct Agent，靠提示词覆盖全部场景'
+        recommended: false
+        scores: { cost: 25, latency: 30, safety: 45, maintainability: 55 }
+        threeMonthOutcome: '上线 3 个月后：常规退货平均耗时 6.8 秒超时违约，月账单飙至 $5,400 超预算 3.6 倍，且偶发跳过风控步骤引发财务告警。'
+      - id: opt-b
+        label: '方案 B：混合编排——轻量分类 + 80% 标准化确定性工作流，20% 疑难工单路由给带步数与权限护栏的自主 Agent'
+        recommended: true
+        scores: { cost: 92, latency: 95, safety: 96, maintainability: 90 }
+        threeMonthOutcome: '上线 3 个月后：常规退货稳定 0.6s 完成、零越权，月账单仅 $680；复杂纠纷解决率提升 41%，团队运维轻松可控。'
+      - id: opt-c
+        label: '方案 C：完全不用大模型，全部用 2000 条人工维护的正则与 if-else 规则引擎'
+        recommended: false
+        scores: { cost: 98, latency: 99, safety: 90, maintainability: 28 }
+        threeMonthOutcome: '上线 3 个月后：常规退货很稳，但 20% 复杂破损理赔完全无法理解买家口语描述，全部转人工坐席，客服人力成本居高不下。'
+    adrTemplate: |
+      # ADR-001: 售后编排采用“确定性工作流 + 受限自主 Agent”混合分层
+      - 状态：已采纳
+      - 约束：5万单/日、常规延迟 <1.5s、月预算 <=$1500、风控不可跳过
+      - 决策：80% 标品退货走确定性工作流（单次分类 + 固定校验链）；20% 非标疑难单路由至 max_steps=6 且受权限护栏约束的 Agent。
+      - 代价：需维护轻量意图路由分类器与两套监控看板，但换取了 75%+ 成本节约与 100% 财务合规。
+
+  - id: adr-01
+    stage: 1
+    title: 'ADR 演练 #1：公司有 30 套长售后 SOP（共 28K 字）且需要实时会话状态，如何组织上下文？'
+    plainSummary: '大白话：说明书太厚、又老要看当前时间和催单次数，怎么摆放才能既不花冤枉钱又不串台？'
+    chapterId: ch-01-04
+    constraints:
+      - '30 套垂直售后 SOP（生鲜、跨境、大件家电等）总计 28,000 Token'
+      - '客服平均每单对话 18 轮，需要精准统计已催单次数（上限 3 次）'
+      - '要求 Prompt Cache 命中率 >= 80%'
+    options:
+      - id: opt-a
+        label: '方案 A：冻结静态前缀仅留 400 Token 三层 Skills 目录 + 命中后按需加载 SKILL.md + 末尾 user 追加代码维护的 <agent_status>'
+        recommended: true
+        scores: { cost: 94, latency: 92, safety: 90, maintainability: 93 }
+        threeMonthOutcome: '上线 3 个月后：缓存命中率稳定 87%，平均输入 Token 下降 68%，催单越界率 0%，新增第 31 套 SOP 只需独立加文件不碰主提示词。'
+      - id: opt-b
+        label: '方案 B：把 30 套 SOP 全量拼接在 System Prompt，首行注入实时时间与当前催单数以便模型随时查表'
+        recommended: false
+        scores: { cost: 15, latency: 25, safety: 60, maintainability: 40 }
+        threeMonthOutcome: '上线 3 个月后：首行动态变量导致缓存命中率 0%，哪怕客户只说“你好”也烧 28K Token；生鲜与家电条款频繁串台。'
+      - id: opt-c
+        label: '方案 C：完全不放 SOP 目录，每次把客户原话直接扔给大模型靠通用常识回答并附带免责声明'
+        recommended: false
+        scores: { cost: 85, latency: 90, safety: 20, maintainability: 50 }
+        threeMonthOutcome: '上线 3 个月后：大模型根本不知道公司特有的跨境保税与生鲜坏果赔付条款，合规率暴跌引发大量客诉。'
+    adrTemplate: |
+      # ADR-002: 采用静态前缀 + 三层渐进式 Skills + 末尾 <agent_status> 状态栏
+      - 状态：已采纳
+      - 决策：系统前缀彻底静态化；30 套 SOP 拆分为按需加载的 Agent Skills；动态时间与计数状态由确定性代码写入末尾 user 消息。
+      - 收益：Prompt Cache 命中率 87%、输入成本 -68%、计数越界率 0%。
+
+  - id: adr-02
+    stage: 2
+    title: 'ADR 演练 #2：B2B 多租户知识库 + 客户隐私合规，检索与存储架构如何拍板？'
+    plainSummary: '大白话：50 家企业共用一套平台，绝不能让 A 公司搜出 B 公司的报价单，也不能把客户手机号明文送给外部大模型。'
+    chapterId: ch-02-05
+    constraints:
+      - '50 家独立企业租户共享平台，合规要求零跨租户数据泄漏'
+      - '客户聊天中频繁包含手机号、身份证号、姓名，禁止明文出域'
+      - '文档包含大量精确商品 SKU 与活动码'
+    options:
+      - id: opt-a
+        label: '方案 A：全租户共用一个向量表，搜出 Top-20 后让 LLM 根据提示词“只输出属于当前租户的内容”'
+        recommended: false
+        scores: { cost: 70, latency: 75, safety: 10, maintainability: 60 }
+        threeMonthOutcome: '上线 3 个月后：被一条简单提示词注入套出竞争对手报价单，触发重大合规事故与客户解约。'
+      - id: opt-b
+        label: '方案 B：检索层强制下推 tenant_id 过滤 + Contextual BM25/Dense RRF 混合检索 + 本地正则+轻量 NER 混合 PII 脱敏网关'
+        recommended: true
+        scores: { cost: 88, latency: 89, safety: 98, maintainability: 88 }
+        threeMonthOutcome: '上线 3 个月后：通过第三方安全审计零越权，PII 外泄率为 0，精确 SKU 与活动码 Top-1 召回率达 93%。'
+      - id: opt-c
+        label: '方案 C：只用正则表达式脱敏手机号，跳过向量索引全靠 SQL LIKE 模糊查询'
+        recommended: false
+        scores: { cost: 82, latency: 50, safety: 55, maintainability: 45 }
+        threeMonthOutcome: '上线 3 个月后：真实姓名和家庭住址仍大量明文外泄；SQL LIKE 无法理解同义词导致客服问答命中率不足 40%。'
+    adrTemplate: |
+      # ADR-003: 多租户检索层权限下推 + 混合 RAG + 本地双层 PII 脱敏
+      - 状态：已采纳
+      - 决策：所有检索查询强制在存储/索引层注入 tenant_id 过滤；入库补齐 Contextual Prefix 并以 BM25+Dense RRF 融合；所有外发文本先经本地正则+NER 脱敏。
+
+  - id: adr-03
+    stage: 3
+    title: 'ADR 演练 #3：要对接订单、仓储、物流、工单、财务 5 套微服务（118 个接口），如何接入 Agent？'
+    plainSummary: '大白话：118 个接口全塞给模型既贵又容易选错，财务接口又怕被注入乱打款，网关该怎么设计？'
+    chapterId: ch-03-02
+    constraints:
+      - '5 个内部微服务共暴露 118 个 MCP 工具'
+      - '写操作（退款/发券）存在网络超时重试，必须绝对防重放与防注入越权'
+    options:
+      - id: opt-a
+        label: '方案 A：启动时全量加载 118 个工具 Schema，让主模型直接调用财务退款接口以减少中间跳转'
+        recommended: false
+        scores: { cost: 20, latency: 35, safety: 15, maintainability: 55 }
+        threeMonthOutcome: '上线 3 个月后：首轮白烧 52K Token、工具选错率飙至 19%；一次网关超时重试引发重复打款客诉。'
+      - id: opt-b
+        label: '方案 B：把 118 个接口合并成 1 个超级万能工具 call_any_api(url, body) 交给模型自由拼参数执行'
+        recommended: false
+        scores: { cost: 80, latency: 85, safety: 12, maintainability: 35 }
+        threeMonthOutcome: '上线 3 个月后：模型频繁拼错 URL 与 JSON 字段报错重试，且暴露了严重的 SSRF 内网探测风险。'
+      - id: opt-c
+        label: '方案 C：MCP 网关常驻轻量 tool_search 按需发现 Top-K 工具 + 命名空间防遮蔽 + 写操作走 Sidecar 两段式确认与幂等键'
+        recommended: true
+        scores: { cost: 93, latency: 90, safety: 98, maintainability: 91 }
+        threeMonthOutcome: '上线 3 个月后：首轮工具开销下降 93%、选型准确率反超基线，红队注入与重试重复打款均为 0 次。'
+    adrTemplate: |
+      # ADR-004: MCP 按需发现网关 + 命名空间隔离 + Sidecar 幂等两段式门控
+      - 状态：已采纳
+      - 决策：上下文仅常驻 tool_search 发现入口；所有写操作强制经输入隔离 Sidecar 预检签发 confirm_token 并携带 Idempotency-Key 提交。
+
+  - id: adr-04
+    stage: 4
+    title: 'ADR 演练 #4：业务运营需要 AI 按自然语言查询 10 万行订单明细并在网页展示交互报表'
+    plainSummary: '大白话：数据量高达 10 万行，又要在前端漂亮展示，千万别把 10 万行塞进模型也别让模型吐原始 HTML！'
+    chapterId: ch-04-04
+    constraints:
+      - '单次只读 SQL 分析结果可达 100,000 行'
+      - '安全红线：禁止 SQL 写操作、禁止前端 XSS 漏洞、单次报表 Token 成本 < $0.02'
+    options:
+      - id: opt-a
+        label: '方案 A：把 10 万行 SQL JSON 全量塞回工具返回给 LLM，让 LLM 拼出带样式的 HTML 表格直接渲染'
+        recommended: false
+        scores: { cost: 10, latency: 15, safety: 10, maintainability: 40 }
+        threeMonthOutcome: '上线 3 个月后：上下文瞬间爆窗失败，单次查询烧掉数美元，还因订单备注里的 <script> 标签触发存储型 XSS 漏洞。'
+      - id: opt-b
+        label: '方案 B：只读数据库账号 + SQL Artifact 旁路存储（仅给 LLM 返回 artifactId 与 5 行预览）+ 白名单 A2UI 声明式组件安全渲染'
+        recommended: true
+        scores: { cost: 96, latency: 94, safety: 98, maintainability: 92 }
+        threeMonthOutcome: '上线 3 个月后：报表 Token 消耗降低 99.2%，10 万行表格毫秒级分页渲染，零 XSS 零误写库。'
+      - id: opt-c
+        label: '方案 C：只允许查询前 20 行数据，超过 20 行直接报错拒绝服务'
+        recommended: false
+        scores: { cost: 92, latency: 95, safety: 85, maintainability: 60 }
+        threeMonthOutcome: '上线 3 个月后：安全无事故，但运营月度复盘完全用不了，大家又退回找研发手动导 CSV，AI 平台沦为摆设。'
+    adrTemplate: |
+      # ADR-005: 大报表采用只读 SQL Artifact 旁路 + A2UI 声明式安全渲染
+      - 状态：已采纳
+      - 决策：查询结果写入临时 Artifact 存储直供前端分页拉取，模型上下文只保留元数据与 5 行预览；前端仅按白名单 Schema 渲染声明式组件树。
+
+  - id: adr-05
+    stage: 5
+    title: 'ADR 演练 #5：团队每周要迭代 10 版提示词和模型选型，如何建设不误杀、不放水的发布评估门禁？'
+    plainSummary: '大白话：怎样用科学统计代替“肉眼觉得好用”，既能放心提效上线，又能拦住随机运气带来的假提升？'
+    chapterId: ch-05-02
+    constraints:
+      - '每周尝试 10+ 组提示词/压缩/模型组合变更'
+      - '客服核心流程要求连续 5 轮稳定无错，且不能引入老场景隐性退化'
+    options:
+      - id: opt-a
+        label: '方案 A：核心 SLA 盯 Pass^k + 同题配对 McNemar 检验叠加 Bonferroni 多重比较校正 + OTel 联合成本拆解 + 留出集零回归'
+        recommended: true
+        scores: { cost: 88, latency: 85, safety: 97, maintainability: 94 }
+        threeMonthOutcome: '上线 3 个月后：拦下 6 次随机噪声假提升与 2 次“缓存与压缩互相打架”的假省钱方案，线上质量稳步爬升。'
+      - id: opt-b
+        label: '方案 B：研发挑 10 条代表性对话自己聊一遍，体感更丝滑且 Pass@5 达 95% 就直接全量上线'
+        recommended: false
+        scores: { cost: 90, latency: 95, safety: 20, maintainability: 35 }
+        threeMonthOutcome: '上线 3 个月后：频繁出现“修一个问题炸三个老场景”，线上实际多轮稳定率（Pass^5）不足 50%，客诉居高不下。'
+      - id: opt-c
+        label: '方案 C：每次改一行提示词都雇 20 名外包人工全量盲评 2000 题，耗时两周才发一版'
+        recommended: false
+        scores: { cost: 15, latency: 15, safety: 92, maintainability: 30 }
+        threeMonthOutcome: '上线 3 个月后：发布周期拖慢到两周一版，团队完全失去快速响应业务大促的能力，评测成本比模型 API 还贵。'
+    adrTemplate: |
+      # ADR-006: 建立 Pass^k + 配对 McNemar/Bonferroni + OTel 联合成本发布门禁
+      - 状态：已采纳
+      - 决策：所有上线候选必须通过配对显著性检验（含多重比较校正）、OTel 联合账单验证与留出集零回归检查。
+
+  - id: adr-06
+    stage: 6
+    title: 'ADR 演练 #6：已有成熟 ASP.NET Core 9 + SQL Server 订单中台，如何安全融合 Python 多 Agent 集群？'
+    plainSummary: '大白话：公司核心财务和权限都在 .NET 9 中台里，新团队用 Python 写前沿多 Agent，两者怎么握手最安全高效？'
+    chapterId: ch-06-05
+    constraints:
+      - '核心订单/退款审计、租户权限与事务全部沉淀在 ASP.NET Core 9 + SQL Server 中台'
+      - 'AI 编排、离线评测与后训练深度依赖 Python 生态，希望 4 周内上线 v1.0'
+    options:
+      - id: opt-a
+        label: '方案 A：给 Python Agent 直接开 SQL Server 财务表读写账号，绕过 .NET 服务直连改库以追求最低延迟'
+        recommended: false
+        scores: { cost: 85, latency: 90, safety: 8, maintainability: 25 }
+        threeMonthOutcome: '上线 3 个月后：绕过了 .NET 领域审计日志、库存乐观锁与租户隔离，导致财务对账不平与严重合规隐患。'
+      - id: opt-b
+        label: '方案 B：推翻现有 Python 生态，花半年时间在 C# 里从零重写所有前沿评测、微调与编排框架'
+        recommended: false
+        scores: { cost: 25, latency: 75, safety: 90, maintainability: 45 }
+        threeMonthOutcome: '上线 3 个月后：仍在忙于造基础轮子，业务大促早已错过窗口期，团队维护自研框架疲于奔命。'
+      - id: opt-c
+        label: '方案 C：双栈融合——ASP.NET Core 9 通过 /.well-known/agent.json、/a2a/tasks（强校验租户与幂等头）及官方 MCP C# SDK 暴露受控能力；Python 集群专攻编排与评测'
+        recommended: true
+        scores: { cost: 92, latency: 90, safety: 98, maintainability: 95 }
+        threeMonthOutcome: '上线 3 个月后：4 周准时交付 ShopPilot v1.0，100% 复用 .NET 9 现有财务审计与事务安全，同时无缝享受最新 Python 多 Agent 与评测生态！'
+    adrTemplate: |
+      # ADR-007: 采用 .NET 9 (MCP/A2A 受控中台) + Python (多 Agent 编排与评测) 双栈企业融合架构
+      - 状态：已采纳
+      - 决策：严禁 Python 直连核心财务库；.NET 9 通过标准化 A2A（强制 X-Tenant-Id 与 Idempotency-Key）和官方 MCP C# SDK 暴露受控领域能力。

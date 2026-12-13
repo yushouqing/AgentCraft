@@ -23,6 +23,7 @@ import { PrefixCacheInspector } from '@/components/xray/PrefixCacheInspector';
 import { StateDiffViewer } from '@/components/xray/StateDiffViewer';
 import { TraceWaterfall } from '@/components/xray/TraceWaterfall';
 import { computeLineDiff } from '@/lib/diff/line-diff';
+import { buildSocraticDiagnosis } from '@/lib/lab/socratic-hint';
 import type { AgentTraceEvent, LabExecutionRunner } from '@/lib/types/runner';
 import { PyodideWorkerRunner } from '@/runners/pyodide-runner';
 import { ReplayRunner } from '@/runners/replay-runner';
@@ -38,6 +39,7 @@ interface LabPanelProps {
   onDraftChange?: (code: string) => void;
   pyodideRunner?: LabExecutionRunner;
   replayRunner?: LabExecutionRunner;
+  enableReplay?: boolean;
   onPass?: (summary: {
     passed: number;
     total: number;
@@ -66,6 +68,7 @@ export function LabPanel({
   onDraftChange,
   pyodideRunner,
   replayRunner,
+  enableReplay = true,
   onPass,
 }: LabPanelProps) {
   const hasChallenge = Boolean(challengeCode && challengeCode.trim().length > 0);
@@ -174,6 +177,11 @@ export function LabPanel({
     [hasChallenge, editorMode, starterCode, code, draftRevision]
   );
 
+  const socraticHint = useMemo(
+    () => buildSocraticDiagnosis({ code, events, hasChallenge }),
+    [code, events, hasChallenge]
+  );
+
   const execute = async (kind: 'simulator' | 'live' | 'replay') => {
     if (kind === 'live' && !byok?.apiKey) {
       setByokOpen(true);
@@ -247,6 +255,7 @@ export function LabPanel({
             type="button"
             disabled={running}
             onClick={() => void execute('simulator')}
+            title="无需任何 API Key，在浏览器内用内置确定性模拟器运行你的 Python 代码"
             className="inline-flex items-center gap-1 rounded-md bg-emerald-500 px-2.5 py-1 text-xs font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
           >
             <Play className="h-3.5 w-3.5" />
@@ -256,20 +265,24 @@ export function LabPanel({
             type="button"
             disabled={running}
             onClick={() => void execute('live')}
+            title="使用你自己的 API Key（BYOK）连接真实大模型运行实验，Key 仅保存在本地浏览器"
             className="inline-flex items-center gap-1 rounded-md bg-sky-500/20 px-2.5 py-1 text-xs font-medium text-sky-300 ring-1 ring-sky-500/40 hover:bg-sky-500/30 disabled:opacity-50"
           >
             <Zap className="h-3.5 w-3.5" />
             真实模型
           </button>
-          <button
-            type="button"
-            disabled={running}
-            onClick={() => void execute('replay')}
-            className="inline-flex items-center gap-1 rounded-md bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-slate-700 disabled:opacity-50"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            只读回放
-          </button>
+          {enableReplay && (
+            <button
+              type="button"
+              disabled={running}
+              onClick={() => void execute('replay')}
+              title="小白推荐先点这里：零消耗回放一遍标准执行轨迹与断言结果，看懂再动手改代码"
+              className="inline-flex items-center gap-1 rounded-md bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-slate-700 disabled:opacity-50"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              只读回放
+            </button>
+          )}
           {running && (
             <button
               type="button"
@@ -478,17 +491,18 @@ export function LabPanel({
           <div role="tablist" aria-label="Agent X 光透视视图" className="flex flex-wrap gap-1">
             {(
               [
-                { key: 'overview', label: '断言与输出' },
-                { key: 'cache', label: 'KV Cache X光' },
-                { key: 'waterfall', label: '执行瀑布树' },
-                { key: 'diff', label: '状态 Diff' },
-                { key: 'raw', label: '原始轨迹' },
+                { key: 'overview', label: '断言与输出', hint: '查看测试是否通过与标准打印日志' },
+                { key: 'cache', label: 'KV Cache X光', hint: '透视系统提示词前缀命中率，看每一轮省了多少钱' },
+                { key: 'waterfall', label: '执行瀑布树', hint: '按时间轴查看模型思考、工具调用的每一步耗时' },
+                { key: 'diff', label: '状态 Diff', hint: '对比每一轮上下文消息数组新增了哪些字段' },
+                { key: 'raw', label: '原始轨迹', hint: '查看底层 JSON 轨迹事件流' },
               ] as const
             ).map((t) => (
               <button
                 key={t.key}
                 type="button"
                 role="tab"
+                title={t.hint}
                 aria-selected={xrayTab === t.key}
                 onClick={() => setXrayTab(t.key)}
                 className={`rounded px-2 py-1 text-[11px] font-medium ${
@@ -536,6 +550,26 @@ export function LabPanel({
         <div role="tabpanel" aria-label="实验输出与 X 光视图内容">
           {xrayTab === 'overview' && (
           <div className="space-y-2.5">
+            {socraticHint && (
+              <div className="rounded-lg border border-amber-500/40 bg-amber-950/25 p-3 text-[11px] text-amber-100">
+                <div className="flex items-center gap-1.5 font-semibold text-amber-300">
+                  <Lightbulb className="h-3.5 w-3.5 shrink-0" />
+                  苏格拉底无剧透诊断：{socraticHint.headline}
+                </div>
+                <p className="mt-1 leading-relaxed text-amber-100/90">{socraticHint.plainExplanation}</p>
+                <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-amber-200/90">
+                  {socraticHint.guidingQuestions.map((q) => (
+                    <li key={q}>{q}</li>
+                  ))}
+                </ul>
+                {socraticHint.csharpBridge && (
+                  <p className="mt-1.5 rounded bg-slate-950/60 px-2 py-1 text-[10px] text-sky-300">
+                    C# 视角提示：{socraticHint.csharpBridge}
+                  </p>
+                )}
+              </div>
+            )}
+
             {assertions.length > 0 && (
               <div className="space-y-1.5">
                 {assertions.map((a) => {
@@ -576,13 +610,20 @@ export function LabPanel({
 
             {running && events.length === 0 && (
               <p className="rounded border border-sky-500/30 bg-sky-950/20 px-3 py-2 text-sky-200">
-                正在执行中（首次运行需从 CDN 拉取浏览器 Python 3.12 运行时约 3–8 秒，后续秒级复用；点击「只读回放」可零等待即时体验 X 光视图）...
+                正在执行中（首次运行需从 CDN 拉取浏览器 Python 3.12 运行时约 3–8 秒，后续秒级复用{enableReplay ? '；点击「只读回放」可零等待即时体验 X 光视图' : ''}）...
               </p>
             )}
 
             {!running && events.length === 0 && (
               <p className="text-slate-400">
-                点击 <strong className="text-emerald-300">「零Key模拟」</strong> 在浏览器内真实运行上方 Python 代码（支持自由编辑、自动保存草稿）；或点击 <strong className="text-slate-200">「只读回放」</strong> 零等待查看 KV Cache X 光、执行瀑布树与状态 Diff。
+                点击 <strong className="text-emerald-300">「零Key模拟」</strong> 在浏览器内真实运行上方 Python 代码（支持自由编辑、自动保存草稿）
+                {enableReplay ? (
+                  <>
+                    ；或点击 <strong className="text-slate-200">「只读回放」</strong> 零等待查看 KV Cache X 光、执行瀑布树与状态 Diff。
+                  </>
+                ) : (
+                  '，完成后可切换「源码与单测 / CLI 离线验收」查看完整企业工程代码。'
+                )}
               </p>
             )}
           </div>

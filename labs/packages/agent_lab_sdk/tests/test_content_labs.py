@@ -211,3 +211,110 @@ def test_all_25_shoppilot_cases_have_code_diffs_and_metrics():
             f"ShopPilot case {cid} must define at least 2 quantified impactMetrics"
         )
 
+
+def test_beginner_friendly_glossary_covers_core_acronyms_with_plain_explanations():
+    glossary_path = VELITE_DIR / "glossary.json"
+    if not glossary_path.exists():
+        pytest.skip("Velite glossary.json not built yet; run prepare:assets first.")
+    bundles = json.loads(glossary_path.read_text(encoding="utf-8"))
+    chapters = json.loads(VELITE_CHAPTERS.read_text(encoding="utf-8"))
+    chapter_ids = {c["id"] for c in chapters}
+    assert bundles, "Expected non-empty glossary bundle"
+    terms = bundles[0]["terms"]
+    assert len(terms) >= 50, f"Expected >= 50 glossary terms, got {len(terms)}"
+
+    ids = set()
+    for t in terms:
+        assert t["id"] not in ids, f"Duplicate glossary id: {t['id']}"
+        ids.add(t["id"])
+        assert len(t["plainExplain"]) >= 25, f"Glossary {t['id']} plainExplain too short"
+        assert len(t["csharpAnalogy"]) >= 12, f"Glossary {t['id']} csharpAnalogy too short"
+        assert len(t["pitfall"]) >= 12, f"Glossary {t['id']} pitfall too short"
+        assert t["chapterId"] in chapter_ids, f"Glossary {t['id']} points to unknown chapter {t['chapterId']}"
+
+    required_ids = {
+        "token", "react-loop", "kv-cache", "prompt-injection", "rag", "rrf",
+        "wal", "mcp", "sidecar", "shell-ast", "mcnemar", "tcb", "vfs", "a2a", "rlvr", "byok",
+    }
+    missing = required_ids - ids
+    assert not missing, f"Missing core beginner glossary terms: {sorted(missing)}"
+
+
+def test_all_11_t3_browser_micro_challenges_start_red_and_pass_with_starter():
+    ts_path = REPO_ROOT / "apps" / "web" / "src" / "lib" / "content" / "t3-browser-challenges.ts"
+    raw = ts_path.read_text(encoding="utf-8")
+    pattern = re.compile(
+        r"'(lab-\d{2}-\d{2})':\s*\{[\s\S]*?starterCode:\s*`([\s\S]*?)`,\s*challengeCode:\s*`([\s\S]*?)`,",
+        re.MULTILINE,
+    )
+    matches = pattern.findall(raw)
+    assert len(matches) == 11, f"Expected 11 T3 browser micro-challenges, found {len(matches)}"
+
+    for lab_id, starter_raw, challenge_raw in matches:
+        # Unescape JS template-literal \\ sequences into Python source
+        starter = starter_raw.replace("\\\\", "\\").replace("\\'", "'")
+        challenge = challenge_raw.replace("\\\\", "\\").replace("\\'", "'")
+
+        # 1. Starter solution must pass 100% of assertions
+        emitter = TraceEmitter()
+        assertions = LabAssertions(emitter)
+        client = AgentLabClient(backend="simulator", scenario={}, emitter=emitter)
+        ns = {"__name__": "__main__", "client": client, "assertions": assertions, "emitter": emitter}
+        exec(compile(starter, f"{lab_id}-starter.py", "exec"), ns)
+        ns["run_lab"](client, assertions, emitter)
+        results = [e for e in emitter.events if e["kind"] == "assertion_result"]
+        assert len(results) >= 1, f"{lab_id} starterCode emitted no assertions"
+        assert all(e["payload"]["passed"] for e in results), (
+            f"{lab_id} starterCode failed assertions: {results}"
+        )
+
+        # 2. Challenge code must start red (at least 1 failed assertion or exception)
+        c_emitter = TraceEmitter()
+        c_assertions = LabAssertions(c_emitter)
+        c_client = AgentLabClient(backend="simulator", scenario={}, emitter=c_emitter)
+        c_ns = {"__name__": "__main__", "client": c_client, "assertions": c_assertions, "emitter": c_emitter}
+        raised = False
+        try:
+            exec(compile(challenge, f"{lab_id}-challenge.py", "exec"), c_ns)
+            c_ns["run_lab"](c_client, c_assertions, c_emitter)
+        except Exception:
+            raised = True
+        c_results = [e for e in c_emitter.events if e["kind"] == "assertion_result"]
+        assert raised or any(not e["payload"]["passed"] for e in c_results), (
+            f"{lab_id} challengeCode unexpectedly passed without solving TODOs!"
+        )
+
+
+def test_drills_bundle_has_7_incidents_and_7_adrs_with_plain_summaries():
+    drills_path = VELITE_DIR / "drills.json"
+    if not drills_path.exists():
+        pytest.skip("Velite drills.json not built yet; run prepare:assets first.")
+    bundles = json.loads(drills_path.read_text(encoding="utf-8"))
+    chapters = json.loads(VELITE_CHAPTERS.read_text(encoding="utf-8"))
+    chapter_ids = {c["id"] for c in chapters}
+    assert bundles, "Expected non-empty drills bundle"
+    incidents = bundles[0]["incidents"]
+    adrs = bundles[0]["adrs"]
+    assert len(incidents) == 7, f"Expected 7 On-Call incidents, got {len(incidents)}"
+    assert len(adrs) == 7, f"Expected 7 ADR drills, got {len(adrs)}"
+
+    inc_pos = {0: 0, 1: 0, 2: 0}
+    for inc in incidents:
+        assert inc["chapterId"] in chapter_ids
+        assert "大白话" in inc["plainSummary"]
+        assert 0 <= inc["correctIndex"] < len(inc["options"])
+        inc_pos[inc["correctIndex"]] += 1
+    assert all(v >= 2 for v in inc_pos.values()), f"Incident answer positions imbalanced: {inc_pos}"
+
+    adr_pos = {0: 0, 1: 0, 2: 0}
+    for adr in adrs:
+        assert adr["chapterId"] in chapter_ids
+        assert "大白话" in adr["plainSummary"]
+        rec_indices = [i for i, o in enumerate(adr["options"]) if o["recommended"]]
+        assert len(rec_indices) == 1, f"ADR {adr['id']} must have exactly 1 recommended option"
+        adr_pos[rec_indices[0]] += 1
+    assert all(v >= 2 for v in adr_pos.values()), f"ADR recommended positions imbalanced: {adr_pos}"
+
+
+
+
