@@ -274,7 +274,19 @@ export function LabPanel({
   };
 
   return (
-    <div className="flex h-full flex-col rounded-xl border border-slate-800 bg-slate-900/80">
+    <div
+      className="flex h-full flex-col rounded-xl border border-slate-800 bg-slate-900/80"
+      onKeyDownCapture={(e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !running) {
+          const target = e.target instanceof HTMLElement ? e.target : null;
+          if (!target || target.closest('[role="dialog"]')) return;
+          if (!target.closest('.cm-editor')) return;
+          e.preventDefault();
+          e.stopPropagation();
+          void execute('simulator');
+        }
+      }}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-3 py-2.5">
         <span className="font-mono text-xs font-semibold text-sky-300">{labId} / main.py</span>
         <div className="flex flex-wrap items-center gap-1.5">

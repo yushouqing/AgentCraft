@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CaseMetricsAndDiff } from '@/components/cases/CaseMetricsAndDiff';
 import { BilingualPatternCard } from '@/components/workbench/BilingualPatternCard';
+import { ChapterKeyboardNav } from '@/components/workbench/ChapterKeyboardNav';
 import { ChapterLabClient } from '@/components/workbench/ChapterLabClient';
 import { ChapterNotesAndStatus } from '@/components/workbench/ChapterNotesAndStatus';
 import { ChapterQuizClient } from '@/components/workbench/ChapterQuizClient';
@@ -13,6 +14,7 @@ import { CSharpAnalogyCard } from '@/components/workbench/CSharpAnalogyCard';
 import { ExtensionHub } from '@/components/workbench/ExtensionHub';
 import { InteractiveSidebar, type SidebarStageGroup } from '@/components/workbench/InteractiveSidebar';
 import { MaturityBadge } from '@/components/workbench/MaturityBadge';
+import { MechanismVisualizer } from '@/components/workbench/MechanismVisualizer';
 import { ProseArticle, type GlossaryQuickEntry } from '@/components/workbench/ProseArticle';
 import { WorkbenchShell } from '@/components/workbench/WorkbenchShell';
 import { ContextCacheBudgetLab } from '@/components/xray/ContextCacheBudgetLab';
@@ -146,6 +148,10 @@ export default async function ChapterWorkbenchPage({
 
   const content = (
     <div className="space-y-5">
+      <ChapterKeyboardNav
+        prevHref={prevChapter ? `/learn/${prevChapter.stageSlug}/${prevChapter.id}` : null}
+        nextHref={nextChapter ? `/learn/${nextChapter.stageSlug}/${nextChapter.id}` : null}
+      />
       <header className="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="rounded bg-sky-500/20 px-2 py-0.5 font-mono text-sky-300">
@@ -187,6 +193,8 @@ export default async function ChapterWorkbenchPage({
       />
 
       <CSharpAnalogyCard items={chapter.csharpAnalogies} />
+
+      <MechanismVisualizer chapterId={chapter.id} />
 
       {(() => {
         const bilingual = getBilingualPatternForChapter(chapter.id);

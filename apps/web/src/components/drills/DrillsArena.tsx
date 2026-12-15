@@ -8,12 +8,14 @@ import {
   Compass,
   Copy,
   FileCode2,
+  Flag,
   Flame,
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { RedTeamCtfArena } from '@/components/drills/RedTeamCtfArena';
 import { InlineCodeText } from '@/components/ui/InlineCodeText';
 import { notifyProgressUpdated } from '@/components/workbench/InteractiveSidebar';
 import { useCopyFeedback } from '@/hooks/useCopyFeedback';
@@ -66,7 +68,7 @@ export function DrillsArena({
   incidents: IncidentDrillView[];
   adrs: AdrDrillView[];
 }) {
-  const [tab, setTab] = useState<'incidents' | 'adrs'>('incidents');
+  const [tab, setTab] = useState<'incidents' | 'adrs' | 'ctf'>('incidents');
   const [incidentPicks, setIncidentPicks] = useState<Record<string, number>>({});
   const [adrPicks, setAdrPicks] = useState<Record<string, string>>({});
   const [completedDrills, setCompletedDrills] = useState<Map<string, DrillAttemptRecord>>(new Map());
@@ -195,12 +197,28 @@ export function DrillsArena({
             }`}
           >
             <Compass className="h-4 w-4" />
-            高级架构决策沙盘 ADR（已通关 {passedAdrCount}/{adrs.length}）
+            高级架构决策沙盘 ADR（{passedAdrCount}/{adrs.length}）
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'ctf'}
+            onClick={() => setTab('ctf')}
+            className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-4 py-2 font-semibold transition ${
+              tab === 'ctf'
+                ? 'bg-amber-400 text-slate-950'
+                : 'text-slate-300 hover:bg-slate-800'
+            }`}
+          >
+            <Flag className="h-4 w-4" />
+            红队安全 CTF 攻防靶场（8 关）
           </button>
         </div>
       </div>
 
-      {tab === 'incidents' ? (
+      {tab === 'ctf' ? (
+        <RedTeamCtfArena />
+      ) : tab === 'incidents' ? (
         <div className="space-y-5">
           {incidents.map((inc) => {
             const picked = incidentPicks[inc.id];

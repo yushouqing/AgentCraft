@@ -2,6 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { GlobalSearchModal } from '@/components/nav/GlobalSearchModal';
 import { HeaderNav } from '@/components/nav/HeaderNav';
+import { KeyboardShortcutsModal } from '@/components/nav/KeyboardShortcutsModal';
+import { PwaRegistrar } from '@/components/nav/PwaRegistrar';
+import { ThemeToggle } from '@/components/nav/ThemeToggle';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -20,25 +23,33 @@ export const metadata: Metadata = {
   },
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('agentcraft-theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;document.documentElement.classList.toggle('dark',t==='dark');}}catch(e){}})();`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="zh-CN" className="dark">
+    <html lang="zh-CN" className="dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-screen antialiased">
+        <PwaRegistrar />
         <header className="sticky top-0 z-40 border-b border-slate-800/90 bg-slate-950/90 backdrop-blur print:hidden">
-          <div className="mx-auto flex h-14 max-w-[1720px] items-center justify-between gap-3 px-4 lg:px-6">
+          <div className="mx-auto flex h-14 max-w-[1720px] items-center justify-between gap-2 px-4 lg:px-6">
             <Link href="/" className="flex shrink-0 items-center gap-2 font-semibold tracking-tight text-slate-100">
               <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-sky-500/20 font-mono text-xs font-bold text-sky-300 ring-1 ring-sky-500/40">
                 AC
               </span>
               <span>AgentCraft</span>
-              <span className="hidden rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-400 sm:inline">
+              <span className="hidden rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-400 xl:inline">
                 0 → Expert
               </span>
             </Link>
 
-            <div className="flex shrink-0 items-center gap-2 sm:gap-3 md:gap-5">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5 lg:gap-4">
               <GlobalSearchModal />
               <HeaderNav />
+              <ThemeToggle />
+              <KeyboardShortcutsModal />
             </div>
           </div>
         </header>

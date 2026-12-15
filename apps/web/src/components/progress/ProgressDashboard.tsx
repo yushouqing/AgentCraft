@@ -19,6 +19,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ExpertCertificateCard } from '@/components/progress/ExpertCertificateCard';
+import { LearningHeatmapCard } from '@/components/progress/LearningHeatmapCard';
 import { Sm2ReviewQueue, type GlossarySeedCard } from '@/components/progress/Sm2ReviewQueue';
 
 const SkillRadarChart = dynamic(
@@ -236,6 +237,17 @@ export function ProgressDashboard({
   const overallAvg = useMemo(
     () => (radar.length > 0 ? Math.round(radar.reduce((acc, r) => acc + r.score, 0) / radar.length) : 0),
     [radar]
+  );
+
+  const activityTimestamps = useMemo(
+    () => [
+      ...completedChapters.map((c) => c.lastVisitedAt),
+      ...passedLabs.map((l) => l.updatedAt),
+      ...quizAttempts.map((q) => q.completedAt),
+      ...drillAttempts.map((d) => d.completedAt),
+      ...reviewCards.map((r) => r.updatedAt),
+    ],
+    [completedChapters, passedLabs, quizAttempts, drillAttempts, reviewCards]
   );
 
   const handleExportDossier = () => {
@@ -505,6 +517,8 @@ export function ProgressDashboard({
         drillAttempts={drillAttempts}
         radar={radar}
       />
+
+      <LearningHeatmapCard timestamps={activityTimestamps} />
 
       <div className="print:hidden space-y-6">
         <Sm2ReviewQueue

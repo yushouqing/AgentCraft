@@ -307,3 +307,240 @@ code, pre {
     background: #0284c7 !important;
   }
 }
+
+/* Crisp Daylight / Light Reading Mode */
+html[data-theme="light"] {
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --surface-2: #f1f5f9;
+  --border: #cbd5e1;
+  --fg: #0f172a;
+  --muted: #475569;
+  color-scheme: light;
+}
+
+html[data-theme="light"] body {
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+html[data-theme="light"] body > header {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border-color: #e2e8f0 !important;
+}
+
+html[data-theme="light"] .bg-slate-950,
+html[data-theme="light"] .bg-slate-950\/90,
+html[data-theme="light"] .bg-slate-950\/85,
+html[data-theme="light"] .bg-slate-950\/80,
+html[data-theme="light"] .bg-slate-950\/75,
+html[data-theme="light"] .bg-slate-950\/70,
+html[data-theme="light"] .bg-slate-950\/60,
+html[data-theme="light"] .bg-slate-950\/50 {
+  background-color: #f1f5f9 !important;
+}
+
+/* Keep modal/drawer backdrops translucent dark scrims in light mode */
+html[data-theme="light"] [role="dialog"].fixed {
+  background-color: rgba(15, 23, 42, 0.45) !important;
+}
+
+html[data-theme="light"] .bg-slate-900,
+html[data-theme="light"] .bg-slate-900\/95,
+html[data-theme="light"] .bg-slate-900\/90,
+html[data-theme="light"] .bg-slate-900\/85,
+html[data-theme="light"] .bg-slate-900\/80,
+html[data-theme="light"] .bg-slate-900\/70,
+html[data-theme="light"] .bg-slate-900\/65,
+html[data-theme="light"] .bg-slate-900\/60 {
+  background-color: #ffffff !important;
+}
+
+html[data-theme="light"] .bg-slate-800,
+html[data-theme="light"] .bg-slate-800\/80,
+html[data-theme="light"] .bg-slate-800\/70 {
+  background-color: #e2e8f0 !important;
+}
+
+/* Soft pastel tints for dark semantic washes */
+html[data-theme="light"] .bg-sky-950\/40,
+html[data-theme="light"] .bg-sky-950\/35,
+html[data-theme="light"] .bg-sky-950\/30,
+html[data-theme="light"] .bg-sky-950\/25,
+html[data-theme="light"] .bg-sky-950\/20 {
+  background-color: #f0f9ff !important;
+}
+
+html[data-theme="light"] .bg-emerald-950\/45,
+html[data-theme="light"] .bg-emerald-950\/35,
+html[data-theme="light"] .bg-emerald-950\/30,
+html[data-theme="light"] .bg-emerald-950\/25,
+html[data-theme="light"] .bg-emerald-950\/20,
+html[data-theme="light"] .bg-emerald-950\/15,
+html[data-theme="light"] .bg-emerald-950\/10 {
+  background-color: #ecfdf5 !important;
+}
+
+html[data-theme="light"] .bg-amber-950\/30,
+html[data-theme="light"] .bg-amber-950\/25,
+html[data-theme="light"] .bg-amber-950\/20,
+html[data-theme="light"] .bg-amber-950\/15 {
+  background-color: #fffbeb !important;
+}
+
+html[data-theme="light"] .bg-rose-950\/35,
+html[data-theme="light"] .bg-rose-950\/30,
+html[data-theme="light"] .bg-rose-950\/25,
+html[data-theme="light"] .bg-rose-950\/20,
+html[data-theme="light"] .bg-rose-950\/15 {
+  background-color: #fff1f2 !important;
+}
+
+html[data-theme="light"] .from-slate-900,
+html[data-theme="light"] .via-slate-900\/95,
+html[data-theme="light"] .to-sky-950\/50,
+html[data-theme="light"] .to-sky-950\/25,
+html[data-theme="light"] .from-emerald-950\/35,
+html[data-theme="light"] .from-sky-950\/35 {
+  background-image: none !important;
+  background-color: #ffffff !important;
+}
+
+html[data-theme="light"] .border-slate-800,
+html[data-theme="light"] .border-slate-800\/90,
+html[data-theme="light"] .border-slate-800\/80,
+html[data-theme="light"] .border-slate-700,
+html[data-theme="light"] .border-slate-700\/90 {
+  border-color: #cbd5e1 !important;
+}
+
+html[data-theme="light"] .hover\:bg-slate-800:hover,
+html[data-theme="light"] .hover\:bg-slate-800\/70:hover {
+  background-color: #e2e8f0 !important;
+}
+
+html[data-theme="light"] .hover\:bg-slate-700:hover {
+  background-color: #cbd5e1 !important;
+}
+
+html[data-theme="light"] .hover\:text-slate-100:hover,
+html[data-theme="light"] .hover\:text-slate-200:hover {
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .text-slate-50,
+html[data-theme="light"] .text-slate-100,
+html[data-theme="light"] .text-slate-200 {
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .text-slate-300 {
+  color: #334155 !important;
+}
+
+html[data-theme="light"] .text-slate-400,
+html[data-theme="light"] .text-slate-500 {
+  color: #475569 !important;
+}
+
+html[data-theme="light"] .text-sky-100,
+html[data-theme="light"] .text-sky-200,
+html[data-theme="light"] .text-sky-300 {
+  color: #0369a1 !important;
+}
+
+html[data-theme="light"] .text-emerald-100,
+html[data-theme="light"] .text-emerald-200,
+html[data-theme="light"] .text-emerald-300 {
+  color: #047857 !important;
+}
+
+html[data-theme="light"] .text-amber-100,
+html[data-theme="light"] .text-amber-100\/90,
+html[data-theme="light"] .text-amber-200,
+html[data-theme="light"] .text-amber-200\/90,
+html[data-theme="light"] .text-amber-300 {
+  color: #b45309 !important;
+}
+
+html[data-theme="light"] .text-rose-100,
+html[data-theme="light"] .text-rose-200,
+html[data-theme="light"] .text-rose-200\/90,
+html[data-theme="light"] .text-rose-300 {
+  color: #be123c !important;
+}
+
+html[data-theme="light"] .text-violet-200,
+html[data-theme="light"] .text-violet-300 {
+  color: #6d28d9 !important;
+}
+
+html[data-theme="light"] .prose {
+  color: #1e293b;
+}
+
+html[data-theme="light"] .prose h2,
+html[data-theme="light"] .prose strong,
+html[data-theme="light"] .prose th {
+  color: #0f172a;
+}
+
+html[data-theme="light"] .prose h3 {
+  color: #0369a1;
+}
+
+html[data-theme="light"] .prose td {
+  color: #334155;
+  border-color: #cbd5e1;
+}
+
+html[data-theme="light"] .prose thead {
+  background: #f1f5f9;
+}
+
+html[data-theme="light"] .prose tbody tr:nth-child(even) {
+  background: #f8fafc;
+}
+
+html[data-theme="light"] .prose blockquote {
+  background: #f0f9ff;
+  color: #0c4a6e;
+}
+
+html[data-theme="light"] .prose code {
+  background: #f1f5f9;
+  color: #0369a1;
+  border-color: #bae6fd;
+}
+
+/* Keep SVG principle diagram canvases & fenced code blocks dark so tokens/fills stay razor-crisp */
+html[data-theme="light"] div.viz-dark-canvas {
+  background-color: #0b1120 !important;
+  border-color: #334155 !important;
+}
+
+html[data-theme="light"] div.viz-dark-canvas .text-amber-200 {
+  color: #fde68a !important;
+}
+
+html[data-theme="light"] pre,
+html[data-theme="light"] pre[class],
+html[data-theme="light"] .prose pre {
+  background-color: #0f172a !important;
+  color: #e2e8f0 !important;
+  border-color: #334155 !important;
+}
+
+html[data-theme="light"] pre[class].text-rose-200 {
+  color: #fecdd3 !important;
+}
+
+html[data-theme="light"] .prose pre code {
+  background: transparent !important;
+  color: #e2e8f0 !important;
+}
+
+html[data-theme="light"] .prose .glossary-term {
+  color: #0369a1;
+  background: rgba(14, 165, 233, 0.1);
+}

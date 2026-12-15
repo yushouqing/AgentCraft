@@ -1,6 +1,7 @@
 import { cases, chapters, extensions, glossary } from '#site/content';
 import { ArrowRight, Briefcase, Compass, Cpu, Flame, Layers, Lightbulb } from 'lucide-react';
 import Link from 'next/link';
+import { DailyMicroReviewCard } from '@/components/home/DailyMicroReviewCard';
 import { ResumeLearningBanner } from '@/components/home/ResumeLearningBanner';
 import { SkillLadderMap, type SkillLadderStage } from '@/components/home/SkillLadderMap';
 
@@ -178,6 +179,8 @@ export default function HomePage() {
           </Link>
         </div>
       </section>
+
+      <DailyMicroReviewCard totalChapters={chapters.length} />
 
       <SkillLadderMap stages={ladderStages} />
     </main>

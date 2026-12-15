@@ -6,13 +6,16 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 const NAV_LINKS = [
-  { href: '/learn/stage-00/ch-00-01', label: '交互工作台', matchPrefix: '/learn' },
-  { href: '/shoppilot', label: '演进全景图', matchPrefix: '/shoppilot' },
-  { href: '/drills', label: '排障与 ADR', matchPrefix: '/drills' },
-  { href: '/glossary', label: '术语大白话', matchPrefix: '/glossary' },
-  { href: '/cases', label: '生产案例', matchPrefix: '/cases' },
-  { href: '/tech-radar', label: '技术雷达', matchPrefix: '/tech-radar' },
-  { href: '/progress', label: '能力雷达', matchPrefix: '/progress' },
+  { href: '/learn/stage-00/ch-00-01', label: '工作台', matchPrefix: '/learn' },
+  { href: '/playground', label: '活体沙盒', matchPrefix: '/playground' },
+  { href: '/shoppilot', label: '演进图', matchPrefix: '/shoppilot' },
+  { href: '/drills', label: '排障/CTF', matchPrefix: '/drills' },
+  { href: '/finops', label: 'FinOps', matchPrefix: '/finops' },
+  { href: '/interview', label: '面试/.NET9', matchPrefix: '/interview' },
+  { href: '/glossary', label: '术语库', matchPrefix: '/glossary' },
+  { href: '/cases', label: '案例', matchPrefix: '/cases' },
+  { href: '/tech-radar', label: '雷达', matchPrefix: '/tech-radar' },
+  { href: '/progress', label: '进度', matchPrefix: '/progress' },
 ];
 
 export function HeaderNav() {
