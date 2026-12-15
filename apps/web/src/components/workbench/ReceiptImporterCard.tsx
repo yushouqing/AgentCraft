@@ -2,6 +2,7 @@
 
 import { Check, CheckCircle2, Copy, FileJson, Terminal, Upload, XCircle } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
+import { useCopyFeedback } from '@/hooks/useCopyFeedback';
 import { verifyCliReceiptJson, type VerifiedCliReceipt } from '@/lib/receipt/verify-receipt';
 
 export function ReceiptImporterCard({
@@ -21,7 +22,7 @@ export function ReceiptImporterCard({
   const [rawJson, setRawJson] = useState('');
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [cmdCopied, setCmdCopied] = useState(false);
+  const { copied: cmdCopied, copy } = useCopyFeedback();
 
   useEffect(() => {
     mountedRef.current = true;
@@ -84,10 +85,15 @@ export function ReceiptImporterCard({
   return (
     <div className="flex h-full flex-col gap-4 rounded-xl border border-slate-800 bg-slate-900/80 p-4 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-        <span className="inline-flex items-center gap-2 text-sm font-semibold text-sky-200">
-          <Terminal className="h-4 w-4 text-sky-400" />
-          T3 生产级实战实验室 · 离线确定性验收与收据同步
-        </span>
+        <div>
+          <span className="inline-flex items-center gap-2 text-sm font-semibold text-sky-200">
+            <Terminal className="h-4 w-4 text-sky-400" />
+            本地完整工程验收与进度同步（T3 CLI）
+          </span>
+          <p className="mt-0.5 text-[11px] text-slate-400">
+            大白话说明：浏览器微挑战已经覆盖核心算法；若想在自己电脑或云端 Codespaces 跑完整工程单元测试并把通过记录同步到能力雷达，按下面两步操作即可。
+          </p>
+        </div>
         {runtimeBadges.length > 0 && (
           <div className="flex flex-wrap gap-1">
             {runtimeBadges.map((b) => (
@@ -107,15 +113,7 @@ export function ReceiptImporterCard({
             </div>
             <button
               type="button"
-              onClick={() => {
-                if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                  void navigator.clipboard.writeText(cliCommand);
-                  setCmdCopied(true);
-                  setTimeout(() => {
-                    if (mountedRef.current) setCmdCopied(false);
-                  }, 1500);
-                }
-              }}
+              onClick={() => copy(cliCommand)}
               className="inline-flex shrink-0 items-center gap-1 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] text-slate-300 hover:border-sky-500/50 hover:text-sky-200"
             >
               {cmdCopied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}

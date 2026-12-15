@@ -278,6 +278,119 @@ export function ShopPilotEvolutionMap() {
         </div>
       </section>
 
+      {/* Interactive SVG System Architecture Dataflow Topology */}
+      <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-semibold text-sky-300">
+            交互式系统架构数据流拓扑图（随 {current.version} 实时点亮链路）
+          </span>
+          <span className="text-[11px] text-slate-400">
+            蓝色高亮 = 本版本激活主干/旁路 · 虚线 = 未来版本待解锁能力
+          </span>
+        </div>
+        <div className="w-full overflow-x-auto">
+          <svg
+            viewBox="0 0 880 270"
+            role="img"
+            aria-label={`ShopPilot ${current.version} 系统架构数据流拓扑图`}
+            className="mx-auto h-auto w-full min-w-[640px]"
+          >
+            <defs>
+              <marker id="arrowActive" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+              </marker>
+              <marker id="arrowDim" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155" />
+              </marker>
+            </defs>
+
+            {/* Connecting Edges */}
+            {[
+              { x1: 155, y1: 72, x2: 230, y2: 72, minIdx: 0, label: '用户请求' },
+              { x1: 380, y1: 72, x2: 455, y2: 72, minIdx: 0, label: 'ReAct/缓存' },
+              { x1: 605, y1: 72, x2: 680, y2: 72, minIdx: 2, label: 'RAG/MCP' },
+              { x1: 305, y1: 108, x2: 305, y2: 170, minIdx: 3, label: 'Sidecar/AST' },
+              { x1: 530, y1: 108, x2: 530, y2: 170, minIdx: 5, label: 'OTel/McNemar' },
+              { x1: 755, y1: 108, x2: 755, y2: 170, minIdx: 6, label: 'A2A/MCP' },
+              { x1: 85, y1: 108, x2: 85, y2: 170, minIdx: 4, label: 'A2UI 旁路' },
+            ].map((edge) => {
+              const active = selectedIdx >= edge.minIdx;
+              return (
+                <g key={edge.label}>
+                  <line
+                    x1={edge.x1}
+                    y1={edge.y1}
+                    x2={edge.x2}
+                    y2={edge.y2}
+                    stroke={active ? '#38bdf8' : '#334155'}
+                    strokeWidth={active ? 2.2 : 1.4}
+                    strokeDasharray={active ? undefined : '5 4'}
+                    markerEnd={active ? 'url(#arrowActive)' : 'url(#arrowDim)'}
+                  />
+                  <text
+                    x={(edge.x1 + edge.x2) / 2}
+                    y={(edge.y1 + edge.y2) / 2 - 6}
+                    textAnchor="middle"
+                    fill={active ? '#7dd3fc' : '#475569'}
+                    fontSize="9.5"
+                  >
+                    {edge.label}
+                  </text>
+                </g>
+              );
+            })}
+
+            {/* Architecture Nodes */}
+            {[
+              { x: 15, y: 36, w: 140, h: 72, title: '买家交互 / 语音前台', sub: selectedIdx >= 6 ? '180ms 快慢解耦' : 'Web / 客服入口', minIdx: 0 },
+              { x: 230, y: 36, w: 150, h: 72, title: '上下文与编排内核', sub: selectedIdx >= 1 ? '88% KV Cache + Skills' : '基础 ReAct 循环', minIdx: 0 },
+              { x: 455, y: 36, w: 150, h: 72, title: '记忆与 7 工具内核', sub: selectedIdx >= 4 ? '7工具 + WAL 账本' : selectedIdx >= 2 ? 'WAL + 记忆卡片' : '只读查单函数', minIdx: 0 },
+              { x: 680, y: 36, w: 175, h: 72, title: '混合 RAG & MCP 网关', sub: selectedIdx >= 3 ? 'tool_search + 防遮蔽' : 'Contextual BM25+RRF', minIdx: 2 },
+              { x: 15, y: 170, w: 140, h: 72, title: 'SQL Artifact / A2UI', sub: '10万行旁路 · 零 XSS', minIdx: 4 },
+              { x: 230, y: 170, w: 150, h: 72, title: 'Sidecar + AST 沙盒', sub: '输入隔离 + 服务端真值', minIdx: 3 },
+              { x: 455, y: 170, w: 150, h: 72, title: 'OTel + TCB 科学评测', sub: 'McNemar + 留出集门禁', minIdx: 5 },
+              { x: 680, y: 170, w: 175, h: 72, title: 'ASP.NET Core 9 中台', sub: 'A2A/MCP + 财务审计', minIdx: 6 },
+            ].map((node) => {
+              const active = selectedIdx >= node.minIdx;
+              const isNew = selectedIdx === node.minIdx && node.minIdx > 0;
+              return (
+                <g key={node.title}>
+                  <rect
+                    x={node.x}
+                    y={node.y}
+                    width={node.w}
+                    height={node.h}
+                    rx={12}
+                    fill={isNew ? '#0c4a6e' : active ? '#0f172a' : '#090d16'}
+                    stroke={isNew ? '#38bdf8' : active ? '#10b981' : '#1e293b'}
+                    strokeWidth={isNew ? 2.2 : 1.4}
+                  />
+                  <text
+                    x={node.x + node.w / 2}
+                    y={node.y + 30}
+                    textAnchor="middle"
+                    fill={active ? '#f8fafc' : '#64748b'}
+                    fontSize="12"
+                    fontWeight="700"
+                  >
+                    {node.title}
+                  </text>
+                  <text
+                    x={node.x + node.w / 2}
+                    y={node.y + 50}
+                    textAnchor="middle"
+                    fill={active ? '#93c5fd' : '#475569'}
+                    fontSize="10"
+                  >
+                    {node.sub}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+      </section>
+
       {/* 4-Layer Live Architecture Blueprint */}
       <section className="space-y-3">
         {LAYER_META.map((layer) => {

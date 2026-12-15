@@ -12,4 +12,22 @@ rootCause: >
   违背了多 Agent 拆分的“信息增量黄金判据”：在零新增外部观察、零确定性验证器、零异源视角的情况下，纯文本辩论只会放大共模偏误与阿谀奉承。
 productionFix: >
   果断合并无信息增量的纯文本辩论环节，仅在需要上下文隔离、并行探索、或引入确定性验证器/异源独立视角时才拆分多 Agent。
+codeLanguage: python
+impactMetrics:
+  - '单题 Token 消耗 -60%、端到端延迟 -52%'
+  - '核心任务准确率回升 +3.0pp（消除客套误改）'
+antiPatternCode: |
+  # 反模式：无新信息/无新工具的两个同源 Agent 纯文本辩论，Token 翻 2.5 倍准确率反降
+  draft = model_a.solve(question)
+  critique = model_a.critique(question, draft)  # 无外部验证器，纯凭空挑刺
+  # 原本正确的答案经常在“谢谢指正”的客套中改成错答案！
+  final = model_a.revise(question, draft, critique)
+fixedCode: |
+  # 生产改造：去掉无信息增量辩论，改用「单 Agent + 确定性工具/代码验证器」闭环
+  draft = model_a.solve(question)
+  verify = deterministic_verifier.check(draft)  # 注入真实单元测试 / SQL 校验 / 政策真值
+  if not verify.passed:
+      # 仅在有确定性错误证据时才触发带精确报错的定向修复
+      draft = model_a.fix_with_evidence(question, draft, verify.diagnostics)
+  return draft
 lastReviewedAt: '2026-12-06'

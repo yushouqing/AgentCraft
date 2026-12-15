@@ -3,6 +3,7 @@
 import { ArrowRight, Brain, CheckCircle2, Eye, PlusCircle, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { InlineCodeText } from '@/components/ui/InlineCodeText';
 import { isCardDue, scheduleSm2Review, type Sm2Rating } from '@/lib/review/sm2';
 import { getAgentCraftDb, type ReviewCardRecord } from '@/store/db';
 
@@ -171,7 +172,9 @@ export function Sm2ReviewQueue({
             </Link>
           </div>
 
-          <p className="mt-2.5 text-sm font-semibold leading-relaxed text-slate-100">{current.prompt}</p>
+          <p className="mt-2.5 text-sm font-semibold leading-relaxed text-slate-100">
+            <InlineCodeText text={current.prompt} />
+          </p>
 
           {!revealed ? (
             <button
@@ -186,9 +189,13 @@ export function Sm2ReviewQueue({
             <div className="mt-3 space-y-3">
               <div className="rounded-lg border border-emerald-500/35 bg-emerald-950/20 p-3 text-emerald-100">
                 <div className="font-semibold text-emerald-300">标准答案 / 大白话精解：</div>
-                <p className="mt-1 leading-relaxed">{current.answer}</p>
+                <p className="mt-1 leading-relaxed">
+                  <InlineCodeText text={current.answer} />
+                </p>
                 {current.explanation && (
-                  <p className="mt-1.5 text-[11px] text-slate-300">{current.explanation}</p>
+                  <p className="mt-1.5 text-[11px] text-slate-300">
+                    <InlineCodeText text={current.explanation} />
+                  </p>
                 )}
               </div>
 

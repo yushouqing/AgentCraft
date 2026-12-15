@@ -12,4 +12,18 @@ rootCause: >
   将短预算区间的评测结论错误外推到长程推理任务，且忽视了不同模型家族在相同中性 Harness 下的保守/激进行动阈值差异。
 productionFix: >
   按步数与成本预算绘制完整“预算—能力曲线”，对短平快路由分配轻量快模型、对复杂长程排查动态路由至深度思考模型，实现质量与 FinOps 双优。
+codeLanguage: python
+impactMetrics:
+  - '长程排障任务成功率 81%（纯快模型）→ 95%（分层路由）'
+  - '整体 FinOps 推理账单较全量旗舰模型节省 58%'
+antiPatternCode: |
+  # 反模式：仅凭 3 步短测结论一刀切选用轻量快模型，长程排障在 81% 触顶且盲目试错
+  def select_model(task: Task) -> str:
+      return "fast-mini-model"  # 10–20 步复杂根因排查时预算-能力曲线发生彻底反转！
+fixedCode: |
+  # 生产改造：基于预算-能力曲线动态路由（短平快走轻模型，长程复杂排查走深度思考模型）
+  def route_by_budget_curve(task: Task) -> str:
+      if task.estimated_steps <= 3 and task.risk_level == "low":
+          return "fast-mini-model"      # 低步数高性价比区间
+      return "deep-reasoning-model"     # 10–20 步长程排查高准确率区间（81% → 95%）
 lastReviewedAt: '2026-12-06'

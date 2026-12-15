@@ -12,4 +12,31 @@ rootCause: >
   上下文由静态前缀（系统提示+工具定义）和动态轨迹（用户消息+思考/回复+工具结果）构成；缺失工具结果会让模型误以为自己从未查过订单。
 productionFix: >
   严格保持 tool_call 与 tool_result 成对回传，同时在 Harness 外壳强制设置 max_steps 与重复调用指纹熔断器，杜绝无界循环。
+codeLanguage: python
+impactMetrics:
+  - '单会话重复查单死循环 47 次 → 最多 1 次（立即熔断）'
+  - '无界循环引发的 RateLimit 故障率 100% 归零'
+antiPatternCode: |
+  # 反模式：只追加了 tool_calls 却漏传 role="tool" 结果，且无 max_steps / 去重保护
+  while True:
+      resp = llm.chat(messages=history, tools=TOOLS)
+      if not resp.tool_calls:
+          return resp.content
+      for call in resp.tool_calls:
+          execute_tool(call)  # 执行完结果直接丢弃，模型永远以为还没查到！
+fixedCode: |
+  # 生产改造：成对回传 tool_result + max_steps + 调用指纹熔断
+  seen_calls: set[tuple[str, str]] = set()
+  for step in range(MAX_STEPS):
+      resp = llm.chat(messages=history, tools=TOOLS)
+      if not resp.tool_calls:
+          return resp.content
+      history.append(resp.as_assistant_message())
+      for call in resp.tool_calls:
+          sig = (call.name, call.args_canonical_json)
+          if sig in seen_calls:
+              raise LoopCircuitBreakerError(f"检测到重复工具调用: {sig}")
+          seen_calls.add(sig)
+          result = execute_tool(call)
+          history.append({"role": "tool", "tool_call_id": call.id, "content": result})
 lastReviewedAt: '2026-12-06'

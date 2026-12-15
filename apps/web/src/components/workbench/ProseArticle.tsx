@@ -3,6 +3,7 @@
 import { AlertTriangle, ArrowRight, BookOpenCheck, Code2, Lightbulb, ListTree, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { InlineCodeText } from '@/components/ui/InlineCodeText';
 import type { HeadingTocItem } from '@/lib/syntax/highlight';
 
 export interface GlossaryQuickEntry {
@@ -26,6 +27,7 @@ export function ProseArticle({
   glossaryTerms?: Record<string, GlossaryQuickEntry>;
 }) {
   const articleRef = useRef<HTMLElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
   const [activeTermId, setActiveTermId] = useState<string | null>(null);
   const glossaryCount = Object.keys(glossaryTerms).length;
   const activeEntry = activeTermId ? glossaryTerms[activeTermId] ?? null : null;
@@ -39,8 +41,18 @@ export function ProseArticle({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setActiveTermId(null);
     };
+    const onPointerDown = (e: MouseEvent) => {
+      if (!(e.target instanceof Element)) return;
+      if (popoverRef.current?.contains(e.target)) return;
+      if (e.target.closest('button.glossary-term')) return;
+      setActiveTermId(null);
+    };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onPointerDown);
+    };
   }, [activeTermId]);
 
   useEffect(() => {
@@ -62,6 +74,7 @@ export function ProseArticle({
       btn.setAttribute('aria-label', '复制代码块');
 
       let resetTimer: ReturnType<typeof setTimeout> | null = null;
+      let disposed = false;
       const onClick = () => {
         const codeEl = pre.querySelector('code');
         const text = codeEl?.textContent ?? '';
@@ -69,10 +82,11 @@ export function ProseArticle({
           void navigator.clipboard
             .writeText(text)
             .then(() => {
+              if (disposed) return;
               btn.textContent = '已复制 ✓';
               if (resetTimer) clearTimeout(resetTimer);
               resetTimer = setTimeout(() => {
-                btn.textContent = '复制';
+                if (!disposed) btn.textContent = '复制';
               }, 1500);
             })
             .catch(() => {
@@ -83,6 +97,7 @@ export function ProseArticle({
       btn.addEventListener('click', onClick);
       pre.appendChild(btn);
       cleanups.push(() => {
+        disposed = true;
         if (resetTimer) clearTimeout(resetTimer);
         btn.removeEventListener('click', onClick);
         btn.remove();
@@ -159,10 +174,11 @@ export function ProseArticle({
 
       {activeEntry && (
         <div
+          ref={popoverRef}
           role="dialog"
           aria-modal="false"
           aria-label={`专业术语通俗解释：${activeEntry.term}`}
-          className="fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] max-w-md rounded-2xl border border-sky-500/50 bg-slate-950/95 p-4 text-xs shadow-2xl backdrop-blur"
+          className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-md rounded-2xl border border-sky-500/50 bg-slate-950/95 p-4 text-xs shadow-2xl backdrop-blur sm:left-auto sm:mx-0"
         >
           <div className="flex items-start justify-between gap-2">
             <div>
@@ -185,21 +201,27 @@ export function ProseArticle({
           <div className="mt-3 space-y-2.5 leading-relaxed">
             <div className="rounded-lg border border-sky-500/30 bg-sky-950/30 p-2.5 text-slate-100">
               <div className="mb-0.5 font-semibold text-sky-300">大白话怎么理解：</div>
-              <p>{activeEntry.plainExplain}</p>
+              <p>
+                <InlineCodeText text={activeEntry.plainExplain} />
+              </p>
             </div>
             <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2.5 text-slate-200">
               <div className="mb-0.5 inline-flex items-center gap-1 font-semibold text-violet-300">
                 <Code2 className="h-3.5 w-3.5" />
                 C# / .NET 工程师一秒类比：
               </div>
-              <p>{activeEntry.csharpAnalogy}</p>
+              <p>
+                <InlineCodeText text={activeEntry.csharpAnalogy} />
+              </p>
             </div>
             <div className="rounded-lg border border-amber-500/25 bg-amber-950/20 p-2.5 text-amber-100">
               <div className="mb-0.5 inline-flex items-center gap-1 font-semibold text-amber-300">
                 <AlertTriangle className="h-3.5 w-3.5" />
                 实战避坑提醒：
               </div>
-              <p>{activeEntry.pitfall}</p>
+              <p>
+                <InlineCodeText text={activeEntry.pitfall} />
+              </p>
             </div>
           </div>
 

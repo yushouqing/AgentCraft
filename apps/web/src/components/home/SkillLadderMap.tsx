@@ -12,6 +12,7 @@ export interface SkillLadderStage {
   title: string;
   plainGoal: string;
   shopPilotVersion: string;
+  firstChapterHref: string;
   chapters: Array<{
     id: string;
     order: number;
@@ -27,7 +28,16 @@ const TRACK_LABEL: Record<LearnerProfileRecord['track'], string> = {
   agent_pro: 'L3–L4 架构专家冲刺路线',
 };
 
+const TIER_FILTERS: Array<{ key: 'all' | 'L1' | 'L2' | 'L3' | 'L4'; label: string; desc: string }> = [
+  { key: 'all', label: '全部 7 阶段', desc: '0 → 专家完整全景' },
+  { key: 'L1', label: 'L1 小白破冰期', desc: 'Stage 0–1 · 零基础起步与前缀缓存' },
+  { key: 'L2', label: 'L2 工程入门期', desc: 'Stage 2–3 · 记忆 RAG、MCP 与安全门控' },
+  { key: 'L3', label: 'L3 生产架构期', desc: 'Stage 4–5 · Coding 内核、沙盒与科学评测' },
+  { key: 'L4', label: 'L4 专家前沿期', desc: 'Stage 6 · 多 Agent OS、快慢语音与 .NET 9 融合' },
+];
+
 export function SkillLadderMap({ stages }: { stages: SkillLadderStage[] }) {
+  const [tierFilter, setTierFilter] = useState<'all' | 'L1' | 'L2' | 'L3' | 'L4'>('all');
   const [completedChapters, setCompletedChapters] = useState<Set<string>>(new Set());
   const [passedLabs, setPassedLabs] = useState<Set<string>>(new Set());
   const [profile, setProfile] = useState<LearnerProfileRecord | null>(null);
@@ -69,16 +79,19 @@ export function SkillLadderMap({ stages }: { stages: SkillLadderStage[] }) {
     ? stages.flatMap((s) => s.chapters).find((c) => c.id === profile.recommendedChapterId)
     : null;
 
+  const visibleStages =
+    tierFilter === 'all' ? stages : stages.filter((s) => s.tier === tierFilter);
+
   return (
-    <section className="mt-10 space-y-4">
+    <section className="mt-8 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="inline-flex items-center gap-2 text-lg font-semibold text-slate-100">
             <Compass className="h-5 w-5 text-sky-400" />
-            阶梯式技能依赖树（实时同步本地通关进度）
+            四阶 7 阶段全景技能依赖树（实时同步本地进度）
           </h2>
           <p className="mt-0.5 text-xs text-slate-400">
-            每阶解锁清晰能力目标：绿色对勾代表本章已掌握，实验图标代表沙箱/收据已通关。
+            按 L1 → L4 阶梯平滑爬坡：绿色对勾代表本章已掌握，烧瓶图标代表沙箱/收据已通关。
           </p>
         </div>
 
@@ -110,8 +123,30 @@ export function SkillLadderMap({ stages }: { stages: SkillLadderStage[] }) {
         )}
       </div>
 
+      {/* Unified L1-L4 Mastery Tier Filter Bar */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        {TIER_FILTERS.map((t) => {
+          const active = tierFilter === t.key;
+          return (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setTierFilter(t.key)}
+              className={`rounded-xl border p-2.5 text-left transition ${
+                active
+                  ? 'border-sky-400 bg-sky-500/15 text-sky-100'
+                  : 'border-slate-800 bg-slate-900/50 text-slate-300 hover:border-slate-700'
+              }`}
+            >
+              <div className="text-xs font-semibold">{t.label}</div>
+              <div className="mt-0.5 text-[10px] text-slate-400">{t.desc}</div>
+            </button>
+          );
+        })}
+      </div>
+
       <div className="space-y-3">
-        {stages.map((st) => {
+        {visibleStages.map((st) => {
           const doneCount = st.chapters.filter((c) => completedChapters.has(c.id)).length;
           const labDoneCount = st.chapters.filter((c) => passedLabs.has(c.labId)).length;
           const pct = st.chapters.length > 0 ? Math.round((doneCount / st.chapters.length) * 100) : 0;
@@ -139,7 +174,12 @@ export function SkillLadderMap({ stages }: { stages: SkillLadderStage[] }) {
                       摸底建议重点补强
                     </span>
                   )}
-                  <h3 className="text-sm font-semibold text-slate-100">{st.title}</h3>
+                  <Link
+                    href={st.firstChapterHref}
+                    className="text-sm font-semibold text-slate-100 hover:text-sky-300"
+                  >
+                    {st.title}
+                  </Link>
                 </div>
                 <div className="flex items-center gap-3 font-mono text-[11px] text-slate-400">
                   <span>

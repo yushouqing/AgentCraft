@@ -21,9 +21,9 @@ interface ExtensionHubProps {
 type TierKey = 'L1' | 'L2' | 'L3';
 
 const TABS: Array<{ key: TierKey; label: string; hint: string }> = [
-  { key: 'L1', label: 'L1 夯实直觉', hint: '小白必读 · 零门槛图解' },
-  { key: 'L2', label: 'L2 工程视野', hint: '进阶实战 · 生态对比与权衡' },
-  { key: 'L3', label: 'L3 前沿追踪', hint: '2026+ 最新协议与论文' },
+  { key: 'L1', label: 'L1 入门图解', hint: '小白必读 · 用生活比喻彻底讲透本章概念' },
+  { key: 'L2', label: 'L2 工程对比', hint: '进阶实战 · 不同技术方案的选型权衡与 C# 映射' },
+  { key: 'L3', label: 'L3 前沿论文', hint: '2026+ 最新协议、学术论文与专家级深水区' },
 ];
 
 export function ExtensionHub({ l1, l2, l3 }: ExtensionHubProps) {

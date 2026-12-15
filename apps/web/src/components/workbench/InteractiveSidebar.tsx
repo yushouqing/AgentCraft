@@ -103,7 +103,7 @@ export function InteractiveSidebar({
       <div className="flex items-center justify-between">
         <span className="font-semibold text-slate-100">循序渐进学习地图</span>
         <span className="font-mono text-[10px] text-emerald-300">
-          {completedCount}/{totalChapters}
+          已掌握 {completedCount}/{totalChapters}
         </span>
       </div>
       <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
@@ -111,6 +111,12 @@ export function InteractiveSidebar({
           className="h-full rounded-full bg-emerald-400 transition-all"
           style={{ width: `${pct}%` }}
         />
+      </div>
+      <div className="mt-2 flex flex-wrap gap-x-2 gap-y-0.5 text-[10px] text-slate-500">
+        <span>L1 小白破冰</span>
+        <span>· L2 工程入门</span>
+        <span>· L3 架构实战</span>
+        <span>· L4 专家前沿</span>
       </div>
 
       <div className="mt-3 space-y-2.5">

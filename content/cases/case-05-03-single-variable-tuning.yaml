@@ -12,4 +12,23 @@ rootCause: >
   没有按“先排除评测环境自身噪声 → 再做单变量观察/工具接口优化 → 最后裁剪冗余节点降本”的科学顺序做消融诊断。
 productionFix: >
   第一轮修复评测沙盒隔离 Bug（58%→78%），第二轮升级结构化观察返回（78%→92%），第三轮裁剪无语义日志节点把单题 Token 砍半而成功率保持 92%，全程零换模型。
+codeLanguage: python
+impactMetrics:
+  - '零换更贵模型，评测通过率 58% → 92%（+34pp）'
+  - '第三轮裁剪无语义日志后单题 Token 消耗 -50%'
+antiPatternCode: |
+  # 反模式：没查 Trace 盲目换贵 3 倍的旗舰模型 + 同时改动 4 个变量，账单暴涨却难定位
+  eval_cfg = EvalConfig(
+      model="flagship-3x-cost",  # 盲目升级模型
+      reset_sandbox_db=False,    # 脏数据 Bug 根本没发现！导致 9 题必败
+      raw_html_obs=True,         # 大量冗余 DOM 噪声占满窗口
+  )
+fixedCode: |
+  # 生产改造：严格三轮单变量 A/B 调优（按 Trace 归因逐项推进）
+  # Round 1（基线 58% → 78%）：只修沙盒脏库重置 Bug，模型不变
+  eval_r1 = EvalConfig(model="base-model", reset_sandbox_db=True, obs_mode="raw")
+  # Round 2（78% → 92%）：只把工具返回升级为结构化 JSON 观察
+  eval_r2 = EvalConfig(model="base-model", reset_sandbox_db=True, obs_mode="structured_json")
+  # Round 3（92% 保持，Token -50%）：只裁剪无语义冗余日志字段
+  eval_r3 = EvalConfig(model="base-model", reset_sandbox_db=True, obs_mode="compact_json")
 lastReviewedAt: '2026-12-06'

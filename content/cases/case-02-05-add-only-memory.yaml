@@ -12,4 +12,30 @@ rootCause: >
   将不可逆的破坏性写操作直接交由概率模型执行，违背了数据工程“原始事实不可变、派生视图可重建”的基本原则。
 productionFix: >
   参考现代记忆架构演进路线，将底层存储彻底改为 ADD-only 只增事实日志（带时间戳与来源 ID），把冲突消解与状态合并推迟到检索排序或确定性代码投影阶段完成。
+codeLanguage: python
+impactMetrics:
+  - '关键历史事实误删事故 12 次/季 → 0 次'
+  - '任意时间点记忆快照可 100% 审计与回滚'
+antiPatternCode: |
+  # 反模式：允许 LLM 直接调用 DELETE 覆写记忆，局部歧义导致永久丢失关键事实
+  def apply_memory_op(op: dict):
+      if op["action"] == "DELETE":
+          db.execute("DELETE FROM user_facts WHERE id = ?", [op["fact_id"]])  # 不可逆误删！
+      elif op["action"] == "UPDATE":
+          db.execute("UPDATE user_facts SET text = ? WHERE id = ?", [op["text"], op["fact_id"]])
+fixedCode: |
+  # 生产改造：ADD-Only 仅追加事实流 + 确定性投影层按时间戳解析当前有效态
+  def append_fact(user_id: str, key: str, value: str, source_msg_id: str):
+      db.insert_immutable_fact(
+          user_id=user_id,
+          fact_key=key,
+          value=value,
+          source_msg_id=source_msg_id,
+          observed_at=utc_now_iso(),
+          superseded=False,  # 永不物理 DELETE，旧事实保留完整审计链
+      )
+
+  def project_current_state(user_id: str) -> dict[str, str]:
+      facts = db.list_facts_ordered_by_time(user_id)
+      return {f.fact_key: f.value for f in facts}  # 确定性代码投影，随时可回溯
 lastReviewedAt: '2026-12-06'

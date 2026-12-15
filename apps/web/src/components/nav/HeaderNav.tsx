@@ -3,7 +3,7 @@
 import { Menu, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const NAV_LINKS = [
   { href: '/learn/stage-00/ch-00-01', label: '交互工作台', matchPrefix: '/learn' },
@@ -17,7 +17,29 @@ const NAV_LINKS = [
 
 export function HeaderNav() {
   const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
   const pathname = usePathname() ?? '';
+
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    const onMouseDown = (e: MouseEvent) => {
+      if (e.target instanceof Node && menuRef.current?.contains(e.target)) return;
+      setOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onMouseDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onMouseDown);
+    };
+  }, [open]);
 
   return (
     <>
@@ -38,7 +60,7 @@ export function HeaderNav() {
         })}
       </nav>
 
-      <div className="relative lg:hidden">
+      <div ref={menuRef} className="relative lg:hidden">
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}

@@ -12,4 +12,20 @@ rootCause: >
   长程轨迹中纯终态二元奖励存在严重的信用分配（Credit Assignment）稀疏难题。
 productionFix: >
   2026 前沿研究采用 On-Policy Distillation / Self-Distillation：让策略模型在自己实时采样出的真实轨迹上，从更强教师或特权信息提示版本获取逐 Token 稠密分布监督信号，大幅提升样本效率并保留在轨泛化优势。
+codeLanguage: python
+impactMetrics:
+  - '长程任务样本效率较稀疏 0/1 RLVR 提升 4×–8×'
+  - '保留在轨纠偏能力，避免离线 SFT 分布偏移（Exposure Bias）'
+antiPatternCode: |
+  # 反模式：22 步长程轨迹仅靠末尾稀疏 0/1 奖励，第 22 步小错导致前 20 步全白学
+  traj = policy_model.rollout_in_sandbox(task)  # 耗费昂贵沙盒执行 22 步
+  reward = 1.0 if sandbox_unit_tests_pass(traj) else 0.0  # 稀疏信号：前 20 步功劳全归 0！
+  ppo_update(policy_model, traj, sparse_scalar_reward=reward)
+fixedCode: |
+  # 生产改造：在轨蒸馏（On-Policy Distillation）— 在策略自采轨迹上叠加逐 Token 稠密教师监督
+  traj = policy_model.rollout_in_sandbox(task)  # 保持 On-Policy，不脱离真实分布
+  # 强教师（或带特权参考答案提示的版本）对同一在轨轨迹给出逐 Token KL 稠密信号
+  teacher_logprobs = privileged_teacher.score_trajectory(traj, reference_hint=task.gold_hint)
+  loss = token_level_reverse_kl(policy_logprobs=traj.logprobs, teacher_logprobs=teacher_logprobs)
+  optimizer_step(policy_model, loss)  # 每一步错误都能获得精确信用分配
 lastReviewedAt: '2026-12-06'

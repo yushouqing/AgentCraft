@@ -12,4 +12,26 @@ rootCause: >
   评审者与执行者共享了未经隔离的思考过程（CoT），丧失了独立审视原始证据与产物的客观视角。
 productionFix: >
   在进入独立评审节点前强制剥离所有 reasoning_content / prior_cot 字段，让异源评审 Agent 仅对照只读原始证据与最终产物执行独立交叉校验，并叠加确定性术语断言。
+codeLanguage: python
+impactMetrics:
+  - '校对 Agent 锚定误放行率 34% → 3%'
+  - '流水线级联错误放大阻断率 91%'
+antiPatternCode: |
+  # 反模式：把上游 Agent 流畅自洽的思考链直接喂给校对 Agent，诱发强烈确认偏误
+  review = reviewer_agent.check(
+      source=raw_evidence,
+      draft=writer_output.final_text,
+      upstream_cot=writer_output.reasoning_content,  # 校对者被“很有道理的推导”洗脑盖章！
+  )
+fixedCode: |
+  # 生产改造：进入独立评审节点前硬剥离所有 reasoning_content / prior_cot + 异源盲审
+  def build_blind_review_payload(raw_evidence: str, writer_output: dict) -> dict:
+      # 确定性白名单字段：强制剥离 reasoning_content / thinking / prior_cot
+      return {
+          "readonly_source_evidence": raw_evidence,
+          "final_artifact": writer_output["final_text"],
+      }
+
+  review = cross_family_reviewer.audit(build_blind_review_payload(raw_evidence, writer_output))
+  assert glossary_term_assertions_pass(review.artifact)
 lastReviewedAt: '2026-12-06'

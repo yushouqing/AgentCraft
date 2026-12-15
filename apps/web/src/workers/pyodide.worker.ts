@@ -30,7 +30,7 @@ function postEvent(event: AgentTraceEvent): void {
   self.postMessage({ type: 'event', event });
 }
 
-const MIRROR_TIMEOUT_MS = 15_000;
+const MIRROR_TIMEOUT_MS = 10_000;
 
 function ensureTrailingSlash(url: string): string {
   return url.endsWith('/') ? url : `${url}/`;

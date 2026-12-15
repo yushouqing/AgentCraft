@@ -12,4 +12,23 @@ rootCause: >
   混淆了“原始证据”与“人工/AI 整理后的知识视图”，缺乏不可变证据回溯、双向 Wiki 链接完整性审计，以及同源模型自审带来的相关性盲点。
 productionFix: >
   建立三层严格分离（只增原始证据 / Git PR 知识库 / 可重建索引），通过自动化门禁强制校验双向 [[Wiki 链接]]，并要求 Proposer 与 Reviewer Agent 来自不同模型家族且权限分离，冲突时做场景限定而非粗暴覆盖。
+codeLanguage: python
+impactMetrics:
+  - '知识库代际摘要失真率 28% → < 2%'
+  - '死链 / 无溯源规则拦截率 100%（CI 门禁强制拦截）'
+antiPatternCode: |
+  # 反模式：同源单模型既改写文档又自审直接覆盖主干，原始工单证据彻底丢失
+  def auto_update_wiki(ticket_text: str, page_path: Path):
+      new_md = same_model.rewrite(page_path.read_text(), ticket_text)
+      if same_model.approve(new_md):  # 同源盲区 + 直接覆盖，无 PR 与溯源链接
+          page_path.write_text(new_md)
+fixedCode: |
+  # 生产改造：三层分离 + 异源 Reviewer Agent + 双向 [[Wiki]] 与来源工单门禁
+  def propose_wiki_pr(ticket_id: str, raw_evidence: str, target_doc: str):
+      archive_raw_evidence_append_only(ticket_id, raw_evidence)  # Layer 1: 只增原始证据
+      patch = proposer_claude.draft_scoped_patch(target_doc, raw_evidence, ticket_id)
+      assert has_valid_wiki_backlinks(patch) and f"source:{ticket_id}" in patch
+      review = reviewer_gpt.audit_without_proposer_cot(raw_evidence, patch)  # 异源盲审
+      if review.verdict == "APPROVE":
+          git_open_pr(branch=f"wiki/{ticket_id}", patch=patch, reviewer_report=review)
 lastReviewedAt: '2026-12-06'

@@ -3,6 +3,7 @@
 import { AlertTriangle, ArrowRight, BookOpenCheck, Code2, Filter, Lightbulb, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
+import { InlineCodeText } from '@/components/ui/InlineCodeText';
 
 export interface GlossaryItemView {
   id: string;
@@ -120,7 +121,9 @@ export function GlossaryExplorer({ items }: { items: GlossaryItemView[] }) {
                     <Lightbulb className="h-3.5 w-3.5 text-amber-300" />
                     大白话秒懂：
                   </div>
-                  <p>{item.plainExplain}</p>
+                  <p>
+                    <InlineCodeText text={item.plainExplain} />
+                  </p>
                 </div>
 
                 <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-2.5 text-slate-200">
@@ -128,7 +131,9 @@ export function GlossaryExplorer({ items }: { items: GlossaryItemView[] }) {
                     <Code2 className="h-3.5 w-3.5" />
                     C# / .NET 工程师类比：
                   </div>
-                  <p>{item.csharpAnalogy}</p>
+                  <p>
+                    <InlineCodeText text={item.csharpAnalogy} />
+                  </p>
                 </div>
 
                 <div className="rounded-lg border border-amber-500/20 bg-amber-950/15 p-2.5 text-amber-100">
@@ -136,7 +141,9 @@ export function GlossaryExplorer({ items }: { items: GlossaryItemView[] }) {
                     <AlertTriangle className="h-3.5 w-3.5" />
                     小白与生产避坑：
                   </div>
-                  <p>{item.pitfall}</p>
+                  <p>
+                    <InlineCodeText text={item.pitfall} />
+                  </p>
                 </div>
               </div>
             </div>

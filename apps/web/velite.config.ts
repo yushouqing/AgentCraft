@@ -283,5 +283,58 @@ export default defineConfig({
     if (!result.ok) {
       throw new Error(`Content integrity validation failed:\n- ${result.errors.join('\n- ')}`);
     }
+
+    // Emit static public/search-index.json so RootLayout does not duplicate ~60 KB into every RSC payload
+    const sortedChapters = [...data.chapters].sort((a, b) => a.stage - b.stage || a.order - b.order);
+    const searchItems = [
+      ...sortedChapters.map((ch) => ({
+        id: ch.id,
+        kind: 'chapter',
+        title: `Ch ${ch.stage}.${ch.order} · ${ch.title}`,
+        subtitle: ch.subtitle,
+        href: `/learn/${ch.stageSlug}/${ch.id}`,
+        badge: `${ch.masteryLevel}${ch.shopPilotVersion ? ` · ${ch.shopPilotVersion}` : ''}`,
+      })),
+      ...data.cases.map((cs) => ({
+        id: cs.id,
+        kind: 'case',
+        title: cs.title,
+        subtitle: cs.rootCause,
+        href: `/cases#${cs.id}`,
+        badge: cs.shopPilotVersion ? `ShopPilot ${cs.shopPilotVersion}` : `Stage ${cs.stage} 案例`,
+      })),
+      ...data.extensions.map((ext) => {
+        const hostChapter = sortedChapters.find((c) => c.stage === ext.stage);
+        return {
+          id: ext.id,
+          kind: 'extension',
+          title: `[${ext.tier}] ${ext.title}`,
+          subtitle: ext.summary,
+          href: hostChapter ? `/learn/${hostChapter.stageSlug}/${hostChapter.id}` : '/learn/stage-00/ch-00-01',
+          badge: `Stage ${ext.stage} ${ext.tier}`,
+        };
+      }),
+      ...data.techRadar.flatMap((bundle) =>
+        bundle.items.map((r) => ({
+          id: r.id,
+          kind: 'radar',
+          title: r.title,
+          subtitle: r.summary,
+          href: '/tech-radar',
+          badge: r.ring.toUpperCase(),
+        }))
+      ),
+      ...(data.glossary[0]?.terms ?? []).map((term) => ({
+        id: `glossary-${term.id}`,
+        kind: 'glossary',
+        title: `术语 · ${term.term}`,
+        subtitle: term.plainExplain,
+        href: `/glossary#${term.id}`,
+        badge: `S${term.stage} 大白话`,
+      })),
+    ];
+    const publicDir = path.join(process.cwd(), 'public');
+    fs.mkdirSync(publicDir, { recursive: true });
+    fs.writeFileSync(path.join(publicDir, 'search-index.json'), JSON.stringify(searchItems), 'utf-8');
   },
 });

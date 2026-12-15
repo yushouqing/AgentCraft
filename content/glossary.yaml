@@ -65,7 +65,7 @@ terms:
 
   - id: orchestration-spectrum
     term: '编排光谱（规则引擎 → 工作流 → 自主 Agent）'
-    aliases: ['编排光谱', 'Orchestration Spectrum']
+    aliases: ['编排光谱', 'Orchestration Spectrum', '规则引擎', '工作流', '自主 Agent']
     stage: 0
     chapterId: ch-00-04
     plainExplain: '不是所有问题都要上最贵的自主 Agent。固定流程用普通代码/工作流又快又省钱，只有遇到步骤不固定、需要动态决策的疑难任务才交给自主 Agent。'
@@ -110,7 +110,7 @@ terms:
 
   - id: agent-skills
     term: 'Agent Skills（三层渐进式技能）'
-    aliases: ['Agent Skills', 'SKILL.md', '渐进式技能', '渐进式披露']
+    aliases: ['Agent Skills', 'SKILL.md', '渐进式技能', '渐进式披露', 'Skills']
     stage: 1
     chapterId: ch-01-04
     plainExplain: '就像餐厅先给你看 1 页薄薄的目录菜单，等你点菜时再翻开具体菜谱。平时只放几百字的技能清单，真正命中某个业务场景时再把完整 SOP 加载进上下文。'
@@ -146,7 +146,7 @@ terms:
 
   - id: contextual-retrieval
     term: 'Contextual Retrieval（上下文前缀增强检索）'
-    aliases: ['Contextual Retrieval', '上下文前缀增强']
+    aliases: ['Contextual Retrieval', '上下文前缀增强', '上下文前缀', '混合检索']
     stage: 2
     chapterId: ch-02-03
     plainExplain: '切分长文档时，顺手给每一小段贴一张“身份标签”（写明它来自哪份文档、哪个活动、适用谁），这样单独拎出来检索时也不会丢失背景。'
@@ -200,7 +200,7 @@ terms:
 
   - id: user-as-code
     term: 'User as Code（用户状态代码化）'
-    aliases: ['User as Code']
+    aliases: ['User as Code', '用户状态代码化', '只增日志', '事件溯源']
     stage: 2
     chapterId: ch-02-02
     plainExplain: '把客户的账务、权益、设备状态用严格的强类型数据结构和确定性代码管起来，而不是写成一段段散文笔记丢给模型猜。'
@@ -209,7 +209,7 @@ terms:
 
   - id: json-cards
     term: 'Advanced JSON Cards（结构化记忆卡片）'
-    aliases: ['Advanced JSON Cards', '结构化记忆卡片']
+    aliases: ['Advanced JSON Cards', 'JSON Cards', '结构化记忆卡片', '记忆卡片', '工作记忆', '情景记忆', '语义记忆']
     stage: 2
     chapterId: ch-02-01
     plainExplain: '给 Agent 的长期记忆做“档案袋分类”：每条记忆都有主体（谁）、状态（生效中/已退货）、时间戳等明确字段，避免把旧设备的保修安到新电脑头上。'
@@ -281,7 +281,7 @@ terms:
 
   - id: dangling-tool-call
     term: '悬空 tool_call（中断协议破坏）'
-    aliases: ['悬空 tool_call', 'dangling tool_call', 'tool_call_id']
+    aliases: ['悬空 tool_call', 'dangling tool_call', 'tool_call_id', '事件循环', '异步中断', '安全点', '占位符']
     stage: 3
     chapterId: ch-03-04
     plainExplain: '大模型刚发出“我要调工具 A”，用户突然插话喊停。如果直接删掉工具任务继续聊天，对话记录里就会留下一张“有去无回”的调用单，主流大模型 API 会立刻报 400 崩溃。'
@@ -299,7 +299,7 @@ terms:
 
   - id: seven-tool-kernel
     term: '7 工具通用 Coding 内核'
-    aliases: ['7 工具', '七工具', 'Coding 内核']
+    aliases: ['7 工具', '七工具', 'Coding 内核', 'Coding Agent', 'SevenToolKernel', '工作区安全隔离', '文件工具', 'Read', 'Edit', 'Grep', 'Glob']
     stage: 4
     chapterId: ch-04-01
     plainExplain: '不用为每个新需求都让后端新写 API，只要给 Agent 配齐 7 把趁手的基础工具（读/写/改文件、搜文件名、搜内容、安全执行命令、写分析脚本），它就能像工程师一样自主排查非标问题。'
@@ -488,7 +488,7 @@ terms:
 
   - id: sft-loss-masking
     term: 'SFT 与 Loss Masking（监督微调与损失屏蔽）'
-    aliases: ['Loss Masking', 'SFT', '损失屏蔽']
+    aliases: ['Loss Masking', 'loss_mask', 'SFT', '损失屏蔽', '监督微调']
     stage: 6
     chapterId: ch-06-04
     plainExplain: '给小模型做专项补课（SFT）时，只针对“模型自己做的思考与回复”算分纠错（mask=1），把“用户提问和工具返回结果”遮住不算分（mask=0），防止模型把工具报错当标准答案背下来。'
@@ -506,7 +506,7 @@ terms:
 
   - id: byok
     term: 'BYOK（自带 API Key 模式）'
-    aliases: ['BYOK', 'Bring Your Own Key']
+    aliases: ['BYOK', 'Bring Your Own Key', 'API Key', '自带 Key']
     stage: 0
     chapterId: ch-00-01
     plainExplain: 'Bring Your Own Key 的缩写：平时用本平台完全不需要 API Key（零 Key 浏览器模拟器就能跑通全部实验）；想体验真实大模型时，再填入你自己的 Key，仅保存在你本地浏览器且代理零日志。'
@@ -524,7 +524,7 @@ terms:
 
   - id: adr
     term: 'ADR（架构决策记录）'
-    aliases: ['ADR', 'Architecture Decision Record']
+    aliases: ['ADR', 'Architecture Decision Record', '架构决策', '技术选型']
     stage: 6
     chapterId: ch-06-05
     plainExplain: '高级架构师的标配文档：简明记录“面临什么业务约束 → 权衡了哪几个方案 → 为什么选了当前方案 → 愿意承担什么代价”，让半年后接手的同事一眼懂当年为何这么设计。'
@@ -533,7 +533,7 @@ terms:
 
   - id: sm2
     term: 'SM-2 间隔复习算法'
-    aliases: ['SM-2', '间隔复习']
+    aliases: ['SM-2', '间隔复习', '遗忘曲线', '复习']
     stage: 5
     chapterId: ch-05-01
     plainExplain: '源自艾宾浩斯遗忘曲线的经典记忆调度算法：你答得越熟练，下次复习间隔拉得越长（1天→3天→7天→21天）；一旦答错就立刻缩短间隔重点巩固，用最少时间记住最多硬核知识。'

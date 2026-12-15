@@ -286,7 +286,7 @@ export function TechRadarBoard({
                       {catMeta?.label ?? item.category}
                     </span>
                     <span className={`rounded px-2 py-0.5 text-xs font-semibold ${ringMeta?.badgeClass}`}>
-                      {item.ring.toUpperCase()}
+                      {ringMeta?.label ?? item.ring.toUpperCase()}
                     </span>
                     <MaturityBadge maturity={item.maturity} />
                   </div>

@@ -4,6 +4,7 @@ import { BookOpen, Briefcase, Compass, Lightbulb, Radar, Search, X } from 'lucid
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { InlineCodeText } from '@/components/ui/InlineCodeText';
 
 export interface SearchIndexItem {
   id: string;
@@ -14,6 +15,8 @@ export interface SearchIndexItem {
   badge: string;
 }
 
+let cachedRemoteItems: SearchIndexItem[] | null = null;
+
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   const tag = target.tagName;
@@ -22,17 +25,56 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return Boolean(target.closest('.cm-editor'));
 }
 
-export function GlobalSearchModal({ items }: { items: SearchIndexItem[] }) {
+export function GlobalSearchModal({ items }: { items?: SearchIndexItem[] }) {
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [query, setQuery] = useState('');
+  const [activeIdx, setActiveIdx] = useState(0);
+  const [remoteItems, setRemoteItems] = useState<SearchIndexItem[]>(() => cachedRemoteItems ?? []);
+  const [loadingIndex, setLoadingIndex] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const listRef = useRef<HTMLUListElement | null>(null);
   const openRef = useRef(open);
   openRef.current = open;
+
+  const sourceItems = items ?? remoteItems;
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (!open || items) return;
+    if (cachedRemoteItems) {
+      setRemoteItems(cachedRemoteItems);
+      setLoadingIndex(false);
+      return;
+    }
+    let active = true;
+    const controller = new AbortController();
+    setLoadingIndex(true);
+    void fetch('/search-index.json', { signal: controller.signal })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((data: SearchIndexItem[]) => {
+        if (!Array.isArray(data) || data.length === 0) return;
+        cachedRemoteItems = data;
+        if (active) setRemoteItems(data);
+      })
+      .catch(() => {
+        // graceful fallback: do not poison cache so next open can retry
+      })
+      .finally(() => {
+        if (active) setLoadingIndex(false);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+      setLoadingIndex(false);
+    };
+  }, [open, items]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -56,13 +98,14 @@ export function GlobalSearchModal({ items }: { items: SearchIndexItem[] }) {
       return () => clearTimeout(timer);
     }
     setQuery('');
+    setActiveIdx(0);
     return undefined;
   }, [open]);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return items.slice(0, 10);
-    return items
+    if (!q) return sourceItems.slice(0, 10);
+    return sourceItems
       .filter(
         (it) =>
           it.title.toLowerCase().includes(q) ||
@@ -71,7 +114,41 @@ export function GlobalSearchModal({ items }: { items: SearchIndexItem[] }) {
           it.id.toLowerCase().includes(q)
       )
       .slice(0, 18);
-  }, [items, query]);
+  }, [sourceItems, query]);
+
+  useEffect(() => {
+    setActiveIdx(0);
+  }, [query, results.length]);
+
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing || results.length === 0) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIdx((prev) => {
+        const next = (prev + 1) % results.length;
+        listRef.current?.querySelector<HTMLAnchorElement>(`a[data-search-idx="${next}"]`)?.scrollIntoView?.({ block: 'nearest' });
+        return next;
+      });
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIdx((prev) => {
+        const next = (prev - 1 + results.length) % results.length;
+        listRef.current?.querySelector<HTMLAnchorElement>(`a[data-search-idx="${next}"]`)?.scrollIntoView?.({ block: 'nearest' });
+        return next;
+      });
+    } else if (e.key === 'Enter') {
+      const target = results[activeIdx];
+      if (target) {
+        e.preventDefault();
+        const linkEl = listRef.current?.querySelector<HTMLAnchorElement>(`a[data-search-idx="${activeIdx}"]`);
+        if (linkEl) {
+          linkEl.click();
+        } else {
+          setOpen(false);
+        }
+      }
+    }
+  };
 
   const iconFor = (kind: SearchIndexItem['kind']) => {
     if (kind === 'chapter') return <BookOpen className="h-3.5 w-3.5 text-sky-400" />;
@@ -90,7 +167,7 @@ export function GlobalSearchModal({ items }: { items: SearchIndexItem[] }) {
         aria-label="打开全站搜索"
       >
         <Search className="h-3.5 w-3.5 text-sky-400" />
-        <span className="hidden sm:inline">搜索章节 / 案例 / 概念</span>
+        <span className="hidden sm:inline">搜索章节 / 案例 / 术语</span>
         <kbd className="hidden rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-400 md:inline">
           Ctrl K
         </kbd>
@@ -117,7 +194,8 @@ export function GlobalSearchModal({ items }: { items: SearchIndexItem[] }) {
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="输入关键词：KV Cache、MCP、ShopPilot、McNemar、.NET 9、ReAct、TCB..."
+                  onKeyDown={handleInputKeyDown}
+                  placeholder="输入关键词（↑↓ 选择，Enter 跳转）：KV Cache、MCP、ShopPilot、McNemar..."
                   className="flex-1 bg-transparent text-sm text-slate-100 placeholder-slate-500 outline-none"
                 />
                 <button
@@ -131,34 +209,49 @@ export function GlobalSearchModal({ items }: { items: SearchIndexItem[] }) {
               </div>
 
               <div className="max-h-96 overflow-y-auto p-2">
-                {results.length === 0 ? (
+                {loadingIndex ? (
+                  <div className="py-10 text-center text-xs text-slate-400">正在载入全站知识索引...</div>
+                ) : results.length === 0 ? (
                   <div className="py-10 text-center text-xs text-slate-400">
-                    未找到与 “{query}” 匹配的章节、案例或技术雷达条目。
+                    未找到与 “{query}” 匹配的章节、案例、术语或技术雷达条目。
                   </div>
                 ) : (
-                  <ul className="space-y-1">
-                    {results.map((item) => (
-                      <li key={`${item.kind}-${item.id}`}>
-                        <Link
-                          href={item.href}
-                          onClick={() => setOpen(false)}
-                          className="flex items-start gap-2.5 rounded-lg px-3 py-2 text-xs transition hover:bg-slate-800"
-                        >
-                          <span className="mt-0.5 shrink-0">{iconFor(item.kind)}</span>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="truncate font-semibold text-slate-100">{item.title}</span>
-                              <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-sky-300">
-                                {item.badge}
-                              </span>
+                  <ul ref={listRef} role="listbox" className="space-y-1">
+                    {results.map((item, idx) => {
+                      const isActive = idx === activeIdx;
+                      return (
+                        <li key={`${item.kind}-${item.id}`} role="option" aria-selected={isActive}>
+                          <Link
+                            href={item.href}
+                            data-search-idx={idx}
+                            onMouseEnter={() => setActiveIdx(idx)}
+                            onClick={() => setOpen(false)}
+                            className={`flex items-start gap-2.5 rounded-lg px-3 py-2 text-xs transition ${
+                              isActive ? 'bg-sky-500/20 ring-1 ring-sky-500/40' : 'hover:bg-slate-800'
+                            }`}
+                          >
+                            <span className="mt-0.5 shrink-0">{iconFor(item.kind)}</span>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="truncate font-semibold text-slate-100">{item.title}</span>
+                                <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-sky-300">
+                                  {item.badge}
+                                </span>
+                              </div>
+                              <p className="mt-0.5 truncate text-[11px] text-slate-400">
+                                <InlineCodeText text={item.subtitle} />
+                              </p>
                             </div>
-                            <p className="mt-0.5 truncate text-[11px] text-slate-400">{item.subtitle}</p>
-                          </div>
-                        </Link>
-                      </li>
-                    ))}
+                          </Link>
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
+              </div>
+              <div className="flex items-center justify-between border-t border-slate-800 bg-slate-950/60 px-4 py-1.5 text-[10px] text-slate-500">
+                <span>支持章节、案例、60 词术语大白话与技术雷达检索</span>
+                <span className="font-mono">↑↓ 切换 · Enter 直达 · Esc 关闭</span>
               </div>
             </div>
           </div>,

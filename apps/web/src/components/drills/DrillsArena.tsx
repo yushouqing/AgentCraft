@@ -14,7 +14,9 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { InlineCodeText } from '@/components/ui/InlineCodeText';
 import { notifyProgressUpdated } from '@/components/workbench/InteractiveSidebar';
+import { useCopyFeedback } from '@/hooks/useCopyFeedback';
 import { getAgentCraftDb, type DrillAttemptRecord } from '@/store/db';
 
 export interface IncidentDrillView {
@@ -68,7 +70,7 @@ export function DrillsArena({
   const [incidentPicks, setIncidentPicks] = useState<Record<string, number>>({});
   const [adrPicks, setAdrPicks] = useState<Record<string, string>>({});
   const [completedDrills, setCompletedDrills] = useState<Map<string, DrillAttemptRecord>>(new Map());
-  const [copiedAdrId, setCopiedAdrId] = useState<string | null>(null);
+  const { copiedKey: copiedAdrId, copy } = useCopyFeedback();
 
   useEffect(() => {
     let active = true;
@@ -238,7 +240,9 @@ export function DrillsArena({
                 </div>
 
                 <h2 className="mt-2.5 text-base font-bold text-slate-50">{inc.title}</h2>
-                <p className="mt-1 text-slate-300">{inc.plainSummary}</p>
+                <p className="mt-1 text-slate-300">
+                  <InlineCodeText text={inc.plainSummary} />
+                </p>
 
                 <pre className="mt-3 overflow-x-auto rounded-lg border border-rose-500/30 bg-slate-950 p-3 font-mono text-[11px] leading-relaxed text-rose-200">
                   {inc.alertLog.trim()}
@@ -264,7 +268,7 @@ export function DrillsArena({
                         className={`flex w-full items-start justify-between gap-2 rounded-lg border px-3.5 py-2.5 text-left transition ${cls}`}
                       >
                         <span>
-                          {String.fromCharCode(65 + idx)}. {opt}
+                          {String.fromCharCode(65 + idx)}. <InlineCodeText text={opt} />
                         </span>
                         {submitted && right && (
                           <span className="shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
@@ -301,10 +305,12 @@ export function DrillsArena({
                     </div>
                     <p className="mt-1.5 text-slate-200">
                       <strong>根因复盘：</strong>
-                      {inc.rootCause}
+                      <InlineCodeText text={inc.rootCause} />
                     </p>
                     <p className="mt-1 text-sky-200">
-                      <strong>{inc.postmortemGate}</strong>
+                      <strong>
+                        <InlineCodeText text={inc.postmortemGate} />
+                      </strong>
                     </p>
                   </div>
                 )}
@@ -430,17 +436,7 @@ export function DrillsArena({
                         </span>
                         <button
                           type="button"
-                          onClick={() => {
-                            if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                              void navigator.clipboard
-                                .writeText(adr.adrTemplate.trim())
-                                .then(() => {
-                                  setCopiedAdrId(adr.id);
-                                  setTimeout(() => setCopiedAdrId((c) => (c === adr.id ? null : c)), 1500);
-                                })
-                                .catch(() => {});
-                            }
-                          }}
+                          onClick={() => copy(adr.adrTemplate.trim(), adr.id)}
                           className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-950 px-2 py-0.5 text-[10px] text-slate-300 hover:border-sky-500/50 hover:text-sky-200"
                         >
                           {copiedAdrId === adr.id ? (

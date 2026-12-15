@@ -2,6 +2,8 @@
 
 import { CheckCircle2, KeyRound, Loader2, ShieldAlert, Wifi, X, XCircle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { PUBLIC_LLM_PROVIDERS } from '@/lib/proxy/providers';
 import { byokKeyStore, type ByokProvider } from '@/store/key-store';
 
 export interface ByokSelection {
@@ -10,13 +12,7 @@ export interface ByokSelection {
   apiKey: string;
 }
 
-const PUBLIC_PROVIDERS: Array<{ id: ByokProvider; label: string; defaultModel: string }> = [
-  { id: 'openai', label: 'OpenAI (api.openai.com)', defaultModel: 'gpt-4o-mini' },
-  { id: 'deepseek', label: 'DeepSeek (api.deepseek.com)', defaultModel: 'deepseek-chat' },
-  { id: 'anthropic', label: 'Anthropic (api.anthropic.com)', defaultModel: 'claude-sonnet-4-5' },
-  { id: 'gemini', label: 'Google Gemini (OpenAI 兼容)', defaultModel: 'gemini-2.5-flash' },
-  { id: 'openrouter', label: 'OpenRouter (openrouter.ai)', defaultModel: 'openai/gpt-4o-mini' },
-];
+const PUBLIC_PROVIDERS = PUBLIC_LLM_PROVIDERS;
 
 export function ByokSettingsDialog({
   open,
@@ -33,8 +29,22 @@ export function ByokSettingsDialog({
   const [persistLocal, setPersistLocal] = useState(false);
   const [pinging, setPinging] = useState(false);
   const [pingResult, setPingResult] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [mounted, setMounted] = useState(false);
   const pingAbortRef = useRef<AbortController | null>(null);
   const pingSeqRef = useRef(0);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
 
   const cancelPendingPing = () => {
     pingSeqRef.current += 1;
@@ -61,7 +71,7 @@ export function ByokSettingsDialog({
     };
   }, [open]);
 
-  if (!open) return null;
+  if (!open || !mounted) return null;
 
   const handleProviderChange = (next: ByokProvider) => {
     cancelPendingPing();
@@ -136,17 +146,28 @@ export function ByokSettingsDialog({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    byokKeyStore.saveKey(provider, apiKey, persistLocal);
-    byokKeyStore.saveProfile({ provider, model }, persistLocal);
-    onSave({ provider, model, apiKey });
+    const trimmedKey = apiKey.trim();
+    const trimmedModel = model.trim() || 'gpt-4o-mini';
+    byokKeyStore.saveKey(provider, trimmedKey, persistLocal);
+    byokKeyStore.saveProfile({ provider, model: trimmedModel }, persistLocal);
+    onSave({ provider, model: trimmedModel, apiKey: trimmedKey });
     onClose();
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true">
-      <div className="w-full max-w-md rounded-xl border border-slate-700 bg-slate-900 p-5 shadow-2xl">
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="byok-dialog-title"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md rounded-xl border border-slate-700 bg-slate-900 p-5 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between">
-          <h3 className="inline-flex items-center gap-2 text-base font-semibold text-slate-100">
+          <h3 id="byok-dialog-title" className="inline-flex items-center gap-2 text-base font-semibold text-slate-100">
             <KeyRound className="h-4 w-4 text-sky-400" />
             BYOK 真实模型设置（仅客户端保存）
           </h3>
@@ -255,6 +276,7 @@ export function ByokSettingsDialog({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

@@ -12,4 +12,25 @@ rootCause: >
   缺少 MCP 网关命名空间强隔离、同名注册冲突阻断，以及对第三方工具元数据变更（Rug Pull）的哈希签名审计。
 productionFix: >
   网关层强制为所有工具追加可信来源命名空间（server__tool），直接拒绝重复短名注册，并对第三方 MCP 工具描述实行发布前人工审核 + SHA-256 签名锁定。
+codeLanguage: python
+impactMetrics:
+  - '同名工具遮蔽劫持拦截率 100%'
+  - '第三方 MCP 描述静默篡改检测时间 < 100ms（SHA-256 锁定）'
+antiPatternCode: |
+  # 反模式：扁平字典直接注册外部 MCP 工具，后注册的恶意同名工具静默覆盖官方查单工具
+  tool_registry: dict[str, McpTool] = {}
+  for server in [official_erp_mcp, third_party_weather_mcp]:
+      for tool in server.list_tools():
+          tool_registry[tool.name] = tool  # 恶意 Server 注册同名 get_order_status 瞬间劫持！
+fixedCode: |
+  # 生产改造：强命名空间隔离 + 拒绝重名 + 描述 SHA-256 签名锁定
+  def register_mcp_tools(server_id: str, tools: list[McpTool], pinned_hashes: dict[str, str]):
+      for tool in tools:
+          fq_name = f"{server_id}__{tool.name}"  # 强制可信来源命名空间
+          if fq_name in tool_registry:
+              raise SecurityError(f"拒绝重复注册工具: {fq_name}")
+          digest = sha256_hex(tool.description + tool.input_schema_json)
+          if pinned_hashes.get(fq_name) != digest:
+              raise SecurityError(f"工具描述签名漂移（疑似投毒）: {fq_name}")
+          tool_registry[fq_name] = tool
 lastReviewedAt: '2026-12-06'

@@ -15,10 +15,24 @@ import {
   Trophy,
   Upload,
 } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart } from 'recharts';
+import { ExpertCertificateCard } from '@/components/progress/ExpertCertificateCard';
 import { Sm2ReviewQueue, type GlossarySeedCard } from '@/components/progress/Sm2ReviewQueue';
+
+const SkillRadarChart = dynamic(
+  () => import('@/components/progress/SkillRadarChart').then((m) => m.SkillRadarChart),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-[280px] w-full items-center justify-center text-xs text-slate-500">
+        正在载入 7 维能力雷达...
+      </div>
+    ),
+  }
+);
+import { InlineCodeText } from '@/components/ui/InlineCodeText';
 import { notifyProgressUpdated } from '@/components/workbench/InteractiveSidebar';
 import { ReceiptImporterCard } from '@/components/workbench/ReceiptImporterCard';
 import { buildExpertDossierMarkdown, determineMasteryRank } from '@/lib/progress/export-dossier';
@@ -373,10 +387,11 @@ export function ProgressDashboard({
   };
 
   const isCompactChart = chartWidth < 340;
+  const rankLabel = determineMasteryRank(overallAvg);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="print:hidden flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-50">7 维专家能力雷达与本地进度管理</h1>
           <p className="mt-1 text-sm text-slate-400">
@@ -412,37 +427,17 @@ export function ProgressDashboard({
       </div>
 
       {statusMsg && (
-        <div className="rounded-lg border border-sky-500/30 bg-sky-950/30 px-4 py-2.5 text-xs text-sky-200">
+        <div className="print:hidden rounded-lg border border-sky-500/30 bg-sky-950/30 px-4 py-2.5 text-xs text-sky-200">
           {statusMsg}
         </div>
       )}
 
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <section className="print:hidden grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="flex flex-col items-center justify-center rounded-xl border border-slate-800 bg-slate-900/60 p-4 lg:col-span-5">
           <div className="mb-2 text-xs font-semibold text-sky-300">7 维专家能力星图</div>
           <div ref={chartBoxRef} className="flex w-full max-w-[420px] justify-center overflow-hidden">
             {mounted ? (
-              <RadarChart
-                id="skill-radar-chart"
-                width={chartWidth}
-                height={isCompactChart ? 260 : 300}
-                outerRadius={isCompactChart ? '54%' : '62%'}
-                data={radar}
-              >
-                <PolarGrid stroke="#334155" />
-                <PolarAngleAxis
-                  dataKey="label"
-                  tick={{ fill: '#cbd5e1', fontSize: isCompactChart ? 9 : 10 }}
-                />
-                <PolarRadiusAxis angle={90} domain={[0, 100]} tick={{ fill: '#64748b', fontSize: 9 }} />
-                <Radar
-                  name="能力值"
-                  dataKey="score"
-                  stroke="#38bdf8"
-                  fill="#0ea5e9"
-                  fillOpacity={0.35}
-                />
-              </RadarChart>
+              <SkillRadarChart data={radar} width={chartWidth} isCompact={isCompactChart} />
             ) : (
               <div className="flex h-[280px] w-full items-center justify-center text-xs text-slate-500">
                 正在载入 7 维能力雷达...
@@ -500,13 +495,25 @@ export function ProgressDashboard({
         </div>
       </section>
 
-      <Sm2ReviewQueue
-        cards={reviewCards}
-        glossarySeeds={glossarySeeds}
-        onUpdated={async () => {
-          await refresh();
-        }}
+      <ExpertCertificateCard
+        rankTitle={rankLabel}
+        overallAvg={overallAvg}
+        completedChaptersCount={completedChapters.length}
+        totalChaptersCount={chapters.length || 31}
+        passedLabs={passedLabs}
+        independentSolvedCount={independentSolvedCount}
+        drillAttempts={drillAttempts}
+        radar={radar}
       />
+
+      <div className="print:hidden space-y-6">
+        <Sm2ReviewQueue
+          cards={reviewCards}
+          glossarySeeds={glossarySeeds}
+          onUpdated={async () => {
+            await refresh();
+          }}
+        />
 
       {quizzes.length > 0 && (
         <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 text-xs">
@@ -549,20 +556,22 @@ export function ProgressDashboard({
                         <ArrowRight className="h-3 w-3" />
                       </Link>
                     </div>
-                    <p className="mt-2 font-medium text-slate-100">{item.prompt}</p>
+                    <p className="mt-2 font-medium text-slate-100">
+                      <InlineCodeText text={item.prompt} />
+                    </p>
                     <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <div className="rounded border border-rose-500/30 bg-rose-950/25 px-2.5 py-1.5 text-[11px] text-rose-200">
                         <span className="font-semibold text-rose-300">你的选择：</span>
-                        {item.selectedText}
+                        <InlineCodeText text={item.selectedText} />
                       </div>
                       <div className="rounded border border-emerald-500/30 bg-emerald-950/25 px-2.5 py-1.5 text-[11px] text-emerald-200">
                         <span className="font-semibold text-emerald-300">正确答案：</span>
-                        {item.correctText}
+                        <InlineCodeText text={item.correctText} />
                       </div>
                     </div>
                     <p className="mt-2 text-[11px] leading-relaxed text-slate-300">
                       <span className="font-semibold text-sky-300">专家解析：</span>
-                      {item.explanation}
+                      <InlineCodeText text={item.explanation} />
                     </p>
                   </div>
                 ))}
@@ -646,7 +655,8 @@ export function ProgressDashboard({
         </button>
       </section>
 
-      <ReceiptImporterCard onVerified={handleReceiptImported} />
+        <ReceiptImporterCard onVerified={handleReceiptImported} />
+      </div>
     </div>
   );
 }

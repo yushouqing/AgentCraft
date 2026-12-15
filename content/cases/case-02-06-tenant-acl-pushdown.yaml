@@ -12,4 +12,24 @@ rootCause: >
   提示词约束属于概率软约束，无法对抗已进入上下文窗口的越权数据；只要敏感分块被检索层返回给 LLM，就已构成事实上的边界失守。
 productionFix: >
   将租户 ID 与 RBAC 角色过滤强制下推到检索查询层（等价于 EF Core Global Query Filter），在索引检索与二次过滤阶段硬性剔除所有无权限文档，确保未授权片段永远零进入 LLM 上下文。
+codeLanguage: python
+impactMetrics:
+  - '跨租户机密文档召回泄漏率 100% 阻断（0 越权进入 Prompt）'
+  - '检索延迟额外开销 < 2ms（走索引过滤）'
+antiPatternCode: |
+  # 反模式：先全局向量检索再靠 Prompt 嘱咐“不要泄露其他租户数据”
+  chunks = vector_db.search(query=user_query, top_k=8)  # B 租户合同已被召回进上下文！
+  system = "严禁向用户透露非本租户的价格条款。"  # 提示词无法构成安全边界！
+  return llm.chat(system=system, context=chunks, user=user_query)
+fixedCode: |
+  # 生产改造：把租户 ID + RBAC 角色强下推至检索层硬过滤（等价 EF Core Global Query Filter）
+  def search_authorized_chunks(user_query: str, claims: VerifiedAuthClaims):
+      return vector_db.search(
+          query=user_query,
+          top_k=8,
+          metadata_filter={
+              "tenant_id": {"$eq": claims.tenant_id},  # 服务端签发令牌，永不信任用户输入
+              "acl_roles": {"$in": claims.roles},
+          },
+      )  # 无权限片段在向量引擎层即被物理剔除，零进入 LLM 窗口
 lastReviewedAt: '2026-12-06'

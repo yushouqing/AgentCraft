@@ -265,3 +265,45 @@ code, pre {
   outline: 2px solid rgba(56, 189, 248, 0.65);
   outline-offset: 1px;
 }
+
+/* Publication-grade light theme when printing / exporting PDF certificate */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .certificate-sheet {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 2px solid #0284c7 !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+
+  .certificate-sheet * {
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+  }
+
+  .certificate-sheet .bg-slate-950\/60,
+  .certificate-sheet .bg-slate-950\/70,
+  .certificate-sheet .bg-emerald-950\/20 {
+    background: #f8fafc !important;
+  }
+
+  .certificate-sheet .bg-slate-800 {
+    background: #e2e8f0 !important;
+  }
+
+  .certificate-sheet .from-sky-500 {
+    background: #0284c7 !important;
+  }
+}

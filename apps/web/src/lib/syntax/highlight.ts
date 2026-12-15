@@ -248,14 +248,19 @@ export function highlightMarkdownHtml(html: string, addHeadingAnchors = true): s
       })
     : html;
 
-  return withAnchors.replace(
+  const highlighted = withAnchors.replace(
     /<pre><code class="language-([a-zA-Z0-9_+#-]+)">([\s\S]*?)<\/code><\/pre>/g,
     (_full, rawLang: string, encodedCode: string) => {
       const lang = String(rawLang).toLowerCase();
       const rawCode = unescapeHtml(encodedCode);
-      const highlighted = highlightCode(rawCode, lang);
+      const codeHtml = highlightCode(rawCode, lang);
       const badge = lang && lang !== 'text' ? `<span class="code-lang-badge">${escapeHtml(lang)}</span>` : '';
-      return `<pre class="code-block" data-lang="${escapeHtml(lang)}">${badge}<code class="language-${escapeHtml(lang)}">${highlighted}</code></pre>`;
+      return `<pre class="code-block" data-lang="${escapeHtml(lang)}">${badge}<code class="language-${escapeHtml(lang)}">${codeHtml}</code></pre>`;
     }
+  );
+
+  return highlighted.replace(
+    /<table(\b[^>]*)>([\s\S]*?)<\/table>/gi,
+    '<div class="overflow-x-auto"><table$1>$2</table></div>'
   );
 }

@@ -2,6 +2,7 @@
 
 import { CheckCircle2, HelpCircle, RotateCcw, XCircle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { InlineCodeText } from '@/components/ui/InlineCodeText';
 
 export interface QuizQuestionView {
   id: string;
@@ -88,7 +89,7 @@ export function QuizCard({
           return (
             <div key={q.id} className="space-y-2 text-xs">
               <p className="font-medium leading-relaxed text-slate-100">
-                {qIdx + 1}. {q.prompt}
+                {qIdx + 1}. <InlineCodeText text={q.prompt} />
               </p>
               <div className="space-y-1.5">
                 {q.options.map((opt, idx) => {
@@ -122,7 +123,9 @@ export function QuizCard({
                           }}
                           className="mt-0.5"
                         />
-                        <span>{opt}</span>
+                        <span>
+                          <InlineCodeText text={opt} />
+                        </span>
                       </span>
                       {submitted && isOptionRight && (
                         <span className="shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
@@ -152,7 +155,9 @@ export function QuizCard({
                   ) : (
                     <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" />
                   )}
-                  <span>{q.explanation}</span>
+                  <span>
+                    <InlineCodeText text={q.explanation} />
+                  </span>
                 </div>
               )}
             </div>

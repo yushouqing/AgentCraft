@@ -23,6 +23,7 @@ export class PyodideWorkerRunner implements LabExecutionRunner {
   private worker: WorkerLike | null = null;
   private activeTimer: ReturnType<typeof setTimeout> | null = null;
   private activeFinish: (() => void) | null = null;
+  private activeRunId: string | null = null;
 
   constructor(workerFactory: WorkerFactory = defaultWorkerFactory) {
     this.workerFactory = workerFactory;
@@ -45,8 +46,15 @@ export class PyodideWorkerRunner implements LabExecutionRunner {
     }
   }
 
+  async abortIfRunning(runId: string): Promise<void> {
+    if (!this.activeFinish) return;
+    if (runId && this.activeRunId && this.activeRunId !== runId) return;
+    await this.abort(runId);
+  }
+
   async abort(_runId: string): Promise<void> {
     this.killWorker();
+    this.activeRunId = null;
     if (this.activeFinish) {
       const done = this.activeFinish;
       this.activeFinish = null;
@@ -85,11 +93,13 @@ export class PyodideWorkerRunner implements LabExecutionRunner {
         }
         if (this.activeFinish === finish) {
           this.activeFinish = null;
+          this.activeRunId = null;
         }
         resolve();
       };
 
       this.activeFinish = finish;
+      this.activeRunId = normalizedReq.labId;
 
       this.activeTimer = setTimeout(() => {
         this.killWorker();
@@ -131,4 +141,17 @@ export class PyodideWorkerRunner implements LabExecutionRunner {
       worker.postMessage({ type: 'run', request: normalizedReq });
     });
   }
+}
+
+let sharedPyodideRunner: PyodideWorkerRunner | null = null;
+
+/**
+ * Module-level singleton runner so switching between chapters reuses the warm 20MB Pyodide WASM worker
+ * instead of terminating and cold-starting it on every navigation.
+ */
+export function getSharedPyodideRunner(): PyodideWorkerRunner {
+  if (!sharedPyodideRunner) {
+    sharedPyodideRunner = new PyodideWorkerRunner();
+  }
+  return sharedPyodideRunner;
 }

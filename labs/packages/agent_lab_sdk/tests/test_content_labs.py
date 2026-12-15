@@ -192,23 +192,24 @@ def test_all_31_quizzes_have_at_least_3_valid_questions():
     )
 
 
-def test_all_25_shoppilot_cases_have_code_diffs_and_metrics():
+def test_all_45_cases_have_code_diffs_and_metrics():
     cases_path = VELITE_DIR / "cases.json"
     if not cases_path.exists():
         pytest.skip("Velite cases.json not built yet; run prepare:assets first.")
     cases = json.loads(cases_path.read_text(encoding="utf-8"))
+    assert len(cases) == 45, f"Expected 45 total cases, got {len(cases)}"
     sp_cases = [c for c in cases if c.get("isShopPilot")]
     assert len(sp_cases) >= 25, f"Expected at least 25 ShopPilot cases, got {len(sp_cases)}"
-    for cs in sp_cases:
+    for cs in cases:
         cid = cs["id"]
         assert cs.get("antiPatternCode") and cs.get("fixedCode"), (
-            f"ShopPilot case {cid} missing antiPatternCode or fixedCode"
+            f"Case {cid} missing antiPatternCode or fixedCode"
         )
         assert cs.get("antiPatternHtml") and cs.get("fixedHtml"), (
-            f"ShopPilot case {cid} missing build-time highlighted HTML"
+            f"Case {cid} missing build-time highlighted HTML"
         )
         assert len(cs.get("impactMetrics") or []) >= 2, (
-            f"ShopPilot case {cid} must define at least 2 quantified impactMetrics"
+            f"Case {cid} must define at least 2 quantified impactMetrics"
         )
 
 
@@ -314,6 +315,29 @@ def test_drills_bundle_has_7_incidents_and_7_adrs_with_plain_summaries():
         assert len(rec_indices) == 1, f"ADR {adr['id']} must have exactly 1 recommended option"
         adr_pos[rec_indices[0]] += 1
     assert all(v >= 2 for v in adr_pos.values()), f"ADR recommended positions imbalanced: {adr_pos}"
+
+
+def test_bilingual_patterns_cover_all_31_chapters():
+    if not VELITE_CHAPTERS.exists():
+        pytest.skip("Velite chapters.json not built yet; run prepare:assets first.")
+    chapters = json.loads(VELITE_CHAPTERS.read_text(encoding="utf-8"))
+    expected_ids = {c["id"] for c in chapters}
+    ts_path = REPO_ROOT / "apps" / "web" / "src" / "lib" / "content" / "bilingual-patterns.ts"
+    raw = ts_path.read_text(encoding="utf-8")
+    covered = set(re.findall(r"chapterId:\s*'(ch-\d{2}-\d{2})'", raw))
+    missing = expected_ids - covered
+    assert not missing, f"bilingual-patterns.ts missing chapters: {sorted(missing)}"
+
+
+def test_static_search_index_is_emitted_with_all_five_kinds():
+    idx_path = REPO_ROOT / "apps" / "web" / "public" / "search-index.json"
+    if not idx_path.exists():
+        pytest.skip("public/search-index.json not built yet; run prepare:assets first.")
+    items = json.loads(idx_path.read_text(encoding="utf-8"))
+    assert len(items) >= 150, f"Expected >= 150 search index items, got {len(items)}"
+    kinds = {it.get("kind") for it in items}
+    assert kinds == {"chapter", "case", "extension", "radar", "glossary"}, f"Unexpected kinds: {kinds}"
+
 
 
 

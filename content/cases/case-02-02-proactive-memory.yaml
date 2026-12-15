@@ -12,4 +12,24 @@ rootCause: >
   单一冷存储检索属于被动响应模式，缺乏常驻热记忆层在每轮对话中持续提供高密度核心画像与关键到期元数据。
 productionFix: >
   采用双层记忆架构：将高价值且体积轻量的核心状态卡片（有效延保、证件到期日、核心偏好）常驻热上下文层，结合按需冷层 RAG 检索原始合同，真正打通记忆第三层次“主动服务”。
+codeLanguage: python
+impactMetrics:
+  - '跨月隐含风险主动提醒率 0% → 93%'
+  - '常驻热记忆卡片额外 Token 开销 < 180 tokens/轮'
+antiPatternCode: |
+  # 反模式：纯按需 RAG，只有用户问出关键词“延保/护照”才检索，订机票时零预警
+  def build_context(user_query: str, user_id: str) -> list[dict]:
+      docs = vector_db.search(user_query, top_k=3)  # “帮我订下月出国机票”根本检索不到护照到期！
+      return [{"role": "system", "content": BASE_SOP}, {"role": "user", "content": user_query}]
+fixedCode: |
+  # 生产改造：热层轻量状态卡片常驻 + 冷层按需 RAG 查原件
+  def build_context(user_query: str, user_id: str) -> list[dict]:
+      hot_cards = memory_store.load_active_state_cards(user_id, max_tokens=180)
+      # 热卡片仅含高价值摘要：[{"type": "passport_expiry", "date": "2027-01-15"}, ...]
+      cold_docs = vector_db.search(user_query, top_k=3) if needs_deep_lookup(user_query) else []
+      return [
+          {"role": "system", "content": BASE_SOP},
+          {"role": "system", "content": render_hot_cards(hot_cards) + render_docs(cold_docs)},
+          {"role": "user", "content": user_query},
+      ]
 lastReviewedAt: '2026-12-06'

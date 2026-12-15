@@ -1,7 +1,6 @@
-import { cases, chapters, extensions, glossary, techRadar } from '#site/content';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { GlobalSearchModal, type SearchIndexItem } from '@/components/nav/GlobalSearchModal';
+import { GlobalSearchModal } from '@/components/nav/GlobalSearchModal';
 import { HeaderNav } from '@/components/nav/HeaderNav';
 import './globals.css';
 
@@ -21,78 +20,11 @@ export const metadata: Metadata = {
   },
 };
 
-function buildSearchIndex(): SearchIndexItem[] {
-  const sortedChapters = [...chapters].sort((a, b) => a.stage - b.stage || a.order - b.order);
-  const items: SearchIndexItem[] = [];
-
-  for (const ch of sortedChapters) {
-    items.push({
-      id: ch.id,
-      kind: 'chapter',
-      title: `Ch ${ch.stage}.${ch.order} · ${ch.title}`,
-      subtitle: ch.subtitle,
-      href: `/learn/${ch.stageSlug}/${ch.id}`,
-      badge: `${ch.masteryLevel}${ch.shopPilotVersion ? ` · ${ch.shopPilotVersion}` : ''}`,
-    });
-  }
-
-  for (const cs of cases) {
-    items.push({
-      id: cs.id,
-      kind: 'case',
-      title: cs.title,
-      subtitle: cs.rootCause,
-      href: `/cases#${cs.id}`,
-      badge: cs.shopPilotVersion ? `ShopPilot ${cs.shopPilotVersion}` : `Stage ${cs.stage} 案例`,
-    });
-  }
-
-  for (const ext of extensions) {
-    const hostChapter = sortedChapters.find((c) => c.stage === ext.stage);
-    items.push({
-      id: ext.id,
-      kind: 'extension',
-      title: `[${ext.tier}] ${ext.title}`,
-      subtitle: ext.summary,
-      href: hostChapter ? `/learn/${hostChapter.stageSlug}/${hostChapter.id}` : '/learn/stage-00/ch-00-01',
-      badge: `Stage ${ext.stage} ${ext.tier}`,
-    });
-  }
-
-  for (const bundle of techRadar) {
-    for (const r of bundle.items) {
-      items.push({
-        id: r.id,
-        kind: 'radar',
-        title: r.title,
-        subtitle: r.summary,
-        href: '/tech-radar',
-        badge: r.ring.toUpperCase(),
-      });
-    }
-  }
-
-  for (const term of glossary[0]?.terms ?? []) {
-    items.push({
-      id: `glossary-${term.id}`,
-      kind: 'glossary',
-      title: `术语 · ${term.term}`,
-      subtitle: term.plainExplain,
-      href: `/glossary#${term.id}`,
-      badge: `S${term.stage} 大白话`,
-    });
-  }
-
-  return items;
-}
-
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const searchItems = buildSearchIndex();
-
   return (
     <html lang="zh-CN" className="dark">
       <body className="min-h-screen antialiased">
-        <header className="sticky top-0 z-40 border-b border-slate-800/90 bg-slate-950/90 backdrop-blur">
+        <header className="sticky top-0 z-40 border-b border-slate-800/90 bg-slate-950/90 backdrop-blur print:hidden">
           <div className="mx-auto flex h-14 max-w-[1720px] items-center justify-between gap-3 px-4 lg:px-6">
             <Link href="/" className="flex shrink-0 items-center gap-2 font-semibold tracking-tight text-slate-100">
               <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-sky-500/20 font-mono text-xs font-bold text-sky-300 ring-1 ring-sky-500/40">
@@ -105,7 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </Link>
 
             <div className="flex shrink-0 items-center gap-2 sm:gap-3 md:gap-5">
-              <GlobalSearchModal items={searchItems} />
+              <GlobalSearchModal />
               <HeaderNav />
             </div>
           </div>

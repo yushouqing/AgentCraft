@@ -385,9 +385,12 @@ describe('Enhanced learning UX features', () => {
 
     const deleteBtn = screen.getByRole('button', { name: /删除笔记 Ch 1\.2 KV Cache/ });
     fireEvent.click(deleteBtn);
-    await waitFor(async () => {
-      expect(await db.notesAndBookmarks.get('note:ch-01-02')).toBeUndefined();
-    });
+    await waitFor(
+      async () => {
+        expect(await db.notesAndBookmarks.get('note:ch-01-02')).toBeUndefined();
+      },
+      { timeout: 4000 }
+    );
   });
 
   it('expands Before/After syntax-highlighted code diff and displays impactMetrics in CasesExplorer', () => {

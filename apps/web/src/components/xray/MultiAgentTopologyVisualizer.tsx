@@ -43,10 +43,15 @@ export function MultiAgentTopologyVisualizer({
   return (
     <div className="flex h-full flex-col gap-4 rounded-xl border border-slate-800 bg-slate-900/80 p-4 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-        <span className="inline-flex items-center gap-2 text-sm font-semibold text-sky-200">
-          <Network className="h-4 w-4 text-sky-400" />
-          多 Agent 操作系统同构与控制平面模拟器（T1 零 Key）
-        </span>
+        <div>
+          <span className="inline-flex items-center gap-2 text-sm font-semibold text-sky-200">
+            <Network className="h-4 w-4 text-sky-400" />
+            多 Agent 操作系统同构与控制平面模拟器（零 Key 实时）
+          </span>
+          <p className="mt-0.5 text-[11px] text-slate-400">
+            C# 一秒类比：VFS 四区就像容器隔离卷，首胜锁 + SIGTERM/SIGKILL 级联取消就是 .NET 的 CancellationTokenSource 回收其余并发 Task。
+          </p>
+        </div>
         <div role="tablist" aria-label="多 Agent 视图切换" className="flex flex-wrap gap-1.5">
           <button
             type="button"

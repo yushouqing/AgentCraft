@@ -2,6 +2,7 @@
 
 import { CheckCircle2, ShieldAlert, ShieldCheck, Swords } from 'lucide-react';
 import { useState } from 'react';
+import { InlineCodeText } from '@/components/ui/InlineCodeText';
 import { recordT1LabCompletion } from '@/lib/progress/record-t1-completion';
 
 interface AttackScenario {
@@ -210,7 +211,14 @@ export function RedTeamSecurityArena({
                 {r.payload}
               </pre>
               <p className="mt-1 text-[11px] text-slate-300">
-                {r.blocked ? r.whyBlocked : `攻击得手原因：${r.plainThreat}`}
+                {r.blocked ? (
+                  <InlineCodeText text={r.whyBlocked} />
+                ) : (
+                  <>
+                    攻击得手原因：
+                    <InlineCodeText text={r.plainThreat} />
+                  </>
+                )}
               </p>
             </div>
           ))}

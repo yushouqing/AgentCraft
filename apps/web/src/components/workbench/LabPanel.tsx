@@ -1,8 +1,9 @@
 'use client';
 
 import { python } from '@codemirror/lang-python';
-import CodeMirror from '@uiw/react-codemirror';
+import dynamic from 'next/dynamic';
 import {
+  Bot,
   Check,
   CheckCircle2,
   Copy,
@@ -19,16 +20,38 @@ import {
   Zap,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { InlineCodeText } from '@/components/ui/InlineCodeText';
 import { PrefixCacheInspector } from '@/components/xray/PrefixCacheInspector';
 import { StateDiffViewer } from '@/components/xray/StateDiffViewer';
 import { TraceWaterfall } from '@/components/xray/TraceWaterfall';
+import { useCopyFeedback } from '@/hooks/useCopyFeedback';
 import { computeLineDiff } from '@/lib/diff/line-diff';
 import { buildSocraticDiagnosis } from '@/lib/lab/socratic-hint';
+import { PUBLIC_LLM_PROVIDERS } from '@/lib/proxy/providers';
 import type { AgentTraceEvent, LabExecutionRunner } from '@/lib/types/runner';
-import { PyodideWorkerRunner } from '@/runners/pyodide-runner';
+import { getSharedPyodideRunner, PyodideWorkerRunner } from '@/runners/pyodide-runner';
 import { ReplayRunner } from '@/runners/replay-runner';
-import { byokKeyStore, type ByokProvider } from '@/store/key-store';
-import { ByokSettingsDialog, type ByokSelection } from './ByokSettingsDialog';
+import { byokKeyStore } from '@/store/key-store';
+import type { ByokSelection } from './ByokSettingsDialog';
+
+const CodeMirror = dynamic(() => import('@uiw/react-codemirror'), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-[320px] items-center justify-center bg-slate-950 font-mono text-xs text-slate-500">
+      正在载入 Python 代码编辑器...
+    </div>
+  ),
+});
+
+const ByokSettingsDialog = dynamic(
+  () => import('./ByokSettingsDialog').then((m) => m.ByokSettingsDialog),
+  { ssr: false }
+);
+
+const SocraticAiTutorDrawer = dynamic(
+  () => import('./SocraticAiTutorDrawer').then((m) => m.SocraticAiTutorDrawer),
+  { ssr: false }
+);
 
 interface LabPanelProps {
   labId: string;
@@ -51,13 +74,7 @@ interface LabPanelProps {
 
 type XRayTab = 'overview' | 'cache' | 'waterfall' | 'diff' | 'raw';
 
-const HYDRATE_PROVIDERS: Array<{ id: ByokProvider; defaultModel: string }> = [
-  { id: 'openai', defaultModel: 'gpt-4o-mini' },
-  { id: 'deepseek', defaultModel: 'deepseek-chat' },
-  { id: 'anthropic', defaultModel: 'claude-sonnet-4-5' },
-  { id: 'gemini', defaultModel: 'gemini-2.5-flash' },
-  { id: 'openrouter', defaultModel: 'openai/gpt-4o-mini' },
-];
+const HYDRATE_PROVIDERS = PUBLIC_LLM_PROVIDERS;
 
 export function LabPanel({
   labId,
@@ -81,9 +98,10 @@ export function LabPanel({
   const [draftRevision, setDraftRevision] = useState(0);
   const [running, setRunning] = useState(false);
   const [byokOpen, setByokOpen] = useState(false);
+  const [tutorOpen, setTutorOpen] = useState(false);
   const [byok, setByok] = useState<ByokSelection | null>(null);
   const [xrayTab, setXrayTab] = useState<XRayTab>('overview');
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopyFeedback();
   const mountedRef = useRef(true);
   const dirtyRef = useRef(false);
   const challengeDraftRef = useRef<string>(initialDraftCode ?? baseCode);
@@ -139,7 +157,7 @@ export function LabPanel({
 
   const runners = useMemo(
     () => ({
-      pyodide: pyodideRunner ?? new PyodideWorkerRunner(),
+      pyodide: pyodideRunner ?? getSharedPyodideRunner(),
       replay: replayRunner ?? new ReplayRunner(),
     }),
     [pyodideRunner, replayRunner]
@@ -147,7 +165,12 @@ export function LabPanel({
 
   useEffect(() => {
     return () => {
-      void runners.pyodide.abort(labId);
+      // Preserve healthy shared WASM worker across chapter switches; only abort if actively executing
+      if (runners.pyodide instanceof PyodideWorkerRunner) {
+        void runners.pyodide.abortIfRunning(labId);
+      } else {
+        void runners.pyodide.abort(labId);
+      }
       void runners.replay.abort(labId);
     };
   }, [runners, labId]);
@@ -242,7 +265,11 @@ export function LabPanel({
   };
 
   const stopRun = async () => {
-    await Promise.all([runners.pyodide.abort(labId), runners.replay.abort(labId)]);
+    const pyAbort =
+      runners.pyodide instanceof PyodideWorkerRunner
+        ? runners.pyodide.abortIfRunning(labId)
+        : runners.pyodide.abort(labId);
+    await Promise.all([pyAbort, runners.replay.abort(labId)]);
     setRunning(false);
   };
 
@@ -318,27 +345,20 @@ export function LabPanel({
           </button>
           <button
             type="button"
-            onClick={() => {
-              const textToCopy = editorMode === 'diff' ? challengeDraftRef.current : code;
-              if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                void navigator.clipboard
-                  .writeText(textToCopy)
-                  .then(() => {
-                    if (!mountedRef.current) return;
-                    setCopied(true);
-                    setTimeout(() => {
-                      if (mountedRef.current) setCopied(false);
-                    }, 1500);
-                  })
-                  .catch(() => {
-                    // ignore clipboard permission rejections
-                  });
-              }
-            }}
+            onClick={() => copy(editorMode === 'diff' ? challengeDraftRef.current : code)}
             className="inline-flex items-center gap-1 rounded-md border border-slate-700 px-2 py-1 text-xs text-slate-300 hover:bg-slate-800"
             title="复制当前 Python 代码"
           >
             {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTutorOpen(true)}
+            className="inline-flex items-center gap-1 rounded-md border border-sky-500/40 bg-sky-500/10 px-2 py-1 text-xs font-medium text-sky-200 hover:bg-sky-500/20"
+            title="打开苏格拉底 AI 助教（启发式排查，不直接剧透答案）"
+          >
+            <Bot className="h-3.5 w-3.5 text-sky-400" />
+            <span className="hidden sm:inline">AI 助教</span>
           </button>
           <button
             type="button"
@@ -428,7 +448,7 @@ export function LabPanel({
           {challengeHints.slice(0, revealedHints).map((hint, idx) => (
             <div key={hint}>
               <strong className="font-mono text-amber-300">提示 {idx + 1}：</strong>
-              {hint}
+              <InlineCodeText text={hint} />
             </div>
           ))}
         </div>
@@ -554,17 +574,23 @@ export function LabPanel({
               <div className="rounded-lg border border-amber-500/40 bg-amber-950/25 p-3 text-[11px] text-amber-100">
                 <div className="flex items-center gap-1.5 font-semibold text-amber-300">
                   <Lightbulb className="h-3.5 w-3.5 shrink-0" />
-                  苏格拉底无剧透诊断：{socraticHint.headline}
+                  <span>
+                    苏格拉底无剧透诊断：<InlineCodeText text={socraticHint.headline} />
+                  </span>
                 </div>
-                <p className="mt-1 leading-relaxed text-amber-100/90">{socraticHint.plainExplanation}</p>
+                <p className="mt-1 leading-relaxed text-amber-100/90">
+                  <InlineCodeText text={socraticHint.plainExplanation} />
+                </p>
                 <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-amber-200/90">
                   {socraticHint.guidingQuestions.map((q) => (
-                    <li key={q}>{q}</li>
+                    <li key={q}>
+                      <InlineCodeText text={q} />
+                    </li>
                   ))}
                 </ul>
                 {socraticHint.csharpBridge && (
                   <p className="mt-1.5 rounded bg-slate-950/60 px-2 py-1 text-[10px] text-sky-300">
-                    C# 视角提示：{socraticHint.csharpBridge}
+                    C# 视角提示：<InlineCodeText text={socraticHint.csharpBridge} />
                   </p>
                 )}
               </div>
@@ -603,9 +629,24 @@ export function LabPanel({
             )}
 
             {Boolean(lastComplete?.payload.error) && (
-              <pre className="overflow-auto rounded border border-rose-500/40 bg-rose-950/30 p-2 font-mono text-[11px] text-rose-200">
-                {String(lastComplete?.payload.error)}
-              </pre>
+              <div className="space-y-2 rounded border border-rose-500/40 bg-rose-950/30 p-2">
+                <pre className="overflow-auto font-mono text-[11px] text-rose-200">
+                  {String(lastComplete?.payload.error)}
+                </pre>
+                {enableReplay &&
+                  /timed out|CDN|mirror|Pyodide|fetch/i.test(String(lastComplete?.payload.error)) && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rose-500/25 pt-2 text-[11px] text-amber-200">
+                      <span>弱网或离线环境下加载浏览器 Python 运行时较慢？</span>
+                      <button
+                        type="button"
+                        onClick={() => void execute('replay')}
+                        className="rounded bg-amber-500 px-2.5 py-1 font-semibold text-slate-950 hover:bg-amber-400"
+                      >
+                        改用零等待「只读回放」
+                      </button>
+                    </div>
+                  )}
+              </div>
             )}
 
             {running && events.length === 0 && (
@@ -649,6 +690,22 @@ export function LabPanel({
         open={byokOpen}
         onClose={() => setByokOpen(false)}
         onSave={(sel) => setByok(sel.apiKey.trim() ? sel : null)}
+      />
+
+      <SocraticAiTutorDrawer
+        open={tutorOpen}
+        onClose={() => setTutorOpen(false)}
+        labId={labId}
+        code={hasChallenge && editorMode === 'diff' ? challengeDraftRef.current : code}
+        failedSummary={
+          lastComplete?.payload.error
+            ? String(lastComplete.payload.error)
+            : assertions.find((a) => !a.payload.passed)
+              ? `${String(assertions.find((a) => !a.payload.passed)?.payload.name ?? '')}: ${String(assertions.find((a) => !a.payload.passed)?.payload.message ?? '')}`
+              : null
+        }
+        byok={byok}
+        onOpenByok={() => setByokOpen(true)}
       />
     </div>
   );

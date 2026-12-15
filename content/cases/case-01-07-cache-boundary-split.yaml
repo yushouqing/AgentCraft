@@ -12,4 +12,28 @@ rootCause: >
   将全局不变核心指令与高频变化的开关条件交错混排，破坏了所有用户共享的公共静态前缀。
 productionFix: >
   以物理缓存边界切分系统提示：前半段严格锁定全平台唯一全局前缀，后半段放置按需开关与运行时变量，跨会话全局前缀缓存命中率拉升至 85%+。
+codeLanguage: python
+impactMetrics:
+  - '全局共享 Prefix Cache 命中率 14% → 86%'
+  - '系统提示组合数 256 种 → 1 份唯一静态前缀'
+antiPatternCode: |
+  # 反模式：8 个开关散落在系统提示词中，产生 2^8 = 256 种前缀排列，击穿全局缓存
+  system_prompt = (
+      f"你是编程助手。启用Git={cfg.git}，启用搜索={cfg.search}，"
+      f"用户语言={user.lang}，当前分支={repo.branch}\n"
+      + LONG_STATIC_CODING_SPEC_8000_TOKENS
+  )
+fixedCode: |
+  # 生产改造：物理缓存边界切分（前半段全平台字节级锁定，后半段放动态变量）
+  system_blocks = [
+      {
+          "type": "text",
+          "text": LONG_STATIC_CODING_SPEC_8000_TOKENS,  # 全平台唯一共享前缀
+          "cache_control": {"type": "ephemeral"},
+      },
+      {
+          "type": "text",
+          "text": f"运行时配置：git={cfg.git}, search={cfg.search}, branch={repo.branch}",
+      },
+  ]
 lastReviewedAt: '2026-12-06'

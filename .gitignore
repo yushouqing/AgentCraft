@@ -9,6 +9,7 @@ apps/web/out/
 apps/web/next-env.d.ts
 apps/web/public/pyodide-sdk/
 apps/web/public/fixtures/
+apps/web/public/search-index.json
 *.tsbuildinfo
 
 # Python / uv

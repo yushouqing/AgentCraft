@@ -66,10 +66,15 @@ export function EvalStatsSandbox({
   return (
     <div className="flex h-full flex-col gap-4 rounded-xl border border-slate-800 bg-slate-900/80 p-4 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-        <span className="inline-flex items-center gap-2 text-sm font-semibold text-sky-200">
-          <FlaskConical className="h-4 w-4 text-sky-400" />
-          评估统计学交互实验台（T1 零 Key 实时模拟）
-        </span>
+        <div>
+          <span className="inline-flex items-center gap-2 text-sm font-semibold text-sky-200">
+            <FlaskConical className="h-4 w-4 text-sky-400" />
+            评估统计学交互实验台（零 Key 实时模拟）
+          </span>
+          <p className="mt-0.5 text-[11px] text-slate-400">
+            大白话目标：用直观滑块搞懂“连跑 5 次全稳（Pass^k）”与“别把随机运气当真提升（McNemar & 假阳性）”。
+          </p>
+        </div>
         <div role="tablist" aria-label="评估统计学工具切换" className="flex flex-wrap gap-1.5">
           {(
             [

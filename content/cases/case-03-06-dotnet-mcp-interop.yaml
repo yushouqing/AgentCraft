@@ -12,4 +12,34 @@ rootCause: >
   把“编排语言选择”与“领域业务托管语言”混为一谈，未利用跨语言标准协议解耦 Agent 运行时与业务系统。
 productionFix: >
   在现有 ASP.NET Core 项目中引入官方 ModelContextProtocol C# SDK，用声明式特性将受权限保护的订单查询与预检退款方法暴露为 Streamable HTTP MCP Server，Python Agent 零重写即插即用。
+codeLanguage: csharp
+impactMetrics:
+  - '订单计价与风控 Python 重写工作量 6 人周 → 0（零重写复用）'
+  - '跨语言协议接入耗时 1 天（Streamable HTTP MCP 标准对接）'
+antiPatternCode: |
+  // 反模式：在 Python 侧复制粘贴重写 ASP.NET Core 订单计价与风控逻辑，双份规则必然漂移
+  // 或是手写无 Schema、无鉴权标准的裸 HTTP 胶水 Controller
+  [HttpPost("/hack/ai-refund")]
+  public IActionResult QuickRefund([FromBody] dynamic payload)
+  {
+      // 无强类型参数校验、无 MCP 标准工具描述、难以跨 Agent 复用
+      return Ok(_legacyService.ForceRefund((string)payload.orderId));
+  }
+fixedCode: |
+  // 生产改造：直接用官方 ModelContextProtocol C# SDK 将现有 .NET 9 服务暴露为 MCP Server
+  using ModelContextProtocol.Server;
+  using System.ComponentModel;
+
+  [McpServerToolType]
+  public sealed class ShopPilotOrderMcpTools(IOrderPricingService pricing, IRefundPolicyGuard guard)
+  {
+      [McpServerTool, Description("查询订单实时状态与可退金额（严格只读，走企业统一风控）")]
+      public async Task<OrderRefundQuote> GetRefundQuoteAsync(
+          [Description("订单编号，如 ORD-1001")] string orderId,
+          CancellationToken ct)
+      {
+          return await guard.ComputeAuthorizedQuoteAsync(orderId, ct);
+      }
+  }
+  // Program.cs: builder.Services.AddMcpServer().WithHttpTransport().WithToolsFromAssembly();
 lastReviewedAt: '2026-12-06'

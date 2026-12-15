@@ -61,8 +61,29 @@ export function TokenTemperatureSimulator({
           Lab 0.1 零代码互动实验台：Token 分词 & Temperature 采样直觉
         </span>
         <span className="rounded bg-emerald-500/15 px-2 py-0.5 font-mono text-[11px] text-emerald-300">
-          T1 零 Key 实时模拟
+          零 Key 实时模拟（免配置）
         </span>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+        <span className="text-slate-400">快速预设对比：</span>
+        {[
+          { label: '中英混合业务句', val: '你是 ShopPilot 客服助手。请查询订单 ORD-1001（金额 299.00 元）并返回 JSON。' },
+          { label: '纯英文句子', val: 'Check order ORD-1001 status and return clean JSON.' },
+          { label: '结构化 JSON', val: '{"order_id":"ORD-1001","status":"SHIPPED","paid_cents":29900}' },
+        ].map((preset) => (
+          <button
+            key={preset.label}
+            type="button"
+            onClick={() => {
+              setText(preset.val);
+              setEditedText(true);
+            }}
+            className="rounded border border-slate-700 bg-slate-950 px-2 py-0.5 text-slate-300 hover:border-sky-500/50 hover:text-sky-200"
+          >
+            {preset.label}
+          </button>
+        ))}
       </div>
 
       <div>

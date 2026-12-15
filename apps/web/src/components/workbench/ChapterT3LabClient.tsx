@@ -2,6 +2,8 @@
 
 import { Check, Code2, Copy, FlaskConical, Terminal } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { InlineCodeText } from '@/components/ui/InlineCodeText';
+import { useCopyFeedback } from '@/hooks/useCopyFeedback';
 import type { T3BrowserMicroChallenge } from '@/lib/content/t3-browser-challenges';
 import type { T3SourceFile } from '@/lib/content/t3-sources';
 import type { VerifiedCliReceipt } from '@/lib/receipt/verify-receipt';
@@ -32,7 +34,7 @@ export function ChapterT3LabClient({
     hasBrowserMode ? 'browser' : sourceFiles.length > 0 ? 'code' : 'verify'
   );
   const [activeFileIdx, setActiveFileIdx] = useState(0);
-  const [copiedCode, setCopiedCode] = useState(false);
+  const { copied: copiedCode, copy } = useCopyFeedback();
 
   const handleVerified = async (receipt: VerifiedCliReceipt) => {
     const db = getAgentCraftDb();
@@ -126,7 +128,8 @@ export function ChapterT3LabClient({
           <div className="rounded-lg border border-emerald-500/30 bg-emerald-950/20 px-3.5 py-2.5 text-[11px] text-emerald-100">
             <div className="font-semibold text-emerald-300">{browserChallenge.title}</div>
             <p className="mt-0.5 text-slate-300">
-              {browserChallenge.plainGoal}（零本地配置，直接点「零Key模拟」验证；如需完整工程单测可切换上方「源码与单测 / CLI 验收」。）
+              <InlineCodeText text={browserChallenge.plainGoal} />
+              （零本地配置，直接点「零Key模拟」验证；如需完整工程单测可切换上方「源码与单测 / CLI 验收」。）
             </p>
           </div>
           <ChapterLabClient
@@ -160,17 +163,7 @@ export function ChapterT3LabClient({
             </div>
             <button
               type="button"
-              onClick={() => {
-                if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                  void navigator.clipboard
-                    .writeText(activeFile.content)
-                    .then(() => {
-                      setCopiedCode(true);
-                      setTimeout(() => setCopiedCode(false), 1500);
-                    })
-                    .catch(() => {});
-                }
-              }}
+              onClick={() => copy(activeFile.content)}
               className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[10px] text-slate-300 hover:border-sky-500/50 hover:text-sky-200"
             >
               {copiedCode ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}

@@ -12,4 +12,30 @@ rootCause: >
   指望 AI 生成代码每次都自觉遵守多租户安全约束，属于把安全信任放在不可靠的应用生成层。
 productionFix: >
   将租户鉴权与行级隔离彻底下沉到不可绕过的数据访问层（TenantScopedDataAccess / DB RLS），AI 生成的谓词函数只能在已按当前租户硬过滤的子集上运行，即使生成代码存在严重 Bug 也零越权风险。
+codeLanguage: python
+impactMetrics:
+  - 'AI 生成代码漏写过滤条件导致的跨租户泄露率 100% → 0%'
+  - 'AI 沙盒权限半径收敛至只读单租户视图'
+antiPatternCode: |
+  # 反模式：把全量订单表直接交给 AI 动态生成的过滤函数，依赖 AI 自己记得写 tenant_id
+  def run_ai_generated_report(ai_predicate, current_tenant: str):
+      all_orders = db.query("SELECT * FROM orders")  # 包含全部租户敏感数据！
+      # 若 AI 生成 `lambda row: True` 或漏写 tenant 判断，B 租户数据瞬间泄露！
+      return [row for row in all_orders if ai_predicate(row)]
+fixedCode: |
+  # 生产改造：权限校验彻底下沉至不可绕过的 TenantScopedDataAccess / DB RLS 层
+  class TenantScopedOrderRepo:
+      def __init__(self, db_conn, verified_tenant_id: str):
+          self._db = db_conn
+          self._tenant_id = verified_tenant_id  # 由认证网关签发，AI 无法修改
+
+      def list_orders(self) -> list[dict]:
+          return self._db.query(
+              "SELECT order_id, status, amount FROM orders WHERE tenant_id = ?",
+              [self._tenant_id],
+          )
+
+  def run_ai_generated_report(ai_predicate, repo: TenantScopedOrderRepo):
+      # 即使 AI 生成 `lambda row: True`，也只能看到当前租户自己的只读子集！
+      return [row for row in repo.list_orders() if ai_predicate(row)]
 lastReviewedAt: '2026-12-06'

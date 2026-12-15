@@ -2,13 +2,14 @@
 
 import { Check, Code2, Copy } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useCopyFeedback } from '@/hooks/useCopyFeedback';
 import type { HighlightedBilingualPattern } from '@/lib/content/bilingual-patterns';
 
 const PREF_LANG_KEY = 'agentcraft:ui:pref_lang';
 
 export function BilingualPatternCard({ pattern }: { pattern: HighlightedBilingualPattern }) {
   const [lang, setLang] = useState<'python' | 'csharp'>('python');
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopyFeedback();
 
   useEffect(() => {
     try {
@@ -76,17 +77,7 @@ export function BilingualPatternCard({ pattern }: { pattern: HighlightedBilingua
 
           <button
             type="button"
-            onClick={() => {
-              if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                void navigator.clipboard
-                  .writeText(activeCode)
-                  .then(() => {
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 1500);
-                  })
-                  .catch(() => {});
-              }
-            }}
+            onClick={() => copy(activeCode)}
             aria-label="复制双栈示例代码"
             className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-[10px] text-slate-300 hover:border-sky-500/50 hover:text-sky-200"
           >

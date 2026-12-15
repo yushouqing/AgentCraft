@@ -12,4 +12,26 @@ rootCause: >
   高维组合约束满足问题属于确定性搜索与符号求解领域，纯概率自回归解码难以保证全局零违约。
 productionFix: >
   让 Agent 发挥自然语言到形式化建模的优势，自动编写 Python / SymPy 约束求解脚本并执行验证，实现 100% 硬约束满足，深刻诠释“代码作为元能力”与“模型-脚手架此消彼长”的工程边界。
+codeLanguage: python
+impactMetrics:
+  - '排班硬约束 100% 满足率 62%（纯 LLM）→ 100%（代码求解）'
+  - '单次求解耗时与 Token 消耗下降 70%'
+antiPatternCode: |
+  # 反模式：让纯 LLM 用长 CoT 肉眼硬算 12 人 × 7 天多约束排班表
+  resp = llm.chat(
+      messages=[{
+          "role": "user",
+          "content": "请把 12 名客服排进 7 天早晚班，每人连续工作不超 5 天且早晚班不连轴转，直接输出表格。"
+      }]
+  )
+  # 结果排版工整但暗藏 2–3 条硬约束违例，人工复核成本极高
+fixedCode: |
+  # 生产改造：LLM 负责自然语言建模 → 生成 Python 精确求解与硬约束校验脚本
+  def verify_and_solve_schedule(staff: list[str], days: int) -> dict:
+      # 由 Agent 生成并经沙盒执行的确定性求解器，100% 校验全部硬约束
+      schedule = solve_with_backtracking_or_z3(staff, days)
+      for person in staff:
+          assert max_consecutive_days(schedule, person) <= 5
+          assert not has_night_to_morning_turnaround(schedule, person)
+      return schedule  # 确定性零违例保证
 lastReviewedAt: '2026-12-06'
