@@ -6,6 +6,10 @@ const BASE_URL = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'https://agentcraf
 export default function sitemap(): MetadataRoute.Sitemap {
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: `${BASE_URL}/`, changeFrequency: 'weekly', priority: 1.0 },
+    { url: `${BASE_URL}/studio`, changeFrequency: 'weekly', priority: 0.95 },
+    { url: `${BASE_URL}/debugger`, changeFrequency: 'weekly', priority: 0.95 },
+    { url: `${BASE_URL}/eval-arena`, changeFrequency: 'weekly', priority: 0.95 },
+    { url: `${BASE_URL}/map`, changeFrequency: 'weekly', priority: 0.95 },
     { url: `${BASE_URL}/playground`, changeFrequency: 'weekly', priority: 0.95 },
     { url: `${BASE_URL}/diagnostic`, changeFrequency: 'monthly', priority: 0.9 },
     { url: `${BASE_URL}/glossary`, changeFrequency: 'weekly', priority: 0.9 },

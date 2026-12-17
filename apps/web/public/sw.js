@@ -1,5 +1,5 @@
-const CACHE_NAME = 'agentcraft-offline-v4';
-const CORE_URLS = ['/', '/glossary', '/playground', '/finops', '/interview', '/search-index.json'];
+const CACHE_NAME = 'agentcraft-offline-v5';
+const CORE_URLS = ['/', '/studio', '/debugger', '/eval-arena', '/map', '/glossary', '/playground', '/finops', '/interview', '/search-index.json'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

@@ -335,6 +335,7 @@ html[data-theme="light"] .bg-slate-950\/85,
 html[data-theme="light"] .bg-slate-950\/80,
 html[data-theme="light"] .bg-slate-950\/75,
 html[data-theme="light"] .bg-slate-950\/70,
+html[data-theme="light"] .bg-slate-950\/65,
 html[data-theme="light"] .bg-slate-950\/60,
 html[data-theme="light"] .bg-slate-950\/50 {
   background-color: #f1f5f9 !important;
@@ -372,6 +373,7 @@ html[data-theme="light"] .bg-sky-950\/20 {
 }
 
 html[data-theme="light"] .bg-emerald-950\/45,
+html[data-theme="light"] .bg-emerald-950\/40,
 html[data-theme="light"] .bg-emerald-950\/35,
 html[data-theme="light"] .bg-emerald-950\/30,
 html[data-theme="light"] .bg-emerald-950\/25,
@@ -428,6 +430,10 @@ html[data-theme="light"] .hover\:text-slate-200:hover {
   color: #0f172a !important;
 }
 
+html[data-theme="light"] .hover\:text-sky-300:hover {
+  color: #0284c7 !important;
+}
+
 html[data-theme="light"] .text-slate-50,
 html[data-theme="light"] .text-slate-100,
 html[data-theme="light"] .text-slate-200 {
@@ -445,13 +451,16 @@ html[data-theme="light"] .text-slate-500 {
 
 html[data-theme="light"] .text-sky-100,
 html[data-theme="light"] .text-sky-200,
-html[data-theme="light"] .text-sky-300 {
+html[data-theme="light"] .text-sky-300,
+html[data-theme="light"] .text-sky-400 {
   color: #0369a1 !important;
 }
 
 html[data-theme="light"] .text-emerald-100,
 html[data-theme="light"] .text-emerald-200,
-html[data-theme="light"] .text-emerald-300 {
+html[data-theme="light"] .text-emerald-300,
+html[data-theme="light"] .text-emerald-300\/90,
+html[data-theme="light"] .text-emerald-400 {
   color: #047857 !important;
 }
 
@@ -466,7 +475,8 @@ html[data-theme="light"] .text-amber-300 {
 html[data-theme="light"] .text-rose-100,
 html[data-theme="light"] .text-rose-200,
 html[data-theme="light"] .text-rose-200\/90,
-html[data-theme="light"] .text-rose-300 {
+html[data-theme="light"] .text-rose-300,
+html[data-theme="light"] .text-rose-400 {
   color: #be123c !important;
 }
 
@@ -521,6 +531,19 @@ html[data-theme="light"] div.viz-dark-canvas {
 
 html[data-theme="light"] div.viz-dark-canvas .text-amber-200 {
   color: #fde68a !important;
+}
+
+html[data-theme="light"] div.viz-dark-canvas .text-slate-200,
+html[data-theme="light"] div.viz-dark-canvas .text-sky-100 {
+  color: #e2e8f0 !important;
+}
+
+html[data-theme="light"] div.viz-dark-canvas .text-slate-500 {
+  color: #94a3b8 !important;
+}
+
+html[data-theme="light"] div.viz-dark-canvas .hover\:bg-slate-800\/80:hover {
+  background-color: #1e293b !important;
 }
 
 html[data-theme="light"] pre,

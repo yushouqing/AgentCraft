@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight, Calculator, Flame, GraduationCap, Sparkles } from 'lucide-react';
+import { Activity, ArrowRight, BarChart3, Compass, Cpu, Flame, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { getAgentCraftDb } from '@/store/db';
@@ -43,11 +43,11 @@ export function DailyMicroReviewCard({ totalChapters = 31 }: { totalChapters?: n
               {dueCount > 0
                 ? `今日 3 分钟微复习：有 ${dueCount} 张到期闪卡待巩固（已掌握 ${completedCount}/${totalChapters} 章）`
                 : completedCount > 0
-                  ? `继续进阶：你已掌握 ${completedCount}/${totalChapters} 章，试试活体沙盒或 FinOps 算账台`
-                  : '三大全新交互体验场已就绪 · 零 Key 直接开练'}
+                  ? `AgentCraft 5.0 工程实验室已就绪（你已掌握 ${completedCount}/${totalChapters} 章）`
+                  : 'AgentCraft 5.0 · 浏览器里的微型 AI Agent IDE & 实验室'}
             </div>
             <p className="mt-0.5 text-[11px] text-slate-400">
-              动手拆解防线、测算真实云账单、挑战大厂架构面试与一键生成 .NET 9 企业模板
+              可视化编排编译 Python/C#、Trace 黑匣子抓真凶、30 题 McNemar 门禁与 31 章知识星云全量开放
             </p>
           </div>
         </div>
@@ -63,25 +63,39 @@ export function DailyMicroReviewCard({ totalChapters = 31 }: { totalChapters?: n
             </Link>
           )}
           <Link
-            href="/playground"
-            className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-1.5 font-medium text-sky-200 hover:bg-sky-500/20"
+            href="/studio"
+            className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 font-semibold text-sky-200 hover:bg-sky-500/25"
           >
-            <Sparkles className="h-3.5 w-3.5" />
-            ShopPilot 活体沙盒
+            <Cpu className="h-3.5 w-3.5" />
+            Flow Studio 编排编译
           </Link>
           <Link
-            href="/finops"
+            href="/debugger"
+            className="inline-flex items-center gap-1 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-1.5 font-medium text-rose-200 hover:bg-rose-500/20"
+          >
+            <Activity className="h-3.5 w-3.5" />
+            黑匣子排障器
+          </Link>
+          <Link
+            href="/eval-arena"
             className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3 py-1.5 font-medium text-emerald-200 hover:bg-emerald-500/20"
           >
-            <Calculator className="h-3.5 w-3.5" />
-            FinOps 算账台
+            <BarChart3 className="h-3.5 w-3.5" />
+            30 题 A/B 竞技场
           </Link>
           <Link
-            href="/interview"
+            href="/map"
+            className="inline-flex items-center gap-1 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-1.5 font-medium text-amber-200 hover:bg-amber-500/20"
+          >
+            <Compass className="h-3.5 w-3.5" />
+            知识星云 & 代码解剖
+          </Link>
+          <Link
+            href="/playground"
             className="inline-flex items-center gap-1 rounded-lg border border-violet-500/35 bg-violet-500/10 px-3 py-1.5 font-medium text-violet-200 hover:bg-violet-500/20"
           >
-            <GraduationCap className="h-3.5 w-3.5" />
-            模拟面试 & .NET 9 脚手架
+            <Sparkles className="h-3.5 w-3.5" />
+            活体沙盒
           </Link>
         </div>
       </div>
