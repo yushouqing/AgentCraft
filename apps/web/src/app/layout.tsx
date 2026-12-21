@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { AmbientSoundMixer } from '@/components/nav/AmbientSoundMixer';
 import { GlobalSearchModal } from '@/components/nav/GlobalSearchModal';
 import { HeaderNav } from '@/components/nav/HeaderNav';
 import { KeyboardShortcutsModal } from '@/components/nav/KeyboardShortcutsModal';
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5 lg:gap-4">
               <GlobalSearchModal />
               <HeaderNav />
+              <AmbientSoundMixer />
               <ThemeToggle />
               <KeyboardShortcutsModal />
             </div>
