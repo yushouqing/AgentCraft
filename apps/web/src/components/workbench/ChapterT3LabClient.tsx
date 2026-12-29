@@ -37,27 +37,31 @@ export function ChapterT3LabClient({
   const { copied: copiedCode, copy } = useCopyFeedback();
 
   const handleVerified = async (receipt: VerifiedCliReceipt) => {
-    const db = getAgentCraftDb();
-    const now = new Date().toISOString();
-    await db.transaction('rw', db.labSubmissions, db.chapterProgress, async () => {
-      const existing = await db.labSubmissions.get(receipt.labId);
-      await db.labSubmissions.put({
-        labId: receipt.labId,
-        codeFiles: existing?.codeFiles ?? {},
-        passedAssertions: receipt.passed,
-        totalAssertions: receipt.total,
-        verifiedVia: 'cli_receipt',
-        solvedMode: existing?.solvedMode,
-        receiptHash: receipt.receiptHash,
-        updatedAt: now,
+    try {
+      const db = getAgentCraftDb();
+      const now = new Date().toISOString();
+      await db.transaction('rw', db.labSubmissions, db.chapterProgress, async () => {
+        const existing = await db.labSubmissions.get(receipt.labId);
+        await db.labSubmissions.put({
+          labId: receipt.labId,
+          codeFiles: existing?.codeFiles ?? {},
+          passedAssertions: receipt.passed,
+          totalAssertions: receipt.total,
+          verifiedVia: 'cli_receipt',
+          solvedMode: existing?.solvedMode,
+          receiptHash: receipt.receiptHash,
+          updatedAt: now,
+        });
+        await db.chapterProgress.put({
+          chapterId,
+          status: 'completed',
+          lastVisitedAt: now,
+        });
       });
-      await db.chapterProgress.put({
-        chapterId,
-        status: 'completed',
-        lastVisitedAt: now,
-      });
-    });
-    notifyProgressUpdated();
+      notifyProgressUpdated();
+    } catch {
+      // stay graceful if IndexedDB is blocked or quota-exceeded
+    }
   };
 
   const activeFile = sourceFiles[activeFileIdx] ?? sourceFiles[0];

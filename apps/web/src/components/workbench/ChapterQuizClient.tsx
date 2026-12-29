@@ -33,15 +33,19 @@ export function ChapterQuizClient({
   }, [quizId]);
 
   const handleComplete = async (res: { quizId: string; score: number; answers: number[] }) => {
-    const db = getAgentCraftDb();
-    await db.quizAttempts.put({
-      quizId: res.quizId,
-      score: res.score,
-      answers: res.answers,
-      completedAt: new Date().toISOString(),
-    });
     setPreviousAttempt({ score: res.score, answers: res.answers });
-    notifyProgressUpdated();
+    try {
+      const db = getAgentCraftDb();
+      await db.quizAttempts.put({
+        quizId: res.quizId,
+        score: res.score,
+        answers: res.answers,
+        completedAt: new Date().toISOString(),
+      });
+      notifyProgressUpdated();
+    } catch {
+      // stay graceful if IndexedDB is blocked or quota-exceeded
+    }
   };
 
   return (

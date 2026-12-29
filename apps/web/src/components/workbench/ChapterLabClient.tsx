@@ -82,35 +82,39 @@ export function ChapterLabClient({
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
     }
-    const db = getAgentCraftDb();
-    const now = new Date().toISOString();
-    await db.transaction('rw', db.labSubmissions, db.chapterProgress, async () => {
-      const existing = await db.labSubmissions.get(labId);
-      const preservedSolvedMode =
-        existing?.solvedMode === 'challenge' ? 'challenge' : summary.solvedMode;
-      const preservedVerifiedVia =
-        existing?.verifiedVia === 'cli_receipt'
-          ? 'cli_receipt'
-          : summary.mode === 'live'
-            ? 'pyodide_live'
-            : 'pyodide_sim';
-      await db.labSubmissions.put({
-        labId,
-        codeFiles: { ...(existing?.codeFiles ?? {}), 'main.py': summary.code },
-        passedAssertions: Math.max(existing?.passedAssertions ?? 0, summary.passed),
-        totalAssertions: Math.max(existing?.totalAssertions ?? 0, summary.total),
-        verifiedVia: preservedVerifiedVia,
-        solvedMode: preservedSolvedMode,
-        receiptHash: existing?.receiptHash,
-        updatedAt: now,
+    try {
+      const db = getAgentCraftDb();
+      const now = new Date().toISOString();
+      await db.transaction('rw', db.labSubmissions, db.chapterProgress, async () => {
+        const existing = await db.labSubmissions.get(labId);
+        const preservedSolvedMode =
+          existing?.solvedMode === 'challenge' ? 'challenge' : summary.solvedMode;
+        const preservedVerifiedVia =
+          existing?.verifiedVia === 'cli_receipt'
+            ? 'cli_receipt'
+            : summary.mode === 'live'
+              ? 'pyodide_live'
+              : 'pyodide_sim';
+        await db.labSubmissions.put({
+          labId,
+          codeFiles: { ...(existing?.codeFiles ?? {}), 'main.py': summary.code },
+          passedAssertions: Math.max(existing?.passedAssertions ?? 0, summary.passed),
+          totalAssertions: Math.max(existing?.totalAssertions ?? 0, summary.total),
+          verifiedVia: preservedVerifiedVia,
+          solvedMode: preservedSolvedMode,
+          receiptHash: existing?.receiptHash,
+          updatedAt: now,
+        });
+        await db.chapterProgress.put({
+          chapterId,
+          status: 'completed',
+          lastVisitedAt: now,
+        });
       });
-      await db.chapterProgress.put({
-        chapterId,
-        status: 'completed',
-        lastVisitedAt: now,
-      });
-    });
-    notifyProgressUpdated();
+      notifyProgressUpdated();
+    } catch {
+      // stay graceful if IndexedDB is blocked or quota-exceeded
+    }
   };
 
   return (
