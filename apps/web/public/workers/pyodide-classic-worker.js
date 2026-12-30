@@ -88,7 +88,7 @@ async function getPyodide(customIndexUrl) {
     });
     const pyodide = await loadPyodideClassicWithFallback(customIndexUrl);
 
-    const manifestUrl = new URL('/pyodide-sdk/manifest.json', self.location.origin).href;
+    const manifestUrl = new URL('../pyodide-sdk/manifest.json', self.location.href).href;
     const manifestRes = await fetch(manifestUrl);
     if (!manifestRes.ok) {
       throw new Error('Failed to load agent_lab_sdk manifest (HTTP ' + manifestRes.status + ').');
@@ -115,7 +115,7 @@ async function getPyodide(customIndexUrl) {
 
 async function loadScenario(labId) {
   try {
-    const url = new URL('/fixtures/' + encodeURIComponent(labId) + '-scenario.json', self.location.origin).href;
+    const url = new URL('../fixtures/' + encodeURIComponent(labId) + '-scenario.json', self.location.href).href;
     const res = await fetch(url);
     if (!res.ok) return { rules: [], fallback: { content: 'Simulator ready.' } };
     return await res.json();
@@ -236,7 +236,7 @@ self.onmessage = async function (ev) {
       if (!cfg || !cfg.provider) {
         throw new Error('真实模型模式请先在 BYOK 设置中填写 API Key 与厂商。');
       }
-      const proxyUrl = new URL('/api/llm-proxy', self.location.origin).href;
+      const proxyUrl = new URL('../api/llm-proxy', self.location.href).href;
       const xhr = new XMLHttpRequest();
       xhr.open('POST', proxyUrl, false);
       xhr.setRequestHeader('content-type', 'application/json');

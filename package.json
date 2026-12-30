@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "pnpm --filter @agentcraft/web dev",
     "build": "pnpm --filter @agentcraft/web build",
+    "build:pages": "pnpm --filter @agentcraft/web build:pages",
     "test": "pnpm --filter @agentcraft/web test",
     "lint": "pnpm --filter @agentcraft/web lint",
     "test:py": "uv --directory labs run pytest -v"

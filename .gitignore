@@ -6,6 +6,7 @@ node_modules/
 apps/web/.next/
 apps/web/.velite/
 apps/web/out/
+apps/web/.api-backup-for-pages/
 apps/web/next-env.d.ts
 apps/web/public/pyodide-sdk/
 apps/web/public/fixtures/

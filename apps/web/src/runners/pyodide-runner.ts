@@ -1,3 +1,4 @@
+import { withBasePath } from '@/lib/runtime/base-path';
 import type { AgentTraceEvent, LabExecutionRunner, LabRunRequest } from '@/lib/types/runner';
 
 export interface WorkerLike {
@@ -12,13 +13,13 @@ export type WorkerFactory = () => WorkerLike;
 const DEFAULT_TIMEOUT_MS = 15_000;
 
 function createModuleWorker(): WorkerLike {
-  return new Worker('/workers/pyodide-worker.js', {
+  return new Worker(withBasePath('/workers/pyodide-worker.js'), {
     type: 'module',
   }) as unknown as WorkerLike;
 }
 
 function createClassicWorker(): WorkerLike {
-  return new Worker('/workers/pyodide-classic-worker.js') as unknown as WorkerLike;
+  return new Worker(withBasePath('/workers/pyodide-classic-worker.js')) as unknown as WorkerLike;
 }
 
 export class PyodideWorkerRunner implements LabExecutionRunner {

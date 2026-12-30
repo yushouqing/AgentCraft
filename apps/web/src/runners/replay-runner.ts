@@ -1,9 +1,10 @@
+import { withBasePath } from '@/lib/runtime/base-path';
 import type { AgentTraceEvent, LabExecutionRunner, LabRunRequest } from '@/lib/types/runner';
 
 export type FixtureLoader = (labId: string) => Promise<AgentTraceEvent[]>;
 
 async function defaultFixtureLoader(labId: string): Promise<AgentTraceEvent[]> {
-  const res = await fetch(`/fixtures/${encodeURIComponent(labId)}-replay.json`);
+  const res = await fetch(withBasePath(`/fixtures/${encodeURIComponent(labId)}-replay.json`));
   if (!res.ok) {
     throw new Error(`Failed to load replay fixture for ${labId} (HTTP ${res.status}).`);
   }

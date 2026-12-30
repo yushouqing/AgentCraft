@@ -4,6 +4,7 @@ import { CheckCircle2, KeyRound, Loader2, ShieldAlert, Wifi, X, XCircle } from '
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PUBLIC_LLM_PROVIDERS } from '@/lib/proxy/providers';
+import { IS_STATIC_EXPORT } from '@/lib/runtime/base-path';
 import { byokKeyStore, type ByokProvider } from '@/store/key-store';
 
 export interface ByokSelection {
@@ -234,6 +235,12 @@ export function ByokSettingsDialog({
             <ShieldAlert className="h-3.5 w-3.5 text-emerald-400" />
             公网代理严格无状态、零日志，仅通过请求头透传至官方白名单域名。
           </p>
+
+          {IS_STATIC_EXPORT && (
+            <div className="rounded-md border border-sky-500/35 bg-sky-950/30 p-2.5 text-xs leading-relaxed text-sky-200">
+              当前部署在 <strong>GitHub Pages 纯静态托管</strong> 环境，服务端代理 <code className="text-sky-300">/api/llm-proxy</code> 不可用。所有 31 章课程、「零Key模拟」浏览器 Python 沙箱、「只读回放」、5.0 工程实验室与 8 种零流量氛围音均 100% 免费可用；如需连接真实模型 API，请在本地运行 <code className="text-sky-300">pnpm dev</code> 或部署至 Vercel。
+            </div>
+          )}
 
           {pingResult && (
             <div

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { IS_STATIC_EXPORT, withBasePath } from '@/lib/runtime/base-path';
 
 const CHUNK_RELOAD_GUARD_KEY = 'agentcraft:chunk-reload-attempted';
 
@@ -87,6 +88,7 @@ export function PwaRegistrar() {
     if (
       !('serviceWorker' in navigator) ||
       process.env.NODE_ENV !== 'production' ||
+      IS_STATIC_EXPORT ||
       isLocalDevelopmentHost(window.location.hostname)
     ) {
       void clearServiceWorkerAndCaches();
@@ -97,7 +99,7 @@ export function PwaRegistrar() {
     }
 
     const register = () => {
-      void navigator.serviceWorker.register('/sw.js').catch(() => {
+      void navigator.serviceWorker.register(withBasePath('/sw.js')).catch(() => {
         // stay graceful in restricted contexts
       });
     };

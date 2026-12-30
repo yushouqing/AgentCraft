@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { InlineCodeText } from '@/components/ui/InlineCodeText';
+import { withBasePath } from '@/lib/runtime/base-path';
 
 export interface SearchIndexItem {
   id: string;
@@ -53,7 +54,7 @@ export function GlobalSearchModal({ items }: { items?: SearchIndexItem[] }) {
     let active = true;
     const controller = new AbortController();
     setLoadingIndex(true);
-    void fetch('/search-index.json', { signal: controller.signal })
+    void fetch(withBasePath('/search-index.json'), { signal: controller.signal })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
