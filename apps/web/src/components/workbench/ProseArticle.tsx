@@ -42,9 +42,10 @@ export function ProseArticle({
       if (e.key === 'Escape') setActiveTermId(null);
     };
     const onPointerDown = (e: MouseEvent) => {
-      if (!(e.target instanceof Element)) return;
+      if (!(e.target instanceof Node)) return;
       if (popoverRef.current?.contains(e.target)) return;
-      if (e.target.closest('button.glossary-term')) return;
+      const el = e.target instanceof Element ? e.target : e.target.parentElement;
+      if (el?.closest('button.glossary-term')) return;
       setActiveTermId(null);
     };
     window.addEventListener('keydown', onKeyDown);
@@ -105,8 +106,10 @@ export function ProseArticle({
     });
 
     const onTermClick = (ev: Event) => {
-      if (!(ev.target instanceof Element)) return;
-      const btn = ev.target.closest<HTMLButtonElement>('button.glossary-term');
+      const target = ev.target;
+      const el = target instanceof Element ? target : target instanceof Node ? target.parentElement : null;
+      if (!el) return;
+      const btn = el.closest<HTMLButtonElement>('button.glossary-term');
       if (!btn) return;
       const id = btn.getAttribute('data-glossary-id');
       if (id) setActiveTermId((prev) => (prev === id ? null : id));

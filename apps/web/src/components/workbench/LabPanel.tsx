@@ -32,7 +32,10 @@ import type { AgentTraceEvent, LabExecutionRunner } from '@/lib/types/runner';
 import { getSharedPyodideRunner, PyodideWorkerRunner } from '@/runners/pyodide-runner';
 import { ReplayRunner } from '@/runners/replay-runner';
 import { byokKeyStore } from '@/store/key-store';
-import type { ByokSelection } from './ByokSettingsDialog';
+import { ByokSettingsDialog, type ByokSelection } from './ByokSettingsDialog';
+import { SocraticAiTutorDrawer } from './SocraticAiTutorDrawer';
+
+const CM_PYTHON_EXTENSIONS = [python()];
 
 const CodeMirror = dynamic(() => import('@uiw/react-codemirror'), {
   ssr: false,
@@ -42,16 +45,6 @@ const CodeMirror = dynamic(() => import('@uiw/react-codemirror'), {
     </div>
   ),
 });
-
-const ByokSettingsDialog = dynamic(
-  () => import('./ByokSettingsDialog').then((m) => m.ByokSettingsDialog),
-  { ssr: false }
-);
-
-const SocraticAiTutorDrawer = dynamic(
-  () => import('./SocraticAiTutorDrawer').then((m) => m.SocraticAiTutorDrawer),
-  { ssr: false }
-);
 
 interface LabPanelProps {
   labId: string;
@@ -233,7 +226,7 @@ export function LabPanel({
             kind === 'live' && byok
               ? { provider: byok.provider, model: byok.model, apiKey: byok.apiKey }
               : undefined,
-          timeoutMs: 45_000,
+          timeoutMs: 65_000,
         },
         (ev) => {
           collected.push(ev);
@@ -375,6 +368,7 @@ export function LabPanel({
           <button
             type="button"
             onClick={() => setByokOpen(true)}
+            aria-label="配置 BYOK API Key"
             className="inline-flex items-center gap-1 rounded-md border border-slate-700 px-2 py-1 text-xs text-slate-300 hover:bg-slate-800"
             title={byok ? `当前 BYOK：${byok.provider} / ${byok.model}` : '配置 BYOK API Key'}
           >
@@ -505,7 +499,7 @@ export function LabPanel({
             value={code}
             height="320px"
             theme="dark"
-            extensions={[python()]}
+            extensions={CM_PYTHON_EXTENSIONS}
             onChange={(val) => {
               dirtyRef.current = true;
               setCode(val);
@@ -646,7 +640,9 @@ export function LabPanel({
                   {String(lastComplete?.payload.error)}
                 </pre>
                 {enableReplay &&
-                  /timed out|CDN|mirror|Pyodide|fetch/i.test(String(lastComplete?.payload.error)) && (
+                  /timed out|CDN|mirror|镜像|Pyodide|worker|工作线程|fetch|网络/i.test(
+                    String(lastComplete?.payload.error)
+                  ) && (
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rose-500/25 pt-2 text-[11px] text-amber-200">
                       <span>弱网或离线环境下加载浏览器 Python 运行时较慢？</span>
                       <button

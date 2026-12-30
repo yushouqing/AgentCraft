@@ -199,10 +199,16 @@ export class ZeroTrafficAmbientEngine {
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return null;
     if (!this.ctx) {
-      this.ctx = new AudioCtx();
-      this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.muted ? 0 : this.masterVolume;
-      this.masterGain.connect(this.ctx.destination);
+      try {
+        this.ctx = new AudioCtx();
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = this.muted ? 0 : this.masterVolume;
+        this.masterGain.connect(this.ctx.destination);
+      } catch {
+        this.ctx = null;
+        this.masterGain = null;
+        return null;
+      }
     }
     if (this.ctx.state === 'suspended' && typeof this.ctx.resume === 'function') {
       void this.ctx.resume().catch(() => undefined);
@@ -513,9 +519,13 @@ export class ZeroTrafficAmbientEngine {
       return true;
     }
 
-    const created = this.spawnTrack(ctx, id, clamped);
-    this.tracks.set(id, created);
-    return true;
+    try {
+      const created = this.spawnTrack(ctx, id, clamped);
+      this.tracks.set(id, created);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   stopTrack(id: AmbientSoundId): void {

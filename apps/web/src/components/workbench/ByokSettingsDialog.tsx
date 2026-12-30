@@ -32,6 +32,8 @@ export function ByokSettingsDialog({
   const [mounted, setMounted] = useState(false);
   const pingAbortRef = useRef<AbortController | null>(null);
   const pingSeqRef = useRef(0);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     setMounted(true);
@@ -40,11 +42,11 @@ export function ByokSettingsDialog({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [open]);
 
   const cancelPendingPing = () => {
     pingSeqRef.current += 1;
@@ -59,10 +61,13 @@ export function ByokSettingsDialog({
       return;
     }
     const savedProfile = byokKeyStore.getProfile();
-    const nextProvider: ByokProvider = savedProfile?.provider ?? 'openai';
-    const meta = PUBLIC_PROVIDERS.find((p) => p.id === nextProvider);
+    const matchedMeta = savedProfile
+      ? PUBLIC_PROVIDERS.find((p) => p.id === savedProfile.provider)
+      : undefined;
+    const nextProvider: ByokProvider = matchedMeta ? matchedMeta.id : 'openai';
+    const meta = matchedMeta ?? PUBLIC_PROVIDERS[0];
     setProvider(nextProvider);
-    setModel(savedProfile?.model ?? meta?.defaultModel ?? 'gpt-4o-mini');
+    setModel(matchedMeta && savedProfile?.model ? savedProfile.model : meta?.defaultModel ?? 'gpt-4o-mini');
     setApiKey(byokKeyStore.getKey(nextProvider) ?? '');
     setPersistLocal(byokKeyStore.isPersistedLocally(nextProvider));
     setPingResult(null);
@@ -71,7 +76,7 @@ export function ByokSettingsDialog({
     };
   }, [open]);
 
-  if (!open || !mounted) return null;
+  if (!open || !mounted || typeof document === 'undefined' || !document.body) return null;
 
   const handleProviderChange = (next: ByokProvider) => {
     cancelPendingPing();

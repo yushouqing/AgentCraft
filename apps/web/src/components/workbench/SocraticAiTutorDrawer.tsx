@@ -49,6 +49,8 @@ export function SocraticAiTutorDrawer({
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     setMounted(true);
@@ -65,11 +67,11 @@ export function SocraticAiTutorDrawer({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [open]);
 
   useEffect(() => {
     return () => {
@@ -164,7 +166,7 @@ export function SocraticAiTutorDrawer({
     }
   };
 
-  if (!open || !mounted) return null;
+  if (!open || !mounted || typeof document === 'undefined' || !document.body) return null;
 
   return createPortal(
     <div

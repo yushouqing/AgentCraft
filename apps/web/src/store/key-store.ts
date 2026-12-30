@@ -47,6 +47,33 @@ function asValidStorage(candidate: unknown): StorageLike | null {
   return null;
 }
 
+function safeGet(store: StorageLike | null, key: string): string | null {
+  if (!store) return null;
+  try {
+    return store.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeSet(store: StorageLike | null, key: string, value: string): void {
+  if (!store) return;
+  try {
+    store.setItem(key, value);
+  } catch {
+    // ignore quota / privacy-mode storage errors
+  }
+}
+
+function safeRemove(store: StorageLike | null, key: string): void {
+  if (!store) return;
+  try {
+    store.removeItem(key);
+  } catch {
+    // ignore privacy-mode storage errors
+  }
+}
+
 export function createByokKeyStore(
   sessionStore?: StorageLike,
   localStore?: StorageLike
@@ -76,34 +103,34 @@ export function createByokKeyStore(
       const loc = getLocal();
 
       if (!trimmed) {
-        sess?.removeItem(k);
-        loc?.removeItem(k);
+        safeRemove(sess, k);
+        safeRemove(loc, k);
         return;
       }
 
       if (persistToLocalStorage) {
-        loc?.setItem(k, trimmed);
-        sess?.removeItem(k);
+        safeSet(loc, k, trimmed);
+        safeRemove(sess, k);
       } else {
-        sess?.setItem(k, trimmed);
-        loc?.removeItem(k);
+        safeSet(sess, k, trimmed);
+        safeRemove(loc, k);
       }
     },
 
     getKey(provider) {
       const k = `${KEY_PREFIX}${provider}`;
-      return getSession()?.getItem(k) ?? getLocal()?.getItem(k) ?? null;
+      return safeGet(getSession(), k) ?? safeGet(getLocal(), k) ?? null;
     },
 
     isPersistedLocally(provider) {
       const k = `${KEY_PREFIX}${provider}`;
-      return Boolean(getLocal()?.getItem(k));
+      return Boolean(safeGet(getLocal(), k));
     },
 
     removeKey(provider) {
       const k = `${KEY_PREFIX}${provider}`;
-      getSession()?.removeItem(k);
-      getLocal()?.removeItem(k);
+      safeRemove(getSession(), k);
+      safeRemove(getLocal(), k);
     },
 
     saveProfile(profile, persistToLocalStorage = false) {
@@ -111,20 +138,25 @@ export function createByokKeyStore(
       const sess = getSession();
       const loc = getLocal();
       if (persistToLocalStorage) {
-        loc?.setItem(PROFILE_KEY, serialized);
-        sess?.removeItem(PROFILE_KEY);
+        safeSet(loc, PROFILE_KEY, serialized);
+        safeRemove(sess, PROFILE_KEY);
       } else {
-        sess?.setItem(PROFILE_KEY, serialized);
-        loc?.removeItem(PROFILE_KEY);
+        safeSet(sess, PROFILE_KEY, serialized);
+        safeRemove(loc, PROFILE_KEY);
       }
     },
 
     getProfile() {
-      const raw = getSession()?.getItem(PROFILE_KEY) ?? getLocal()?.getItem(PROFILE_KEY);
+      const raw = safeGet(getSession(), PROFILE_KEY) ?? safeGet(getLocal(), PROFILE_KEY);
       if (!raw) return null;
       try {
         const parsed = JSON.parse(raw) as Partial<ByokProfile>;
-        if (parsed.provider && ALL_PROVIDERS.includes(parsed.provider) && typeof parsed.model === 'string' && parsed.model.trim()) {
+        if (
+          parsed.provider &&
+          ALL_PROVIDERS.includes(parsed.provider) &&
+          typeof parsed.model === 'string' &&
+          parsed.model.trim()
+        ) {
           return { provider: parsed.provider, model: parsed.model.trim() };
         }
       } catch {
@@ -136,11 +168,11 @@ export function createByokKeyStore(
     clearAll() {
       for (const p of ALL_PROVIDERS) {
         const k = `${KEY_PREFIX}${p}`;
-        getSession()?.removeItem(k);
-        getLocal()?.removeItem(k);
+        safeRemove(getSession(), k);
+        safeRemove(getLocal(), k);
       }
-      getSession()?.removeItem(PROFILE_KEY);
-      getLocal()?.removeItem(PROFILE_KEY);
+      safeRemove(getSession(), PROFILE_KEY);
+      safeRemove(getLocal(), PROFILE_KEY);
     },
   };
 }

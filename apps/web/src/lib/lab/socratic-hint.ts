@@ -40,6 +40,22 @@ export function buildSocraticDiagnosis({
     .map((line, i) => ({ line: line.trim(), num: i + 1 }))
     .filter((x) => /#\s*TODO/i.test(x.line));
 
+  if (
+    /Pyodide|worker|工作线程|timed out|CDN|mirror|镜像|Failed to load agent_lab_sdk|LLM proxy error/i.test(
+      stderrText
+    )
+  ) {
+    return {
+      headline: '这是浏览器运行时或网络环境提示（并非你的 Python 代码写错）',
+      plainExplanation:
+        '首次运行「零Key模拟」需要从公共 CDN 下载浏览器内 Python 3.12 (Pyodide) 引擎，或「真实模型」模式需要有效的 BYOK Key 与网络连通。',
+      guidingQuestions: [
+        '如果当前处于弱网或内网环境，可以直接点击下方「改用零等待只读回放」立即查看完整 X 光与断言轨迹。',
+        '若使用「真实模型」模式报错 HTTP 401/403/502，请点击右上角钥匙图标打开 BYOK 设置并点「测试连通性」。',
+      ],
+    };
+  }
+
   if (/SyntaxError|IndentationError/.test(stderrText)) {
     return {
       headline: 'Python 语法或缩进小插曲（别慌，C# 转 Python 最常见）',
